@@ -1,0 +1,68 @@
+
+import "dotenv/config";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { Client, Collection, GatewayIntentBits } from "discord.js";
+import { handleButtons } from "./interactions/buttons.js";
+import { startStatusSystem, sendShutdownNotice } from "./utils/statusNotifier.js";
+import { markRestart } from "./utils/statusNotifier.js";
+import { startDashboard } from "./dashboard/server.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+client.commands = new Collection();
+
+async function loadCommands(dir) {
+  for (const file of fs.readdirSync(dir)) {
+    if (!file.endsWith(".js")) continue;
+    const mod = await import(`file://${path.join(dir, file)}`);
+    if (mod.data && mod.execute) client.commands.set(mod.data.name, mod);
+  }
+}
+
+await loadCommands(path.join(__dirname, "commands"));
+
+client.on("interactionCreate", async (i) => {
+  try {
+    if (i.isChatInputCommand()) {
+      const c = client.commands.get(i.commandName);
+      if (c) await c.execute(i);
+    } else if (i.isButton()) {
+      await handleButtons(i);
+    }
+  } catch (e) {
+    console.error(e);
+    if (!i.replied) await i.reply({ content: "❌ Interaction failed." });
+  }
+});
+//Ready Notif
+client.once("ready", async () => {
+  console.log(`🤖 Logged in as ${client.user.tag}`);
+  await startStatusSystem(client);
+  startDashboard(client);
+});
+
+client.login(process.env.DISCORD_TOKEN);
+
+process.on("SIGTERM", async () => {
+  console.log("SIGTERM (host restart)");
+  markRestart();
+  await sendShutdownNotice(client, "Restarting", true);
+  process.exit(0);
+});
+
+process.on("SIGINT", async () => {
+  console.log("SIGINT (manual restart)");
+  markRestart();
+  await sendShutdownNotice(client, "Restarting", true);
+  process.exit(0);
+});
+
+process.on("uncaughtException", async (err) => {
+  console.error("Crash:", err);
+  await sendShutdownNotice(client, "Crash", false);
+  process.exit(1);
+});

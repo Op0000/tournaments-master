@@ -1,0 +1,144 @@
+import { EmbedBuilder, ActivityType } from "discord.js";
+import fs from "fs";
+import path from "path";
+
+/* =========================
+   RESTART FLAG
+========================= */
+const FLAG_FILE = path.resolve("src/utils/.restart");
+
+export function markRestart() {
+  try {
+    fs.writeFileSync(FLAG_FILE, "1");
+  } catch {}
+}
+
+function consumeRestartFlag() {
+  try {
+    if (fs.existsSync(FLAG_FILE)) {
+      fs.unlinkSync(FLAG_FILE);
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+/* =========================
+   START STATUS SYSTEM
+========================= */
+export async function startStatusSystem(client) {
+  const guildId = process.env.STATUS_GUILD_ID;
+  const channelId = process.env.STATUS_CHANNEL_ID;
+  if (!guildId || !channelId) return;
+
+  const guild = await client.guilds.fetch(guildId).catch(() => null);
+  if (!guild) return;
+
+  const channel = guild.channels.cache.get(channelId);
+  if (!channel) return;
+
+  const wasRestart = consumeRestartFlag();
+
+  /* ---------- RESTARTED ---------- */
+  if (wasRestart) {
+    await channel.send({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(0xfee75c)
+          .setTitle(`${process.env.EMOJI_RESTART} Bot Restarted`)
+          .setDescription("Tournaments Master has **restarted** successfully.")
+          .setAuthor({ name: 'Status Logging'})
+          .setTimestamp()
+      ]
+    });
+
+    // Delay ONLINE after restart
+    setTimeout(async () => {
+      await channel.send({
+        embeds: [
+          new EmbedBuilder()
+            .setColor(0x57f287)
+            .setTitle(`${process.env.EMOJI_ONLINE} Bot Online`)
+            .setDescription("Tournaments Master is now online.")
+            .setAuthor({ name: 'Status Logging'})
+            .setTimestamp()
+        ]
+      });
+    }, 6000);
+  } else {
+    /* ---------- COLD START ---------- */
+    await channel.send({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(0x57f287)
+          .setTitle(`${process.env.EMOJI_ONLINE} Bot Online`)
+          .setDescription("Tournaments Master is now online.")
+          .setAuthor({ name: 'Status Logging'})    
+          .setTimestamp()
+      ]
+    });
+  }
+
+  /* ---------- ROTATING STATUS ---------- */
+  const activities = [
+    { name: "/help | Tournaments Master", type: ActivityType.Listening },
+    { name: "Managing Tournaments", type: ActivityType.Playing },
+    { name: "Competitive Communities", type: ActivityType.Watching }
+  ];
+
+  let i = 0;
+  setInterval(() => {
+    const a = activities[i % activities.length];
+    client.user.setPresence({
+      activities: [a],
+      status: "online"
+    });
+    i++;
+  }, 30_000);
+}
+
+/* =========================
+   SHUTDOWN / RESTART NOTICE
+========================= */
+export async function sendShutdownNotice(
+  client,
+  reason = "Offline",
+  isRestart = false
+) {
+  const guildId = process.env.STATUS_GUILD_ID;
+  const channelId = process.env.STATUS_CHANNEL_ID;
+  if (!guildId || !channelId) return;
+
+  try {
+    const guild = await client.guilds.fetch(guildId);
+    const channel = guild.channels.cache.get(channelId);
+    if (!channel) return;
+
+    // 🟡 Restarting (NOT offline)
+    if (isRestart) {
+      await channel.send({
+        embeds: [
+          new EmbedBuilder()
+            .setColor(0xfee75c)
+            .setTitle(`${process.env.EMOJI_RESTART} Bot Restarting`)
+            .setDescription("Tournaments Master is restarting…")
+            .setAuthor({ name: 'Status Logging'})
+            .setTimestamp()
+        ]
+      });
+      return;
+    }
+
+    // 🔴 True Offline (crash / shutdown)
+    await channel.send({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(0xed4245)
+          .setTitle(`${process.env.EMOJI_OFFLINE} Bot Offline`)
+          .setDescription(`Bot is offline.\nReason: **${reason}** \nOur team has been already notified about this and will try to get the bot online as soon as possible.`)
+          .setAuthor({ name: 'Status Logging'})
+          .setTimestamp()
+      ]
+    });
+  } catch {}
+}
