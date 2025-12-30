@@ -3,4 +3,4 @@ node_modules
 storage
 src/storage/data
 src/utils/.restart
-
+*.log
