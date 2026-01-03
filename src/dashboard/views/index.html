@@ -2,50 +2,223 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Tournaments Master Dashboard</title>
-  <a href="/tournaments.html" style="color:#38bdf8;">
-    View Tournaments →
-  </a>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tournaments Master - Home</title>
   <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary: #3b82f6;
+      --secondary: #8b5cf6;
+      --dark-bg: #0f172a;
+      --card-bg: #1e293b;
+      --border: #334155;
+      --text-primary: #e2e8f0;
+      --text-secondary: #cbd5e1;
+    }
+
     body {
-      font-family: Arial, sans-serif;
-      background: #0f172a;
-      color: #e5e7eb;
-      padding: 40px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--dark-bg);
+      color: var(--text-primary);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
     }
+
+    .container {
+      max-width: 600px;
+      width: 100%;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 3rem;
+    }
+
+    header h1 {
+      font-size: 3rem;
+      margin-bottom: 0.5rem;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    header p {
+      font-size: 1.1rem;
+      color: var(--text-secondary);
+    }
+
     .card {
-      background: #020617;
-      border-radius: 10px;
-      padding: 20px;
-      max-width: 500px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 2rem;
+      margin-bottom: 1.5rem;
     }
-    h1 {
-      margin-top: 0;
-    }
+
     .stat {
-      margin: 8px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem;
+      background: rgba(59, 130, 246, 0.05);
+      border-radius: 0.5rem;
+      margin-bottom: 0.75rem;
+      border-left: 3px solid var(--primary);
+    }
+
+    .stat:last-child {
+      margin-bottom: 0;
+    }
+
+    .stat-label {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .stat-value {
+      font-weight: bold;
+      font-size: 1.1rem;
+    }
+
+    .button-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    button, a.btn {
+      padding: 1rem;
+      border: none;
+      border-radius: 0.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.3s ease;
+      display: inline-block;
+      text-align: center;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: white;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(59, 130, 246, 0.4);
+    }
+
+    .btn-secondary {
+      background: var(--card-bg);
+      color: var(--primary);
+      border: 2px solid var(--primary);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(59, 130, 246, 0.1);
+    }
+
+    @media (max-width: 480px) {
+      header h1 {
+        font-size: 2rem;
+      }
+
+      .button-group {
+        grid-template-columns: 1fr;
+      }
+
+      .card {
+        padding: 1.5rem;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>🏆 Tournaments Master</h1>
-    <div id="content">Loading...</div>
+  <div class="container">
+    <header>
+      <h1>🏆 Tournaments Master</h1>
+      <p>Guild Tournament Management Dashboard</p>
+    </header>
+
+    <div class="card">
+      <h2 style="margin-bottom: 1.5rem;">Bot Status</h2>
+      <div id="content">
+        <div style="text-align: center; padding: 2rem;">
+          <div style="display: inline-block; width: 30px; height: 30px; border: 3px solid var(--primary); border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 1rem;"></div>
+          <p>Loading...</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="button-group">
+      <a href="/dashboard.html" class="btn btn-primary">📊 Open Dashboard</a>
+      <button class="btn btn-secondary" onclick="location.reload()">🔄 Refresh</button>
+    </div>
   </div>
 
+  <style>
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
+
   <script>
-    fetch("/api/status")
-      .then(res => res.json())
-      .then(data => {
+    async function loadStatus() {
+      try {
+        const response = await fetch("/api/status");
+        const data = await response.json();
+
         document.getElementById("content").innerHTML = `
-          <div class="stat">🟢 Status: Online</div>
-          <div class="stat">🤖 Bot: ${data.username}</div>
-          <div class="stat">🏠 Guilds: ${data.guilds}</div>
-          <div class="stat">📡 Ping: ${data.ping} ms</div>
-          <div class="stat">⏱ Uptime: ${Math.floor(data.uptime)}s</div>
-          <div class="stat">💾 Memory: ${data.memory}</div>
+          <div class="stat">
+            <span class="stat-label">🟢 Status</span>
+            <span class="stat-value">${data.online ? "Online" : "Offline"}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">🤖 Bot</span>
+            <span class="stat-value">${data.bot}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">🏠 Guilds</span>
+            <span class="stat-value">${data.guilds}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">📡 Ping</span>
+            <span class="stat-value">${data.ping}ms</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">⏱ Uptime</span>
+            <span class="stat-value">${Math.floor(data.uptime / 3600)}h ${Math.floor((data.uptime % 3600) / 60)}m</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">💾 Memory</span>
+            <span class="stat-value">${data.memory}MB</span>
+          </div>
         `;
-      });
+      } catch (err) {
+        document.getElementById("content").innerHTML = `
+          <div style="color: #ef4444; text-align: center;">
+            ❌ Failed to load status
+          </div>
+        `;
+      }
+    }
+
+    loadStatus();
+    setInterval(loadStatus, 5000);
   </script>
 </body>
 </html>

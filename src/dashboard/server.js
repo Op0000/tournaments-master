@@ -1,6 +1,19 @@
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
+import {
+  getTournaments,
+  getTournament,
+  createTournament,
+  updateTournament,
+  deleteTournament,
+  addPlayerToTournament,
+  removePlayerFromTournament,
+  getPointsLeaderboard,
+  setUserPoints,
+  addUserPoints,
+  loadGuild
+} from "../storage/guildStore.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -9,15 +22,28 @@ export function startDashboard(client) {
   const app = express();
   const PORT = process.env.DASHBOARD_PORT || 9016;
 
-  // Serve static dashboard files
+  // Middleware
   app.use(express.static(path.join(__dirname, "views")));
+  app.use(express.json());
 
-  // Home page
+  // Guild ID validation middleware
+  const validateGuild = (req, res, next) => {
+    const guildId = req.query.guild || req.body.guildId;
+    if (!guildId) {
+      return res.status(400).json({ error: "Guild ID required" });
+    }
+    req.guildId = guildId;
+    next();
+  };
+
+  // =========================
+  // PUBLIC ROUTES (NO AUTH)
+  // =========================
+
   app.get("/", (req, res) => {
     res.sendFile(path.join(__dirname, "views", "index.html"));
   });
 
-  // API: Bot status (NO AUTH)
   app.get("/api/status", (req, res) => {
     res.json({
       online: client.isReady(),
@@ -28,12 +54,219 @@ export function startDashboard(client) {
       memory: Math.round(process.memoryUsage().rss / 1024 / 1024)
     });
   });
-  app.get("/api/tournaments", (req, res) => {
-  const guildId = process.env.DASHBOARD_GUILD_ID;
-  if (!guildId) return res.json([]);
 
-  const tournaments = getGuildTournaments(guildId);
-  res.json(tournaments);
+  // =========================
+  // TOURNAMENT ENDPOINTS
+  // =========================
+
+  // List all tournaments for a guild
+  app.get("/api/tournaments", validateGuild, (req, res) => {
+    try {
+      const tournaments = getTournaments(req.guildId);
+      res.json(tournaments);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Get single tournament
+  app.get("/api/tournaments/:id", validateGuild, (req, res) => {
+    try {
+      const tournament = getTournament(req.guildId, req.params.id);
+      if (!tournament) {
+        return res.status(404).json({ error: "Tournament not found" });
+      }
+      res.json(tournament);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Create tournament
+  app.post("/api/tournaments", validateGuild, (req, res) => {
+    try {
+      const { id, name, description, maxSlots, groups, prize } = req.body;
+
+      if (!id) {
+        return res.status(400).json({ error: "Tournament ID required" });
+      }
+
+      const tournament = createTournament(req.guildId, {
+        id,
+        name,
+        description,
+        maxSlots,
+        groups,
+        prize
+      });
+
+      if (!tournament) {
+        return res.status(400).json({ error: "Tournament already exists" });
+      }
+
+      res.status(201).json(tournament);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Update tournament
+  app.patch("/api/tournaments/:id", validateGuild, (req, res) => {
+    try {
+      const updated = updateTournament(req.guildId, req.params.id, req.body);
+      if (!updated) {
+        return res.status(404).json({ error: "Tournament not found" });
+      }
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Delete tournament
+  app.delete("/api/tournaments/:id", validateGuild, (req, res) => {
+    try {
+      const success = deleteTournament(req.guildId, req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Tournament not found" });
+      }
+      res.json({ success: true });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // =========================
+  // PLAYER MANAGEMENT
+  // =========================
+
+  // Add player to tournament
+  app.post("/api/tournaments/:id/players", validateGuild, (req, res) => {
+    try {
+      const { userId } = req.body;
+      if (!userId) {
+        return res.status(400).json({ error: "User ID required" });
+      }
+
+      const success = addPlayerToTournament(req.guildId, req.params.id, userId);
+      if (!success) {
+        const tournament = getTournament(req.guildId, req.params.id);
+        if (!tournament) {
+          return res.status(404).json({ error: "Tournament not found" });
+        }
+        return res.status(400).json({ error: "Cannot add player (full or already joined)" });
+      }
+
+      const updated = getTournament(req.guildId, req.params.id);
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Remove player from tournament
+  app.delete("/api/tournaments/:id/players/:userId", validateGuild, (req, res) => {
+    try {
+      const success = removePlayerFromTournament(
+        req.guildId,
+        req.params.id,
+        req.params.userId
+      );
+
+      if (!success) {
+        return res.status(404).json({ error: "Player not found in tournament" });
+      }
+
+      const updated = getTournament(req.guildId, req.params.id);
+      res.json(updated);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // =========================
+  // POINTS ENDPOINTS
+  // =========================
+
+  // Get leaderboard
+  app.get("/api/leaderboard", validateGuild, (req, res) => {
+    try {
+      const points = getPointsLeaderboard(req.guildId);
+      const leaderboard = Object.entries(points)
+        .map(([userId, pts]) => ({ userId, points: pts }))
+        .sort((a, b) => b.points - a.points)
+        .slice(0, 100);
+
+      res.json(leaderboard);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Update user points
+  app.patch("/api/points/:userId", validateGuild, (req, res) => {
+    try {
+      const { points } = req.body;
+      if (typeof points !== "number") {
+        return res.status(400).json({ error: "Points must be a number" });
+      }
+
+      setUserPoints(req.guildId, req.params.userId, points);
+      const updated = loadGuild(req.guildId);
+
+      res.json({
+        userId: req.params.userId,
+        points: updated.points[req.params.userId] || 0
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Add points to user
+  app.post("/api/points/:userId", validateGuild, (req, res) => {
+    try {
+      const { amount } = req.body;
+      if (typeof amount !== "number") {
+        return res.status(400).json({ error: "Amount must be a number" });
+      }
+
+      addUserPoints(req.guildId, req.params.userId, amount);
+      const updated = loadGuild(req.guildId);
+
+      res.json({
+        userId: req.params.userId,
+        points: updated.points[req.params.userId] || 0
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // =========================
+  // GUILD SETTINGS
+  // =========================
+
+  // Get all guild data (overview)
+  app.get("/api/guild", validateGuild, (req, res) => {
+    try {
+      const data = loadGuild(req.guildId);
+      const guild = client.guilds.cache.get(req.guildId);
+
+      res.json({
+        guildId: req.guildId,
+        guildName: guild?.name || "Unknown Guild",
+        guildIcon: guild?.iconURL() || null,
+        tournamentsCount: Object.keys(data.tournaments || {}).length,
+        playersCount: Object.values(data.tournaments || {}).reduce((sum, t) => sum + t.players.length, 0),
+        topPlayers: Object.entries(data.points || {})
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5)
+          .map(([userId, points]) => ({ userId, points }))
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
   });
 
   app.listen(PORT, () => {
