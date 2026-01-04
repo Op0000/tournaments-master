@@ -1,12 +1,395 @@
+import {
+  EmbedBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ActionRowBuilder,
+  StringSelectMenuBuilder,
+  StringSelectMenuOptionBuilder,
+} from "discord.js";
 import { markRestart } from "../utils/restartFlag.js";
+import { loadGuild, saveGuild } from "../storage/guildStore.js";
 
-export async function handleButtons(i){
- if(i.customId==="ctrl_restart"){
-  await i.reply({content:"Restarting..."});
-  markRestart();
-  process.exit(0);
- }
- if(i.customId==="ctrl_status"){
-  await i.reply({content:`Ping ${i.client.ws.ping}ms`});
- }
+const COMMAND_CATEGORIES = {
+  tournament: {
+    name: "🏆 Tournament",
+    description: "Manage competitive tournaments",
+    commands: [
+      { name: "/tournament create", desc: "Create a new tournament" },
+      { name: "/tournament list", desc: "List all tournaments" },
+      { name: "/tournament view", desc: "View tournament details" },
+      { name: "/tournament join", desc: "Join a tournament" },
+      { name: "/tournament leave", desc: "Leave a tournament" },
+      { name: "/tournament manage", desc: "Admin: Manage tournament" },
+      { name: "/tournament announce", desc: "Admin: Announce tournament" },
+    ],
+  },
+  points: {
+    name: "💎 Points & Rewards",
+    description: "Manage player points and leaderboards",
+    commands: [
+      { name: "/points add", desc: "Admin: Award points" },
+      { name: "/points remove", desc: "Admin: Deduct points" },
+      { name: "/points set", desc: "Admin: Set exact points" },
+      { name: "/points view", desc: "Check points" },
+      { name: "/points reset", desc: "Admin: Reset all points" },
+      { name: "/leaderboard", desc: "View top players" },
+    ],
+  },
+  moderation: {
+    name: "⚔️ Moderation",
+    description: "Server moderation tools",
+    commands: [
+      { name: "/mod warn", desc: "Warn a member" },
+      { name: "/mod kick", desc: "Remove member" },
+      { name: "/mod ban", desc: "Ban a user" },
+      { name: "/mod unban", desc: "Unban a user" },
+      { name: "/mod mute", desc: "Mute a member" },
+      { name: "/mod unmute", desc: "Unmute a member" },
+    ],
+  },
+  verification: {
+    name: "✅ Verification",
+    description: "Server verification system",
+    commands: [
+      { name: "/verify setup", desc: "Admin: Set up verification" },
+      { name: "/verify status", desc: "View verification status" },
+      { name: "/verify verified", desc: "List verified members" },
+    ],
+  },
+  admin: {
+    name: "⚙️ Admin",
+    description: "Server administration",
+    commands: [
+      { name: "/admin prefix", desc: "Set custom prefix" },
+      { name: "/admin settings", desc: "View settings" },
+      { name: "/admin backup", desc: "Backup data" },
+      { name: "/admin reset", desc: "Reset data" },
+      { name: "/admin stats", desc: "View statistics" },
+    ],
+  },
+  info: {
+    name: "ℹ️ Information",
+    description: "Get information about server and users",
+    commands: [
+      { name: "/info server", desc: "Server information" },
+      { name: "/info user", desc: "User information" },
+      { name: "/info bot", desc: "Bot status" },
+    ],
+  },
+  utility: {
+    name: "🔧 Utility",
+    description: "General utility commands",
+    commands: [
+      { name: "/utility ping", desc: "Check bot latency" },
+      { name: "/utility calculator", desc: "Math calculator" },
+      { name: "/utility avatar", desc: "Get user avatar" },
+      { name: "/utility translate", desc: "Encode text (ROT13)" },
+    ],
+  },
+};
+
+export async function handleButtons(interaction) {
+  const { customId } = interaction;
+
+  /* ===== CONTROL COMMANDS ===== */
+  if (customId === "ctrl_restart") {
+    await interaction.reply({ content: "♻️ Restarting..." });
+    markRestart();
+    process.exit(0);
+  }
+
+  if (customId === "ctrl_status") {
+    const ping = interaction.client.ws.ping;
+    const embed = new EmbedBuilder()
+      .setTitle("🤖 Bot Status")
+      .setColor(0x5865f2)
+      .addFields(
+        { name: "Ping", value: `${ping}ms`, inline: true },
+        { name: "Uptime", value: `${Math.floor(interaction.client.uptime / 60000)}m`, inline: true },
+        { name: "Guilds", value: `${interaction.client.guilds.cache.size}`, inline: true }
+      );
+    await interaction.reply({ embeds: [embed], ephemeral: true });
+  }
+
+  /* ===== VERIFICATION ===== */
+  if (customId === "verify_button") {
+    const guildData = loadGuild(interaction.guildId);
+
+    if (!guildData.verification?.enabled) {
+      return interaction.reply({
+        content: "❌ Verification is not set up for this server.",
+        ephemeral: true,
+      });
+    }
+
+    const verified = guildData.verification.verified || [];
+    if (verified.includes(interaction.user.id)) {
+      return interaction.reply({
+        content: "✅ You are already verified!",
+        ephemeral: true,
+      });
+    }
+
+    guildData.verification.verified.push(interaction.user.id);
+    saveGuild(interaction.guildId, guildData);
+
+    try {
+      const role = await interaction.guild.roles.fetch(guildData.verification.role);
+      await interaction.member.roles.add(role);
+    } catch (error) {
+      console.error("Error assigning verification role:", error);
+    }
+
+    const embed = new EmbedBuilder()
+      .setTitle("✅ Verification Complete")
+      .setColor(0x57f287)
+      .setDescription("Welcome to the server! You have been verified.")
+      .setTimestamp();
+
+    await interaction.reply({ embeds: [embed], ephemeral: true });
+  }
+
+  /* ===== HELP MENU INTERACTIONS ===== */
+  if (customId === "help_category_select") {
+    const category = interaction.values[0];
+    const categoryData = COMMAND_CATEGORIES[category];
+
+    const embed = new EmbedBuilder()
+      .setAuthor({ name: "Help", iconURL: "📖" })
+      .setTitle(categoryData.name)
+      .setColor(0x5865f2)
+      .setDescription(categoryData.description)
+      .addFields({
+        name: "Commands",
+        value: categoryData.commands.map(cmd => `**${cmd.name}**\n${cmd.desc}`).join("\n\n"),
+      })
+      .setFooter({ text: "Use /help to view other categories" })
+      .setTimestamp();
+
+    const backButton = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId("help_back")
+        .setLabel("← Back to Categories")
+        .setStyle(ButtonStyle.Secondary)
+    );
+
+    await interaction.update({
+      embeds: [embed],
+      components: [backButton],
+    });
+  }
+
+  if (customId === "help_back") {
+    const mainEmbed = new EmbedBuilder()
+      .setAuthor({ name: "Help", iconURL: "📖" })
+      .setTitle("📖 Tournaments Master Bot")
+      .setColor(0x5865f2)
+      .setDescription("Select a command category using the menu below:")
+      .addFields(
+        { name: "🏆 Tournament", value: "Manage tournaments", inline: true },
+        { name: "💎 Points & Rewards", value: "Points & leaderboards", inline: true },
+        { name: "⚔️ Moderation", value: "Moderation tools", inline: true },
+        { name: "✅ Verification", value: "Verify members", inline: true },
+        { name: "⚙️ Admin", value: "Server admin tools", inline: true },
+        { name: "ℹ️ Information", value: "Server/user info", inline: true },
+        { name: "🔧 Utility", value: "Utility commands", inline: true }
+      )
+      .setFooter({
+        text: "Use the select menu or /help category to view specific commands",
+      })
+      .setTimestamp();
+
+    const selectMenu = new StringSelectMenuBuilder()
+      .setCustomId("help_category_select")
+      .setPlaceholder("🔍 Choose a category...")
+      .addOptions(
+        new StringSelectMenuOptionBuilder()
+          .setLabel("🏆 Tournament")
+          .setValue("tournament"),
+        new StringSelectMenuOptionBuilder()
+          .setLabel("💎 Points & Rewards")
+          .setValue("points"),
+        new StringSelectMenuOptionBuilder()
+          .setLabel("⚔️ Moderation")
+          .setValue("moderation"),
+        new StringSelectMenuOptionBuilder()
+          .setLabel("✅ Verification")
+          .setValue("verification"),
+        new StringSelectMenuOptionBuilder()
+          .setLabel("⚙️ Admin")
+          .setValue("admin"),
+        new StringSelectMenuOptionBuilder()
+          .setLabel("ℹ️ Information")
+          .setValue("info"),
+        new StringSelectMenuOptionBuilder()
+          .setLabel("🔧 Utility")
+          .setValue("utility")
+      );
+
+    const selectRow = new ActionRowBuilder().addComponents(selectMenu);
+
+    const buttonRow = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId("help_tournament")
+        .setLabel("Tournament")
+        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setCustomId("help_points")
+        .setLabel("Points")
+        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setCustomId("help_moderation")
+        .setLabel("Moderation")
+        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setCustomId("help_admin")
+        .setLabel("Admin")
+        .setStyle(ButtonStyle.Secondary)
+    );
+
+    await interaction.update({
+      embeds: [mainEmbed],
+      components: [selectRow, buttonRow],
+    });
+  }
+
+  // Quick help buttons
+  const helpButtonCategories = {
+    help_tournament: "tournament",
+    help_points: "points",
+    help_moderation: "moderation",
+    help_admin: "admin",
+  };
+
+  if (helpButtonCategories[customId]) {
+    const category = helpButtonCategories[customId];
+    const categoryData = COMMAND_CATEGORIES[category];
+
+    const embed = new EmbedBuilder()
+      .setAuthor({ name: "Help", iconURL: "📖" })
+      .setTitle(categoryData.name)
+      .setColor(0x5865f2)
+      .setDescription(categoryData.description)
+      .addFields({
+        name: "Commands",
+        value: categoryData.commands.map(cmd => `**${cmd.name}**\n${cmd.desc}`).join("\n\n"),
+      })
+      .setFooter({ text: "Use /help to view other categories" })
+      .setTimestamp();
+
+    const backButton = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId("help_back")
+        .setLabel("← Back to Categories")
+        .setStyle(ButtonStyle.Secondary)
+    );
+
+    await interaction.update({
+      embeds: [embed],
+      components: [backButton],
+    });
+  }
+
+  /* ===== LEADERBOARD PAGINATION ===== */
+  if (customId.startsWith("leaderboard_")) {
+    const [, action, pageStr] = customId.split("_");
+    const currentPage = parseInt(pageStr);
+    const guildData = loadGuild(interaction.guildId);
+    const pointsData = guildData.points || {};
+
+    const entries = Object.entries(pointsData).sort((a, b) => b[1] - a[1]);
+    const pageSize = 10;
+    const totalPages = Math.ceil(entries.length / pageSize);
+
+    let newPage = currentPage;
+    if (action === "next") newPage++;
+    if (action === "prev") newPage--;
+
+    if (newPage < 0 || newPage >= totalPages) {
+      return interaction.reply({
+        content: "❌ Cannot navigate to that page.",
+        ephemeral: true,
+      });
+    }
+
+    const pageEntries = entries.slice(newPage * pageSize, (newPage + 1) * pageSize);
+    const leaderboardText = pageEntries
+      .map(
+        (entry, i) =>
+          `**#${newPage * pageSize + i + 1}** <@${entry[0]}> — \`${entry[1]} pts\``
+      )
+      .join("\n");
+
+    const embed = new EmbedBuilder()
+      .setAuthor({ name: "Leaderboard", iconURL: "🏅" })
+      .setTitle(`💎 Top Points - Page ${newPage + 1}/${totalPages}`)
+      .setColor(0x5865f2)
+      .setDescription(leaderboardText)
+      .addFields(
+        { name: "Total Users", value: `${entries.length}`, inline: true },
+        { name: "Total Points", value: `${Object.values(pointsData).reduce((a, b) => a + b, 0)}`, inline: true }
+      )
+      .setFooter({ text: `Page ${newPage + 1} of ${totalPages}` })
+      .setTimestamp();
+
+    const buttons = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`leaderboard_prev_${newPage}`)
+        .setLabel("← Previous")
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(newPage === 0),
+      new ButtonBuilder()
+        .setCustomId(`leaderboard_next_${newPage}`)
+        .setLabel("Next →")
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(newPage === totalPages - 1)
+    );
+
+    await interaction.update({
+      embeds: [embed],
+      components: [buttons],
+    });
+  }
+
+  /* ===== ADMIN RESET CONFIRMATION ===== */
+  if (customId.startsWith("admin_reset_confirm_")) {
+    const category = customId.replace("admin_reset_confirm_", "");
+    const guildData = loadGuild(interaction.guildId);
+
+    if (category === "tournaments") {
+      guildData.tournaments = {};
+    } else if (category === "points") {
+      guildData.points = {};
+    } else if (category === "all") {
+      guildData.tournaments = {};
+      guildData.points = {};
+      guildData.verification = { enabled: false, channel: null, role: null, verified: [] };
+    }
+
+    saveGuild(interaction.guildId, guildData);
+
+    const embed = new EmbedBuilder()
+      .setTitle("✅ Data Reset Complete")
+      .setColor(0x57f287)
+      .setDescription(`All **${category}** data has been reset.`)
+      .setTimestamp();
+
+    await interaction.update({
+      embeds: [embed],
+      components: [],
+    });
+  }
+
+  if (customId === "admin_reset_cancel") {
+    const embed = new EmbedBuilder()
+      .setTitle("❌ Reset Cancelled")
+      .setColor(0xfee75c)
+      .setDescription("Data reset has been cancelled.")
+      .setTimestamp();
+
+    await interaction.update({
+      embeds: [embed],
+      components: [],
+    });
+  }
 }

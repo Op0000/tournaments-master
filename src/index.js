@@ -30,7 +30,7 @@ client.on("interactionCreate", async (i) => {
     if (i.isChatInputCommand()) {
       const c = client.commands.get(i.commandName);
       if (c) await c.execute(i);
-    } else if (i.isButton()) {
+    } else if (i.isButton() || i.isStringSelectMenu()) {
       await handleButtons(i);
     }
   } catch (e) {
