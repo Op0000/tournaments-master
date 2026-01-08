@@ -34,8 +34,16 @@ client.on("interactionCreate", async (i) => {
       await handleButtons(i);
     }
   } catch (e) {
-    console.error(e);
-    if (!i.replied) await i.reply({ content: "❌ Interaction failed." });
+    console.error("Interaction error:", e);
+    try {
+      if (!i.replied && !i.deferred) {
+        await i.reply({ content: "❌ Interaction failed.", ephemeral: true });
+      } else if (i.deferred && !i.replied) {
+        await i.editReply({ content: "❌ Interaction failed." });
+      }
+    } catch (replyErr) {
+      console.error("Failed to reply to interaction:", replyErr);
+    }
   }
 });
 //Ready Notif
