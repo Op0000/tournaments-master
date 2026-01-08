@@ -50,7 +50,7 @@ export async function execute(interaction) {
   const sub = interaction.options.getSubcommand();
 
   const embed = new EmbedBuilder()
-    .setAuthor({ name: "Utilities", iconURL: "🔧" });
+    .setAuthor({ name: "🔧 Utilities" });
 
   /* ---------- PING ---------- */
   if (sub === "ping") {

@@ -53,7 +53,7 @@ export async function execute(interaction) {
     .join("\n");
 
   const embed = new EmbedBuilder()
-    .setAuthor({ name: "Leaderboard", iconURL: "🏅" })
+    .setAuthor({ name: "🏅 Leaderboard" })
     .setTitle(`💎 Top Points - Page ${pageNum + 1}/${totalPages}`)
     .setColor(0x5865f2)
     .setDescription(leaderboardText)

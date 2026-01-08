@@ -214,7 +214,7 @@ export async function execute(interaction) {
   if (selectedCategory) {
     const category = COMMAND_CATEGORIES[selectedCategory];
     const categoryEmbed = new EmbedBuilder()
-      .setAuthor({ name: "Help", iconURL: "📖" })
+      .setAuthor({ name: "📖 Help" })
       .setTitle(category.name)
       .setColor(0x5865f2)
       .setDescription(category.description)
@@ -230,7 +230,7 @@ export async function execute(interaction) {
 
   // Show main help menu with category selection
   const mainEmbed = new EmbedBuilder()
-    .setAuthor({ name: "Help", iconURL: "📖" })
+    .setAuthor({ name: "📖 Help" })
     .setTitle("📖 Tournaments Master Bot")
     .setColor(0x5865f2)
     .setDescription("Select a command category using the menu below:")

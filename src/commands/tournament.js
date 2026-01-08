@@ -154,7 +154,7 @@ export async function execute(interaction) {
 
     const createEmbed = () =>
       new EmbedBuilder()
-        .setAuthor({ name: "Tournament System", iconURL: "🏆" });
+        .setAuthor({ name: "🏆 Tournament System" });
 
     /* ---------- CREATE ---------- */
     if (sub === "create") {

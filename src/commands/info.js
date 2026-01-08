@@ -30,7 +30,7 @@ export async function execute(interaction) {
   const sub = interaction.options.getSubcommand();
 
   const embed = new EmbedBuilder()
-    .setAuthor({ name: "Information", iconURL: "ℹ️" });
+    .setAuthor({ name: "ℹ️ Information" });
 
   /* ---------- SERVER ---------- */
   if (sub === "server") {

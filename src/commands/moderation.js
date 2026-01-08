@@ -113,7 +113,7 @@ export async function execute(interaction) {
   const reason = interaction.options.getString("reason") || "No reason provided";
 
   const embed = new EmbedBuilder()
-    .setAuthor({ name: "Moderation", iconURL: "⚔️" });
+    .setAuthor({ name: "⚔️ Moderation" });
 
   try {
     /* ---------- WARN ---------- */

@@ -47,7 +47,7 @@ export async function execute(interaction) {
   guildData.verification ??= { enabled: false, channel: null, role: null, verified: [] };
 
   const embed = new EmbedBuilder()
-    .setAuthor({ name: "Verification System", iconURL: "✅" });
+    .setAuthor({ name: "✅ Verification System" });
 
   /* ---------- SETUP ---------- */
   if (sub === "setup") {

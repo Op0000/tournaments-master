@@ -63,7 +63,7 @@ export async function execute(interaction) {
   const guildData = loadGuild(interaction.guildId);
 
   const embed = new EmbedBuilder()
-    .setAuthor({ name: "Admin Panel", iconURL: "⚙️" });
+    .setAuthor({ name: "⚙️ Admin Panel" });
 
   /* ---------- PREFIX ---------- */
   if (sub === "prefix") {
