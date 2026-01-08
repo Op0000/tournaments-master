@@ -163,7 +163,7 @@
     </div>
 
     <div class="button-group">
-      <a href="/dashboard.html" class="btn btn-primary">📊 Open Dashboard</a>
+      <a href="#" id="loginBtn" class="btn btn-primary">🔐 Login with Discord</a>
       <button class="btn btn-secondary" onclick="location.reload()">🔄 Refresh</button>
     </div>
   </div>
@@ -216,6 +216,17 @@
         `;
       }
     }
+
+    document.getElementById("loginBtn").addEventListener("click", async (e) => {
+      e.preventDefault();
+      try {
+        const response = await fetch("/api/auth/login");
+        const data = await response.json();
+        window.location.href = data.url;
+      } catch (err) {
+        alert("Failed to initiate login: " + err.message);
+      }
+    });
 
     loadStatus();
     setInterval(loadStatus, 5000);

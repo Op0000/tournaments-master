@@ -725,6 +725,15 @@
 </head>
 <body>
   <div class="container">
+    <!-- AUTH SECTION -->
+    <div id="authContainer" style="position: absolute; top: 1rem; right: 1rem; display: none; z-index: 1000;">
+      <div style="display: flex; align-items: center; gap: 1rem; background: var(--card-bg); padding: 0.75rem 1rem; border-radius: 0.5rem; border: 1px solid var(--border);">
+        <img id="userAvatar" src="" alt="Avatar" style="width: 30px; height: 30px; border-radius: 50%; display: none;">
+        <span id="userName" style="color: var(--text-primary);"></span>
+        <button class="btn btn-secondary" style="padding: 0.5rem 1rem;" onclick="logout()">🚪 Logout</button>
+      </div>
+    </div>
+
     <!-- HEADER -->
     <header>
       <h1>🏆 Tournaments Master</h1>
@@ -734,18 +743,15 @@
     <!-- GUILD SELECTOR -->
     <div class="card" style="margin-bottom: 2rem;">
       <div class="form-group">
-        <label for="guildIdInput">Guild ID</label>
+        <label for="guildSelect">Select Guild</label>
         <div style="display: flex; gap: 0.5rem;">
-          <input
-            type="text"
-            id="guildIdInput"
-            placeholder="Enter Discord Guild ID (e.g., 123456789)"
-            style="flex: 1;"
-          />
+          <select id="guildSelect" style="flex: 1; padding: 0.75rem; background: var(--dark-bg); color: var(--text-primary); border: 1px solid var(--border); border-radius: 0.5rem;">
+            <option value="">Loading your guilds...</option>
+          </select>
           <button class="btn btn-primary" onclick="switchGuild()">Load Guild</button>
         </div>
         <small style="color: var(--text-secondary); margin-top: 0.5rem; display: block;">
-          💡 Find your Guild ID: Enable Developer Mode in Discord → Right-click server → Copy Guild ID
+          💡 Select a guild where you have Manager permissions to manage tournaments
         </small>
       </div>
     </div>
@@ -998,13 +1004,50 @@
     let currentGuildId = null;
     let currentTournament = null;
     const API_BASE = "";
+    let userGuilds = [];
 
-    // Initialize
-    const savedGuildId = localStorage.getItem("selectedGuildId");
-    if (savedGuildId) {
-      document.getElementById("guildIdInput").value = savedGuildId;
-      switchGuild();
+    // Initialize - Check auth first
+    async function initializeDashboard() {
+      try {
+        const response = await fetch(`${API_BASE}/api/auth/me`);
+        
+        if (!response.ok) {
+          // Not logged in, redirect to home
+          window.location.href = "/";
+          return;
+        }
+
+        const data = await response.json();
+        const { user, guilds } = data;
+
+        // Show user info
+        document.getElementById("authContainer").style.display = "block";
+        document.getElementById("userName").textContent = user.username;
+        if (user.avatar) {
+          document.getElementById("userAvatar").src = `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`;
+          document.getElementById("userAvatar").style.display = "block";
+        }
+
+        // Populate guild selector
+        userGuilds = guilds.filter(g => (g.permissions & 0x20) === 0x20);
+        const guildSelect = document.getElementById("guildSelect");
+        guildSelect.innerHTML = '<option value="">Select a guild...</option>' + 
+          userGuilds.map(g => `<option value="${g.id}">${g.name}</option>`).join("");
+
+        // Load last selected guild
+        const savedGuildId = localStorage.getItem("selectedGuildId");
+        if (savedGuildId && userGuilds.some(g => g.id === savedGuildId)) {
+          guildSelect.value = savedGuildId;
+          await switchGuild();
+        }
+      } catch (err) {
+        console.error("Auth check failed:", err);
+        window.location.href = "/";
+      }
     }
+
+    // Call initialize on load
+    initializeDashboard();
 
     // Event listeners
     document.querySelectorAll(".nav-btn").forEach(btn => {
@@ -1016,10 +1059,10 @@
 
     // ===== GUILD MANAGEMENT =====
     async function switchGuild() {
-      const guildId = document.getElementById("guildIdInput").value.trim();
+      const guildId = document.getElementById("guildSelect").value;
 
       if (!guildId) {
-        showAlert("Guild ID is required", "error");
+        showAlert("Please select a guild", "error");
         return;
       }
 
@@ -1028,7 +1071,7 @@
 
       try {
         const response = await fetch(`${API_BASE}/api/guild?guild=${guildId}`);
-        if (!response.ok) throw new Error("Guild not found");
+        if (!response.ok) throw new Error("Guild not found or no access");
 
         const data = await response.json();
         document.getElementById("guildName").textContent = data.guildName || "Unknown";
@@ -1041,6 +1084,16 @@
         showAlert(`Loaded guild: ${data.guildName}`, "success");
       } catch (err) {
         showAlert("Failed to load guild: " + err.message, "error");
+      }
+    }
+
+    // ===== AUTH =====
+    async function logout() {
+      try {
+        await fetch(`${API_BASE}/api/auth/logout`);
+        window.location.href = "/";
+      } catch (err) {
+        showAlert("Logout failed: " + err.message, "error");
       }
     }
 
