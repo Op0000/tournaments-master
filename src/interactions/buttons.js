@@ -155,7 +155,7 @@ export async function handleButtons(interaction) {
     const categoryData = COMMAND_CATEGORIES[category];
 
     const embed = new EmbedBuilder()
-      .setAuthor({ name: "Help", iconURL: "📖" })
+      .setAuthor({ name: "📖 Help" })
       .setTitle(categoryData.name)
       .setColor(0x5865f2)
       .setDescription(categoryData.description)
@@ -181,7 +181,7 @@ export async function handleButtons(interaction) {
 
   if (customId === "help_back") {
     const mainEmbed = new EmbedBuilder()
-      .setAuthor({ name: "Help", iconURL: "📖" })
+      .setAuthor({ name: "📖 Help" })
       .setTitle("📖 Tournaments Master Bot")
       .setColor(0x5865f2)
       .setDescription("Select a command category using the menu below:")
@@ -266,7 +266,7 @@ export async function handleButtons(interaction) {
     const categoryData = COMMAND_CATEGORIES[category];
 
     const embed = new EmbedBuilder()
-      .setAuthor({ name: "Help", iconURL: "📖" })
+      .setAuthor({ name: "📖 Help" })
       .setTitle(categoryData.name)
       .setColor(0x5865f2)
       .setDescription(categoryData.description)
@@ -321,7 +321,7 @@ export async function handleButtons(interaction) {
       .join("\n");
 
     const embed = new EmbedBuilder()
-      .setAuthor({ name: "Leaderboard", iconURL: "🏅" })
+      .setAuthor({ name: "🏅 Leaderboard" })
       .setTitle(`💎 Top Points - Page ${newPage + 1}/${totalPages}`)
       .setColor(0x5865f2)
       .setDescription(leaderboardText)
