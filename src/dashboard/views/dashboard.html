@@ -1007,15 +1007,18 @@
     let userGuilds = [];
 
     // Initialize - Check auth first
+    fetch("/api/auth/me")
+  .then(res => res.json())
+  .then(data => {
+    // Just use the data
+    console.log("Logged in as", data.user.username);
+  })
+  .catch(err => {
+    console.warn("Auth check failed", err);
+    // ❌ NO redirect here
+  });
     async function initializeDashboard() {
       try {
-        const response = await fetch(`${API_BASE}/api/auth/me`);
-        
-        if (!response.ok) {
-          // Not logged in, redirect to home
-          window.location.href = "/";
-          return;
-        }
 
         const data = await response.json();
         const { user, guilds } = data;
@@ -1042,7 +1045,7 @@
         }
       } catch (err) {
         console.error("Auth check failed:", err);
-        window.location.href = "/";
+        
       }
     }
 
@@ -1618,3 +1621,4 @@
   </script>
 </body>
 </html>
+
