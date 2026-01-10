@@ -2,6 +2,7 @@ import express from "express";
 import path from "path";
 import session from "express-session";
 import { fileURLToPath } from "url";
+
 import {
   getTournaments,
   getTournament,
@@ -15,6 +16,7 @@ import {
   addUserPoints,
   loadGuild
 } from "../storage/guildStore.js";
+
 import {
   getAuthUrl,
   exchangeCode,
@@ -31,327 +33,163 @@ const __dirname = path.dirname(__filename);
 export function startDashboard(client) {
   const app = express();
   const PORT = process.env.DASHBOARD_PORT || 9016;
-  const REDIRECT_URI = process.env.DASHBOARD_REDIRECT_URI || `http://localhost:${PORT}/api/auth/callback`;
+  const REDIRECT_URI =
+    process.env.DASHBOARD_REDIRECT_URI ||
+    `http://localhost:${PORT}/api/auth/callback`;
 
-  // Session middleware
+  /* =========================
+     SESSION
+  ========================= */
   app.use(
     session({
-      secret: process.env.SESSION_SECRET || "your-secret-key-change-in-production",
+      name: "vg-dashboard",
+      secret: process.env.SESSION_SECRET,
       resave: false,
       saveUninitialized: false,
-      cookie: { 
+      cookie: {
         httpOnly: true,
-        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+        sameSite: "lax",
+        maxAge: 7 * 24 * 60 * 60 * 1000
       }
     })
   );
 
-  // Middleware
-  app.use(express.static(path.join(__dirname, "views")));
-  app.use(express.json());
-
-  // =========================
-  // PUBLIC ROUTES (NO AUTH)
-  // =========================
-
-  app.get("/", (req, res) => {
-    res.sendFile(path.join(__dirname, "views", "index.html"));
+  /* =========================
+     NO CACHE (IMPORTANT FIX)
+  ========================= */
+  app.use((req, res, next) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    next();
   });
 
-  app.get("/api/status", (req, res) => {
+  app.use(express.json());
+
+  /* =========================
+     STATIC FILES
+  ========================= */
+  const viewsPath = path.join(__dirname, "views");
+  app.use(express.static(viewsPath, { etag: false, lastModified: false }));
+
+  /* =========================
+     PUBLIC
+  ========================= */
+  app.get("/", (_, res) => {
+    res.sendFile(path.join(viewsPath, "index.html"));
+  });
+
+  app.get("/api/status", (_, res) => {
     res.json({
       online: client.isReady(),
-      bot: client.user?.tag ?? "Starting...",
-      uptime: Math.floor(process.uptime()),
+      bot: client.user?.tag ?? "Starting",
       guilds: client.guilds.cache.size,
       ping: client.ws.ping,
-      memory: Math.round(process.memoryUsage().rss / 1024 / 1024)
+      uptime: Math.floor(process.uptime())
     });
   });
 
-  // =========================
-  // AUTH ROUTES
-  // =========================
-
-  app.get("/api/auth/login", async (req, res) => {
-    try {
-      const authUrl = await getAuthUrl(process.env.CLIENT_ID, REDIRECT_URI);
-      res.json({ url: authUrl });
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
+  /* =========================
+     AUTH
+  ========================= */
+  app.get("/api/auth/login", async (_, res) => {
+    const url = await getAuthUrl(process.env.CLIENT_ID, REDIRECT_URI);
+    res.json({ url });
   });
 
   app.get("/api/auth/callback", async (req, res) => {
-    const { code } = req.query;
-
-    if (!code) {
-      return res.status(400).send("Missing authorization code");
-    }
-
     try {
-      const tokenData = await exchangeCode(
-        code,
+      const token = await exchangeCode(
+        req.query.code,
         process.env.CLIENT_ID,
         process.env.CLIENT_SECRET,
         REDIRECT_URI
       );
 
-      const user = await getUserInfo(tokenData.access_token);
-      const guilds = await getUserGuilds(tokenData.access_token);
+      const user = await getUserInfo(token.access_token);
+      const guilds = await getUserGuilds(token.access_token);
 
-      req.session.user = {
-        id: user.id,
-        username: user.username,
-        avatar: user.avatar
-      };
-      req.session.accessToken = tokenData.access_token;
-      req.session.refreshToken = tokenData.refresh_token;
+      req.session.user = user;
       req.session.guilds = guilds;
+      req.session.accessToken = token.access_token;
 
       res.redirect("/dashboard.html");
     } catch (err) {
-      console.error("Auth callback error:", err);
-      res.status(500).send(`Authentication failed: ${err.message}`);
+      console.error(err);
+      res.status(500).send("Auth failed");
     }
   });
 
   app.get("/api/auth/logout", (req, res) => {
-    const accessToken = req.session?.accessToken;
-
-    if (accessToken) {
-      revokeToken(accessToken, process.env.CLIENT_ID, process.env.CLIENT_SECRET);
-    }
-
-    req.session.destroy((err) => {
-      if (err) {
-        return res.status(500).json({ error: "Logout failed" });
-      }
-      res.json({ success: true });
-    });
+    req.session.destroy(() => res.json({ success: true }));
   });
 
   app.get("/api/auth/me", requireAuth, (req, res) => {
+    res.json({ user: req.session.user });
+  });
+
+  /* =========================
+     GUILDS (MAIN FIX)
+  ========================= */
+
+  // Bot already in + user has perms
+  app.get("/api/guilds/managed", requireAuth, (req, res) => {
+    const managed = req.session.guilds
+      .filter(g => (g.permissions & 0x20) === 0x20)
+      .filter(g => client.guilds.cache.has(g.id))
+      .map(g => ({
+        id: g.id,
+        name: g.name,
+        icon: g.icon
+      }));
+
+    res.json(managed);
+  });
+
+  // Bot NOT in guild OR no perms
+  app.get("/api/guilds/invite", requireAuth, (req, res) => {
+    const invite = req.session.guilds
+      .filter(g => (g.permissions & 0x20) === 0x20)
+      .filter(g => !client.guilds.cache.has(g.id))
+      .map(g => ({
+        id: g.id,
+        name: g.name,
+        icon: g.icon,
+        inviteUrl:
+          `https://discord.com/oauth2/authorize?client_id=${process.env.CLIENT_ID}` +
+          `&scope=bot%20applications.commands&permissions=8&guild_id=${g.id}`
+      }));
+
+    res.json(invite);
+  });
+
+  // Select active guild
+  app.post("/api/guild/select", requireAuth, (req, res) => {
+    req.session.activeGuild = req.body.guildId;
+    res.json({ success: true });
+  });
+
+  /* =========================
+     GUILD OVERVIEW
+  ========================= */
+  app.get("/api/guild", requireGuildAccess, (req, res) => {
+    const data = loadGuild(req.guildId);
+    const guild = client.guilds.cache.get(req.guildId);
+
     res.json({
-      user: req.session.user,
-      guilds: req.session.guilds
+      id: guild.id,
+      name: guild.name,
+      icon: guild.iconURL(),
+      tournaments: Object.keys(data.tournaments || {}).length,
+      leaderboard: Object.entries(data.points || {})
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
     });
   });
 
-  // =========================
-  // TOURNAMENT ENDPOINTS
-  // =========================
-
-  // List all tournaments for a guild
-  app.get("/api/tournaments", requireGuildAccess, (req, res) => {
-    try {
-      const tournaments = getTournaments(req.guildId);
-      res.json(tournaments);
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // Get single tournament
-  app.get("/api/tournaments/:id", requireGuildAccess, (req, res) => {
-    try {
-      const tournament = getTournament(req.guildId, req.params.id);
-      if (!tournament) {
-        return res.status(404).json({ error: "Tournament not found" });
-      }
-      res.json(tournament);
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // Create tournament
-  app.post("/api/tournaments", requireGuildAccess, (req, res) => {
-    try {
-      const { id, name, description, maxSlots, groups, prize } = req.body;
-
-      if (!id) {
-        return res.status(400).json({ error: "Tournament ID required" });
-      }
-
-      const tournament = createTournament(req.guildId, {
-        id,
-        name,
-        description,
-        maxSlots,
-        groups,
-        prize
-      });
-
-      if (!tournament) {
-        return res.status(400).json({ error: "Tournament already exists" });
-      }
-
-      res.status(201).json(tournament);
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // Update tournament
-  app.patch("/api/tournaments/:id", requireGuildAccess, (req, res) => {
-    try {
-      const updated = updateTournament(req.guildId, req.params.id, req.body);
-      if (!updated) {
-        return res.status(404).json({ error: "Tournament not found" });
-      }
-      res.json(updated);
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // Delete tournament
-  app.delete("/api/tournaments/:id", requireGuildAccess, (req, res) => {
-    try {
-      const success = deleteTournament(req.guildId, req.params.id);
-      if (!success) {
-        return res.status(404).json({ error: "Tournament not found" });
-      }
-      res.json({ success: true });
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // =========================
-  // PLAYER MANAGEMENT
-  // =========================
-
-  // Add player to tournament
-  app.post("/api/tournaments/:id/players", requireGuildAccess, (req, res) => {
-    try {
-      const { userId } = req.body;
-      if (!userId) {
-        return res.status(400).json({ error: "User ID required" });
-      }
-
-      const success = addPlayerToTournament(req.guildId, req.params.id, userId);
-      if (!success) {
-        const tournament = getTournament(req.guildId, req.params.id);
-        if (!tournament) {
-          return res.status(404).json({ error: "Tournament not found" });
-        }
-        return res.status(400).json({ error: "Cannot add player (full or already joined)" });
-      }
-
-      const updated = getTournament(req.guildId, req.params.id);
-      res.json(updated);
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // Remove player from tournament
-  app.delete("/api/tournaments/:id/players/:userId", requireGuildAccess, (req, res) => {
-    try {
-      const success = removePlayerFromTournament(
-        req.guildId,
-        req.params.id,
-        req.params.userId
-      );
-
-      if (!success) {
-        return res.status(404).json({ error: "Player not found in tournament" });
-      }
-
-      const updated = getTournament(req.guildId, req.params.id);
-      res.json(updated);
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // =========================
-  // POINTS ENDPOINTS
-  // =========================
-
-  // Get leaderboard
-  app.get("/api/leaderboard", requireGuildAccess, (req, res) => {
-    try {
-      const points = getPointsLeaderboard(req.guildId);
-      const leaderboard = Object.entries(points)
-        .map(([userId, pts]) => ({ userId, points: pts }))
-        .sort((a, b) => b.points - a.points)
-        .slice(0, 100);
-
-      res.json(leaderboard);
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // Update user points
-  app.patch("/api/points/:userId", requireGuildAccess, (req, res) => {
-    try {
-      const { points } = req.body;
-      if (typeof points !== "number") {
-        return res.status(400).json({ error: "Points must be a number" });
-      }
-
-      setUserPoints(req.guildId, req.params.userId, points);
-      const updated = loadGuild(req.guildId);
-
-      res.json({
-        userId: req.params.userId,
-        points: updated.points[req.params.userId] || 0
-      });
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // Add points to user
-  app.post("/api/points/:userId", requireGuildAccess, (req, res) => {
-    try {
-      const { amount } = req.body;
-      if (typeof amount !== "number") {
-        return res.status(400).json({ error: "Amount must be a number" });
-      }
-
-      addUserPoints(req.guildId, req.params.userId, amount);
-      const updated = loadGuild(req.guildId);
-
-      res.json({
-        userId: req.params.userId,
-        points: updated.points[req.params.userId] || 0
-      });
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // =========================
-  // GUILD SETTINGS
-  // =========================
-
-  // Get all guild data (overview)
-  app.get("/api/guild", requireGuildAccess, (req, res) => {
-    try {
-      const data = loadGuild(req.guildId);
-      const guild = client.guilds.cache.get(req.guildId);
-
-      res.json({
-        guildId: req.guildId,
-        guildName: guild?.name || "Unknown Guild",
-        guildIcon: guild?.iconURL() || null,
-        tournamentsCount: Object.keys(data.tournaments || {}).length,
-        playersCount: Object.values(data.tournaments || {}).reduce((sum, t) => sum + t.players.length, 0),
-        topPlayers: Object.entries(data.points || {})
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 5)
-          .map(([userId, points]) => ({ userId, points }))
-      });
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
+  /* =========================
+     START
+  ========================= */
   app.listen(PORT, () => {
     console.log(`🌐 Dashboard running on port ${PORT}`);
   });
