@@ -65,6 +65,12 @@ export function startDashboard(client) {
   });
 
   app.use(express.json());
+  app.get("/dashboard.html", (req, res) => {
+  if (!req.session.user) {
+    return res.redirect("/");
+  }
+  res.sendFile(path.join(viewsPath, "dashboard.html"));
+});
 
   /* =========================
      STATIC FILES
