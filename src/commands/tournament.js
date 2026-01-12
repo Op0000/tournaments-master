@@ -7,6 +7,16 @@ import {
   ActionRowBuilder,
 } from "discord.js";
 import { loadGuild, saveGuild } from "../storage/guildStore.js";
+import {
+  createTournamentChannel,
+  grantPlayerAccess,
+  revokePlayerAccess,
+  updateTournamentInfo,
+  sendTournamentAnnouncement,
+  buildTournamentEmbed,
+  buildRulesEmbed,
+  DEFAULT_RULES
+} from "../utils/tournamentChannel.js";
 
 /* =======================
    COMMAND DEFINITION
@@ -37,6 +47,14 @@ export const data = new SlashCommandBuilder()
       .addIntegerOption(o =>
         o.setName("groups")
           .setDescription("Number of groups")
+      )
+      .addStringOption(o =>
+        o.setName("description")
+          .setDescription("Tournament description")
+      )
+      .addStringOption(o =>
+        o.setName("prize")
+          .setDescription("Prize pool or rewards")
       )
   )
 
@@ -137,6 +155,31 @@ export const data = new SlashCommandBuilder()
         o.setName("message")
           .setDescription("Custom announcement message")
       )
+  )
+
+  // RULES - New subcommand
+  .addSubcommand(s =>
+    s.setName("rules")
+      .setDescription("View or set tournament rules")
+      .addStringOption(o =>
+        o.setName("id")
+          .setDescription("Tournament ID")
+          .setRequired(true)
+      )
+      .addStringOption(o =>
+        o.setName("action")
+          .setDescription("Action to perform")
+          .setRequired(true)
+          .addChoices(
+            { name: "View Rules", value: "view" },
+            { name: "Set Rules", value: "set" },
+            { name: "Reset to Default", value: "reset" }
+          )
+      )
+      .addStringOption(o =>
+        o.setName("rules")
+          .setDescription("Rules separated by | (e.g., Rule 1|Rule 2|Rule 3)")
+      )
   );
 
 /* =======================
@@ -169,6 +212,8 @@ export async function execute(interaction) {
       const name = interaction.options.getString("name")?.trim() || id;
       const maxSlots = interaction.options.getInteger("maxslots") ?? 0;
       const groups = interaction.options.getInteger("groups") ?? 0;
+      const description = interaction.options.getString("description") || "";
+      const prize = interaction.options.getString("prize") || "";
 
       if (!id) {
         return interaction.reply({
@@ -184,16 +229,44 @@ export async function execute(interaction) {
         });
       }
 
-      guildData.tournaments[id] = {
+      // Defer reply as channel creation might take time
+      await interaction.deferReply();
+
+      // Create tournament data first
+      const tournamentData = {
         id,
         name,
         lifecycle: "open",
         maxSlots,
         groups,
+        description,
+        prize,
         players: [],
+        rules: [...DEFAULT_RULES],
         createdAt: new Date().toISOString(),
+        channelId: null,
+        infoMessageId: null,
+        rulesMessageId: null,
+        organizerId: interaction.user.id
       };
 
+      // Create private tournament channel
+      try {
+        const channelInfo = await createTournamentChannel(
+          interaction.guild,
+          tournamentData,
+          interaction.user.id
+        );
+
+        tournamentData.channelId = channelInfo.channelId;
+        tournamentData.infoMessageId = channelInfo.messageId;
+        tournamentData.rulesMessageId = channelInfo.rulesMessageId;
+      } catch (channelError) {
+        console.error("Failed to create tournament channel:", channelError);
+        // Continue without channel if it fails
+      }
+
+      guildData.tournaments[id] = tournamentData;
       saveGuild(interaction.guildId, guildData);
 
       const embed = createEmbed()
@@ -209,7 +282,18 @@ export async function execute(interaction) {
         )
         .setTimestamp();
 
-      return interaction.reply({ embeds: [embed] });
+      if (tournamentData.channelId) {
+        embed.addFields({
+          name: "🔒 Private Channel",
+          value: `<#${tournamentData.channelId}> created automatically`
+        });
+      }
+
+      if (description) {
+        embed.setDescription(description);
+      }
+
+      return interaction.editReply({ embeds: [embed] });
     }
 
     /* ---------- LIST ---------- */
@@ -237,7 +321,8 @@ export async function execute(interaction) {
             .map(
               t =>
                 `**${t?.name || t?.id}** \`${t?.id}\`\n` +
-                `Status: ${t?.lifecycle === "open" ? "🟢 Open" : t?.lifecycle === "started" ? "🟡 Started" : "🔴 Ended"} | Players: ${(t?.players?.length || 0)}/${t?.maxSlots === 0 ? "∞" : t?.maxSlots || 0}`
+                `Status: ${t?.lifecycle === "open" ? "🟢 Open" : t?.lifecycle === "started" ? "🟡 Started" : "🔴 Ended"} | Players: ${(t?.players?.length || 0)}/${t?.maxSlots === 0 ? "∞" : t?.maxSlots || 0}` +
+                (t?.channelId ? ` | <#${t.channelId}>` : "")
             )
             .join("\n\n")
         )
@@ -259,37 +344,15 @@ export async function execute(interaction) {
         });
       }
 
-      const statusEmoji =
-        t.lifecycle === "open"
-          ? "🟢"
-          : t.lifecycle === "started"
-            ? "🟡"
-            : "🔴";
+      const embed = buildTournamentEmbed(t);
 
-      const embed = createEmbed()
-        .setTitle(`🏆 ${t.name || t.id}`)
-        .setColor(0x5865f2)
-        .addFields(
-          { name: "ID", value: `\`${t.id}\``, inline: true },
-          { name: "Status", value: `${statusEmoji} ${(t.lifecycle || "unknown").toUpperCase()}`, inline: true },
-          { name: "Players", value: `${t.players?.length || 0}/${t.maxSlots === 0 ? "Unlimited" : t.maxSlots || 0}`, inline: true },
-          { name: "Groups", value: (t.groups || 0).toString(), inline: true },
-          { name: "Created", value: t.createdAt ? `<t:${Math.floor(new Date(t.createdAt).getTime() / 1000)}:R>` : "Unknown", inline: true }
-        );
-
-      if (t.players && t.players.length > 0) {
-        const playerList = t.players
-          .slice(0, 10)
-          .map((id, i) => `${i + 1}. <@${id}>`)
-          .join("\n");
-
+      if (t.channelId) {
         embed.addFields({
-          name: `Players (${t.players.length})`,
-          value: playerList + (t.players.length > 10 ? `\n... and ${t.players.length - 10} more` : ""),
+          name: "🔒 Tournament Channel",
+          value: `<#${t.channelId}>`,
+          inline: true
         });
       }
-
-      embed.setTimestamp();
 
       return interaction.reply({ embeds: [embed] });
     }
@@ -327,9 +390,29 @@ export async function execute(interaction) {
         });
       }
 
+      await interaction.deferReply();
+
       if (!t.players) t.players = [];
       t.players.push(interaction.user.id);
       saveGuild(interaction.guildId, guildData);
+
+      // Grant access to tournament channel
+      if (t.channelId) {
+        try {
+          await grantPlayerAccess(interaction.guild, t.channelId, interaction.user.id);
+        } catch (err) {
+          console.error("Error granting channel access:", err);
+        }
+
+        // Update pinned tournament info
+        if (t.infoMessageId) {
+          try {
+            await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
+          } catch (err) {
+            console.error("Error updating tournament info:", err);
+          }
+        }
+      }
 
       const embed = createEmbed()
         .setTitle("✅ Joined Tournament")
@@ -340,7 +423,14 @@ export async function execute(interaction) {
         )
         .setTimestamp();
 
-      return interaction.reply({ embeds: [embed] });
+      if (t.channelId) {
+        embed.addFields({
+          name: "🔓 Channel Access",
+          value: `You now have access to <#${t.channelId}>`
+        });
+      }
+
+      return interaction.editReply({ embeds: [embed] });
     }
 
     /* ---------- LEAVE ---------- */
@@ -362,8 +452,28 @@ export async function execute(interaction) {
         });
       }
 
+      await interaction.deferReply();
+
       t.players = t.players.filter(p => p !== interaction.user.id);
       saveGuild(interaction.guildId, guildData);
+
+      // Revoke access to tournament channel
+      if (t.channelId) {
+        try {
+          await revokePlayerAccess(interaction.guild, t.channelId, interaction.user.id);
+        } catch (err) {
+          console.error("Error revoking channel access:", err);
+        }
+
+        // Update pinned tournament info
+        if (t.infoMessageId) {
+          try {
+            await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
+          } catch (err) {
+            console.error("Error updating tournament info:", err);
+          }
+        }
+      }
 
       const embed = createEmbed()
         .setTitle("✅ Left Tournament")
@@ -374,7 +484,7 @@ export async function execute(interaction) {
         )
         .setTimestamp();
 
-      return interaction.reply({ embeds: [embed] });
+      return interaction.editReply({ embeds: [embed] });
     }
 
     /* ---------- MANAGE ---------- */
@@ -441,8 +551,23 @@ export async function execute(interaction) {
           });
         }
 
+        await interaction.deferReply();
+
         t.players = t.players.filter(p => p !== user.id);
         saveGuild(interaction.guildId, guildData);
+
+        // Revoke channel access
+        if (t.channelId) {
+          try {
+            await revokePlayerAccess(interaction.guild, t.channelId, user.id);
+          } catch (err) {
+            console.error("Error revoking kicked player access:", err);
+          }
+
+          if (t.infoMessageId) {
+            await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
+          }
+        }
 
         embed
           .setColor(0xed4245)
@@ -450,7 +575,7 @@ export async function execute(interaction) {
           .addFields({ name: "Action", value: "Player Kicked", inline: true })
           .setTimestamp();
 
-        return interaction.reply({ embeds: [embed] });
+        return interaction.editReply({ embeds: [embed] });
       }
 
       /* ---- Set Slots ---- */
@@ -465,6 +590,11 @@ export async function execute(interaction) {
 
         t.maxSlots = slots;
         saveGuild(interaction.guildId, guildData);
+
+        // Update channel info
+        if (t.channelId && t.infoMessageId) {
+          await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
+        }
 
         embed
           .setColor(0x57f287)
@@ -491,6 +621,11 @@ export async function execute(interaction) {
         t.groups = groups;
         saveGuild(interaction.guildId, guildData);
 
+        // Update channel info
+        if (t.channelId && t.infoMessageId) {
+          await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
+        }
+
         embed
           .setColor(0x57f287)
           .setDescription(`Groups updated for **${t.name}**.`)
@@ -509,8 +644,24 @@ export async function execute(interaction) {
           });
         }
 
+        await interaction.deferReply();
+
         t.lifecycle = "started";
+        t.startedAt = new Date().toISOString();
         saveGuild(interaction.guildId, guildData);
+
+        // Update channel and send announcement
+        if (t.channelId) {
+          if (t.infoMessageId) {
+            await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
+          }
+          await sendTournamentAnnouncement(
+            interaction.guild,
+            t.channelId,
+            `🎮 **The tournament has officially started!**\n\nGood luck to all ${t.players?.length || 0} participants!`,
+            "success"
+          );
+        }
 
         embed
           .setColor(0xfee75c)
@@ -522,7 +673,7 @@ export async function execute(interaction) {
           )
           .setTimestamp();
 
-        return interaction.reply({ embeds: [embed] });
+        return interaction.editReply({ embeds: [embed] });
       }
 
       /* ---- End ---- */
@@ -534,8 +685,24 @@ export async function execute(interaction) {
           });
         }
 
+        await interaction.deferReply();
+
         t.lifecycle = "ended";
+        t.endedAt = new Date().toISOString();
         saveGuild(interaction.guildId, guildData);
+
+        // Update channel and send announcement
+        if (t.channelId) {
+          if (t.infoMessageId) {
+            await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
+          }
+          await sendTournamentAnnouncement(
+            interaction.guild,
+            t.channelId,
+            `🏁 **The tournament has ended!**\n\nThank you to all ${t.players?.length || 0} participants for competing!\n\nThis channel will remain open for post-tournament discussions.`,
+            "info"
+          );
+        }
 
         embed
           .setColor(0x57f287)
@@ -547,7 +714,7 @@ export async function execute(interaction) {
           )
           .setTimestamp();
 
-        return interaction.reply({ embeds: [embed] });
+        return interaction.editReply({ embeds: [embed] });
       }
     }
 
@@ -587,11 +754,29 @@ export async function execute(interaction) {
           { name: "Status", value: `${statusEmoji} ${(t.lifecycle || "unknown").toUpperCase()}`, inline: true },
           { name: "Players", value: `${t.players?.length || 0}/${t.maxSlots === 0 ? "∞" : t.maxSlots || 0}`, inline: true }
         )
-        .setFooter({ text: "React to join or use /tournament join" })
+        .setFooter({ text: `Use /tournament join ${id} to participate` })
         .setTimestamp();
 
+      if (t.description) {
+        announceEmbed.addFields({ name: "Description", value: t.description });
+      }
+
+      if (t.prize) {
+        announceEmbed.addFields({ name: "🏅 Prize", value: t.prize, inline: true });
+      }
+
+      // Add join button
+      const joinButton = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`tournament_join_${id}`)
+          .setLabel("Join Tournament")
+          .setStyle(ButtonStyle.Success)
+          .setEmoji("🎮")
+          .setDisabled(t.lifecycle !== "open")
+      );
+
       try {
-        await channel.send({ embeds: [announceEmbed] });
+        await channel.send({ embeds: [announceEmbed], components: [joinButton] });
 
         const confirmEmbed = createEmbed()
           .setTitle("✅ Announcement Sent")
@@ -609,11 +794,97 @@ export async function execute(interaction) {
         });
       }
     }
+
+    /* ---------- RULES ---------- */
+    if (sub === "rules") {
+      const id = interaction.options.getString("id").trim();
+      const action = interaction.options.getString("action");
+      const rulesInput = interaction.options.getString("rules");
+      const t = guildData.tournaments[id];
+
+      if (!t) {
+        return interaction.reply({
+          content: `❌ Tournament **${id}** not found.`,
+          ephemeral: true,
+        });
+      }
+
+      /* ---- View Rules ---- */
+      if (action === "view") {
+        const rulesEmbed = buildRulesEmbed(t);
+        rulesEmbed.setTitle(`📜 ${t.name} - Rules`);
+        return interaction.reply({ embeds: [rulesEmbed] });
+      }
+
+      /* ---- Set Rules ---- */
+      if (action === "set") {
+        if (!interaction.member?.permissions.has(PermissionFlagsBits.ManageGuild)) {
+          return interaction.reply({
+            content: "❌ Admin only. You need `Manage Guild` permission.",
+            ephemeral: true,
+          });
+        }
+
+        if (!rulesInput) {
+          return interaction.reply({
+            content: "❌ Please provide rules separated by `|` (e.g., `Rule 1|Rule 2|Rule 3`).",
+            ephemeral: true,
+          });
+        }
+
+        const newRules = rulesInput.split("|").map(r => r.trim()).filter(r => r.length > 0);
+
+        if (newRules.length === 0) {
+          return interaction.reply({
+            content: "❌ No valid rules provided.",
+            ephemeral: true,
+          });
+        }
+
+        t.rules = newRules;
+        saveGuild(interaction.guildId, guildData);
+
+        const embed = createEmbed()
+          .setTitle("✅ Rules Updated")
+          .setColor(0x57f287)
+          .setDescription(`Updated ${newRules.length} rules for **${t.name}**.`)
+          .addFields({
+            name: "New Rules",
+            value: newRules.map((r, i) => `${i + 1}. ${r}`).join("\n")
+          })
+          .setTimestamp();
+
+        return interaction.reply({ embeds: [embed] });
+      }
+
+      /* ---- Reset Rules ---- */
+      if (action === "reset") {
+        if (!interaction.member?.permissions.has(PermissionFlagsBits.ManageGuild)) {
+          return interaction.reply({
+            content: "❌ Admin only. You need `Manage Guild` permission.",
+            ephemeral: true,
+          });
+        }
+
+        t.rules = [...DEFAULT_RULES];
+        saveGuild(interaction.guildId, guildData);
+
+        const embed = createEmbed()
+          .setTitle("✅ Rules Reset")
+          .setColor(0x57f287)
+          .setDescription(`Rules for **${t.name}** have been reset to default.`)
+          .setTimestamp();
+
+        return interaction.reply({ embeds: [embed] });
+      }
+    }
   } catch (error) {
     console.error("Tournament command error:", error);
     try {
       if (!interaction.replied && !interaction.deferred) {
         await interaction.reply({ content: "❌ An error occurred.", ephemeral: true });
+      } else if (interaction.deferred) {
+        await interaction.editReply({ content: "❌ An error occurred." });
       }
     } catch (e) {
       console.error("Failed to reply:", e);

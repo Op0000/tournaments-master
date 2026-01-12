@@ -13,7 +13,8 @@ import {
   getPointsLeaderboard,
   setUserPoints,
   addUserPoints,
-  loadGuild
+  loadGuild,
+  saveGuild
 } from "../storage/guildStore.js";
 import {
   getAuthUrl,
@@ -24,6 +25,13 @@ import {
   requireAuth,
   requireGuildAccess
 } from "./auth.js";
+import {
+  createTournamentChannel,
+  grantPlayerAccess,
+  revokePlayerAccess,
+  updateTournamentInfo,
+  DEFAULT_RULES
+} from "../utils/tournamentChannel.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -166,40 +174,88 @@ export function startDashboard(client) {
   });
 
   // Create tournament
-  app.post("/api/tournaments", requireGuildAccess, (req, res) => {
+  app.post("/api/tournaments", requireGuildAccess, async (req, res) => {
     try {
-      const { id, name, description, maxSlots, groups, prize } = req.body;
+      const { id, name, description, maxSlots, groups, prize, rules } = req.body;
 
       if (!id) {
         return res.status(400).json({ error: "Tournament ID required" });
       }
 
-      const tournament = createTournament(req.guildId, {
-        id,
-        name,
-        description,
-        maxSlots,
-        groups,
-        prize
-      });
-
-      if (!tournament) {
+      // Check if tournament already exists
+      const existing = getTournament(req.guildId, id);
+      if (existing) {
         return res.status(400).json({ error: "Tournament already exists" });
       }
 
-      res.status(201).json(tournament);
+      // Create tournament data
+      const tournamentData = {
+        id,
+        name: name || id,
+        description: description || "",
+        lifecycle: "open",
+        maxSlots: maxSlots || 0,
+        groups: groups || 0,
+        prize: prize || "",
+        players: [],
+        rules: rules && rules.length > 0 ? rules : [...DEFAULT_RULES],
+        createdAt: new Date().toISOString(),
+        channelId: null,
+        infoMessageId: null,
+        rulesMessageId: null,
+        organizerId: req.session.user?.id || null
+      };
+
+      // Try to create Discord channel
+      const guild = client.guilds.cache.get(req.guildId);
+      if (guild && req.session.user?.id) {
+        try {
+          const channelInfo = await createTournamentChannel(
+            guild,
+            tournamentData,
+            req.session.user.id
+          );
+
+          tournamentData.channelId = channelInfo.channelId;
+          tournamentData.infoMessageId = channelInfo.messageId;
+          tournamentData.rulesMessageId = channelInfo.rulesMessageId;
+        } catch (channelError) {
+          console.error("Failed to create tournament channel from dashboard:", channelError);
+          // Continue without channel - tournament still gets created
+        }
+      }
+
+      // Save tournament
+      const guildData = loadGuild(req.guildId);
+      guildData.tournaments = guildData.tournaments || {};
+      guildData.tournaments[id] = tournamentData;
+      saveGuild(req.guildId, guildData);
+
+      res.status(201).json(tournamentData);
     } catch (err) {
+      console.error("Create tournament error:", err);
       res.status(500).json({ error: err.message });
     }
   });
 
   // Update tournament
-  app.patch("/api/tournaments/:id", requireGuildAccess, (req, res) => {
+  app.patch("/api/tournaments/:id", requireGuildAccess, async (req, res) => {
     try {
       const updated = updateTournament(req.guildId, req.params.id, req.body);
       if (!updated) {
         return res.status(404).json({ error: "Tournament not found" });
       }
+
+      // Update channel info if exists
+      const guild = client.guilds.cache.get(req.guildId);
+      if (guild && updated.channelId && updated.infoMessageId) {
+        try {
+          await updateTournamentInfo(guild, updated.channelId, updated.infoMessageId, updated);
+        } catch (err) {
+          console.error("Failed to update tournament channel info:", err);
+        }
+      }
+
       res.json(updated);
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -224,7 +280,7 @@ export function startDashboard(client) {
   // =========================
 
   // Add player to tournament
-  app.post("/api/tournaments/:id/players", requireGuildAccess, (req, res) => {
+  app.post("/api/tournaments/:id/players", requireGuildAccess, async (req, res) => {
     try {
       const { userId } = req.body;
       if (!userId) {
@@ -241,6 +297,22 @@ export function startDashboard(client) {
       }
 
       const updated = getTournament(req.guildId, req.params.id);
+
+      // Grant channel access
+      const guild = client.guilds.cache.get(req.guildId);
+      if (guild && updated.channelId) {
+        try {
+          await grantPlayerAccess(guild, updated.channelId, userId);
+          
+          // Update pinned info
+          if (updated.infoMessageId) {
+            await updateTournamentInfo(guild, updated.channelId, updated.infoMessageId, updated);
+          }
+        } catch (err) {
+          console.error("Failed to grant player channel access:", err);
+        }
+      }
+
       res.json(updated);
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -248,8 +320,10 @@ export function startDashboard(client) {
   });
 
   // Remove player from tournament
-  app.delete("/api/tournaments/:id/players/:userId", requireGuildAccess, (req, res) => {
+  app.delete("/api/tournaments/:id/players/:userId", requireGuildAccess, async (req, res) => {
     try {
+      const tournament = getTournament(req.guildId, req.params.id);
+      
       const success = removePlayerFromTournament(
         req.guildId,
         req.params.id,
@@ -261,7 +335,91 @@ export function startDashboard(client) {
       }
 
       const updated = getTournament(req.guildId, req.params.id);
+
+      // Revoke channel access
+      const guild = client.guilds.cache.get(req.guildId);
+      if (guild && tournament?.channelId) {
+        try {
+          await revokePlayerAccess(guild, tournament.channelId, req.params.userId);
+          
+          // Update pinned info
+          if (tournament.infoMessageId) {
+            await updateTournamentInfo(guild, tournament.channelId, tournament.infoMessageId, updated);
+          }
+        } catch (err) {
+          console.error("Failed to revoke player channel access:", err);
+        }
+      }
+
       res.json(updated);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // =========================
+  // TOURNAMENT RULES
+  // =========================
+
+  // Get tournament rules
+  app.get("/api/tournaments/:id/rules", requireGuildAccess, (req, res) => {
+    try {
+      const tournament = getTournament(req.guildId, req.params.id);
+      if (!tournament) {
+        return res.status(404).json({ error: "Tournament not found" });
+      }
+
+      res.json({
+        tournamentId: tournament.id,
+        rules: tournament.rules || DEFAULT_RULES,
+        isDefault: !tournament.rules || tournament.rules.length === 0
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Update tournament rules
+  app.put("/api/tournaments/:id/rules", requireGuildAccess, async (req, res) => {
+    try {
+      const { rules } = req.body;
+      
+      if (!Array.isArray(rules)) {
+        return res.status(400).json({ error: "Rules must be an array of strings" });
+      }
+
+      const tournament = getTournament(req.guildId, req.params.id);
+      if (!tournament) {
+        return res.status(404).json({ error: "Tournament not found" });
+      }
+
+      const updated = updateTournament(req.guildId, req.params.id, { rules });
+
+      res.json({
+        tournamentId: updated.id,
+        rules: updated.rules,
+        message: "Rules updated successfully"
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Reset tournament rules to default
+  app.post("/api/tournaments/:id/rules/reset", requireGuildAccess, async (req, res) => {
+    try {
+      const tournament = getTournament(req.guildId, req.params.id);
+      if (!tournament) {
+        return res.status(404).json({ error: "Tournament not found" });
+      }
+
+      const updated = updateTournament(req.guildId, req.params.id, { rules: [...DEFAULT_RULES] });
+
+      res.json({
+        tournamentId: updated.id,
+        rules: updated.rules,
+        message: "Rules reset to default"
+      });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

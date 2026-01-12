@@ -8,19 +8,24 @@ import {
 } from "discord.js";
 import { markRestart } from "../utils/restartFlag.js";
 import { loadGuild, saveGuild } from "../storage/guildStore.js";
+import {
+  grantPlayerAccess,
+  updateTournamentInfo
+} from "../utils/tournamentChannel.js";
 
 const COMMAND_CATEGORIES = {
   tournament: {
     name: "🏆 Tournament",
     description: "Manage competitive tournaments",
     commands: [
-      { name: "/tournament create", desc: "Create a new tournament" },
+      { name: "/tournament create", desc: "Create a new tournament (auto-creates private channel)" },
       { name: "/tournament list", desc: "List all tournaments" },
       { name: "/tournament view", desc: "View tournament details" },
-      { name: "/tournament join", desc: "Join a tournament" },
+      { name: "/tournament join", desc: "Join a tournament (auto-grants channel access)" },
       { name: "/tournament leave", desc: "Leave a tournament" },
       { name: "/tournament manage", desc: "Admin: Manage tournament" },
       { name: "/tournament announce", desc: "Admin: Announce tournament" },
+      { name: "/tournament rules", desc: "View or set tournament rules" },
     ],
   },
   points: {
@@ -391,5 +396,85 @@ export async function handleButtons(interaction) {
       embeds: [embed],
       components: [],
     });
+  }
+
+  /* ===== TOURNAMENT JOIN BUTTON ===== */
+  if (customId.startsWith("tournament_join_")) {
+    const tournamentId = customId.replace("tournament_join_", "");
+    const guildData = loadGuild(interaction.guildId);
+    const t = guildData.tournaments?.[tournamentId];
+
+    if (!t) {
+      return interaction.reply({
+        content: `❌ Tournament **${tournamentId}** not found.`,
+        ephemeral: true,
+      });
+    }
+
+    if (t.lifecycle !== "open") {
+      return interaction.reply({
+        content: `❌ This tournament is no longer open for registration (Status: ${t.lifecycle}).`,
+        ephemeral: true,
+      });
+    }
+
+    if (t.players && t.players.includes(interaction.user.id)) {
+      return interaction.reply({
+        content: `❌ You are already registered for **${t.name}**.${t.channelId ? ` Check <#${t.channelId}> for tournament info.` : ""}`,
+        ephemeral: true,
+      });
+    }
+
+    if (t.maxSlots > 0 && (t.players?.length || 0) >= t.maxSlots) {
+      return interaction.reply({
+        content: `❌ Tournament **${t.name}** is full (${t.players?.length || 0}/${t.maxSlots} players).`,
+        ephemeral: true,
+      });
+    }
+
+    // Defer as channel operations may take time
+    await interaction.deferReply({ ephemeral: true });
+
+    // Add player
+    if (!t.players) t.players = [];
+    t.players.push(interaction.user.id);
+    saveGuild(interaction.guildId, guildData);
+
+    // Grant channel access
+    if (t.channelId) {
+      try {
+        await grantPlayerAccess(interaction.guild, t.channelId, interaction.user.id);
+      } catch (err) {
+        console.error("Error granting channel access via button:", err);
+      }
+
+      // Update pinned info
+      if (t.infoMessageId) {
+        try {
+          await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
+        } catch (err) {
+          console.error("Error updating tournament info via button:", err);
+        }
+      }
+    }
+
+    const embed = new EmbedBuilder()
+      .setTitle("✅ Joined Tournament")
+      .setColor(0x57f287)
+      .setDescription(`You have successfully joined **${t.name}**!`)
+      .addFields(
+        { name: "Tournament", value: t.name, inline: true },
+        { name: "Total Players", value: `${t.players.length}/${t.maxSlots === 0 ? "∞" : t.maxSlots}`, inline: true }
+      )
+      .setTimestamp();
+
+    if (t.channelId) {
+      embed.addFields({
+        name: "🔓 Channel Access",
+        value: `You now have access to <#${t.channelId}>`
+      });
+    }
+
+    await interaction.editReply({ embeds: [embed] });
   }
 }
