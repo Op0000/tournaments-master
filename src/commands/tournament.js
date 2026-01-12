@@ -169,6 +169,14 @@ export async function execute(interaction) {
       const name = interaction.options.getString("name")?.trim() || id;
       const maxSlots = interaction.options.getInteger("maxslots") ?? 0;
       const groups = interaction.options.getInteger("groups") ?? 0;
+      const channel = await createTournamentChannel(
+       interaction.guild,
+       tournamentName,
+       interaction.user.id
+       );
+
+// SAVE channel.id
+      tournament.channelId = channel.id;
 
       if (!id) {
         return interaction.reply({
@@ -619,4 +627,22 @@ export async function execute(interaction) {
       console.error("Failed to reply:", e);
     }
   }
+}
+async function createTournamentChannel(guild, tournamentName, organizerId) {
+  const channel = await guild.channels.create({
+    name: `tournament-${tournamentName.toLowerCase().replace(/\s+/g, '-')}`,
+    type: 0, // GUILD_TEXT
+    permissionOverwrites: [
+      {
+        id: guild.roles.everyone.id,
+        deny: ['ViewChannel'],
+      },
+      {
+        id: organizerId,
+        allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory'],
+      }
+    ],
+  });
+
+  return channel;
 }
