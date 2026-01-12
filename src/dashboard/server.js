@@ -13,7 +13,8 @@ import {
   getPointsLeaderboard,
   setUserPoints,
   addUserPoints,
-  loadGuild
+  loadGuild,
+  saveGuild
 } from "../storage/guildStore.js";
 import {
   getAuthUrl,
@@ -24,6 +25,13 @@ import {
   requireAuth,
   requireGuildAccess
 } from "./auth.js";
+import {
+  createTournamentChannel,
+  grantPlayerAccess,
+  revokePlayerAccess,
+  updateTournamentInfo,
+  DEFAULT_RULES
+} from "../utils/tournamentChannel.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
