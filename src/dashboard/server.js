@@ -30,7 +30,7 @@ const __dirname = path.dirname(__filename);
 
 export function startDashboard(client) {
   const app = express();
-  const PORT = process.env.DASHBOARD_PORT || 9016;
+  const PORT = process.env.DASHBOARD_PORT || 5000;
   const REDIRECT_URI = process.env.DASHBOARD_REDIRECT_URI || `http://localhost:${PORT}/api/auth/callback`;
 
   // Session middleware
@@ -352,7 +352,7 @@ export function startDashboard(client) {
     }
   });
 
-  app.listen(PORT, () => {
+  app.listen(PORT, "0.0.0.0", () => {
     console.log(`🌐 Dashboard running on port ${PORT}`);
   });
 }
