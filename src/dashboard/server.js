@@ -239,12 +239,23 @@ export function startDashboard(client) {
   });
 
   // Update tournament
-  app.patch("/api/tournaments/:id", requireGuildAccess, (req, res) => {
+  app.patch("/api/tournaments/:id", requireGuildAccess, async (req, res) => {
     try {
       const updated = updateTournament(req.guildId, req.params.id, req.body);
       if (!updated) {
         return res.status(404).json({ error: "Tournament not found" });
       }
+
+      // Update channel info if exists
+      const guild = client.guilds.cache.get(req.guildId);
+      if (guild && updated.channelId && updated.infoMessageId) {
+        try {
+          await updateTournamentInfo(guild, updated.channelId, updated.infoMessageId, updated);
+        } catch (err) {
+          console.error("Failed to update tournament channel info:", err);
+        }
+      }
+
       res.json(updated);
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -269,7 +280,7 @@ export function startDashboard(client) {
   // =========================
 
   // Add player to tournament
-  app.post("/api/tournaments/:id/players", requireGuildAccess, (req, res) => {
+  app.post("/api/tournaments/:id/players", requireGuildAccess, async (req, res) => {
     try {
       const { userId } = req.body;
       if (!userId) {
@@ -286,6 +297,22 @@ export function startDashboard(client) {
       }
 
       const updated = getTournament(req.guildId, req.params.id);
+
+      // Grant channel access
+      const guild = client.guilds.cache.get(req.guildId);
+      if (guild && updated.channelId) {
+        try {
+          await grantPlayerAccess(guild, updated.channelId, userId);
+          
+          // Update pinned info
+          if (updated.infoMessageId) {
+            await updateTournamentInfo(guild, updated.channelId, updated.infoMessageId, updated);
+          }
+        } catch (err) {
+          console.error("Failed to grant player channel access:", err);
+        }
+      }
+
       res.json(updated);
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -293,8 +320,10 @@ export function startDashboard(client) {
   });
 
   // Remove player from tournament
-  app.delete("/api/tournaments/:id/players/:userId", requireGuildAccess, (req, res) => {
+  app.delete("/api/tournaments/:id/players/:userId", requireGuildAccess, async (req, res) => {
     try {
+      const tournament = getTournament(req.guildId, req.params.id);
+      
       const success = removePlayerFromTournament(
         req.guildId,
         req.params.id,
@@ -306,6 +335,22 @@ export function startDashboard(client) {
       }
 
       const updated = getTournament(req.guildId, req.params.id);
+
+      // Revoke channel access
+      const guild = client.guilds.cache.get(req.guildId);
+      if (guild && tournament?.channelId) {
+        try {
+          await revokePlayerAccess(guild, tournament.channelId, req.params.userId);
+          
+          // Update pinned info
+          if (tournament.infoMessageId) {
+            await updateTournamentInfo(guild, tournament.channelId, tournament.infoMessageId, updated);
+          }
+        } catch (err) {
+          console.error("Failed to revoke player channel access:", err);
+        }
+      }
+
       res.json(updated);
     } catch (err) {
       res.status(500).json({ error: err.message });
