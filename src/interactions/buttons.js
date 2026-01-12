@@ -18,13 +18,14 @@ const COMMAND_CATEGORIES = {
     name: "🏆 Tournament",
     description: "Manage competitive tournaments",
     commands: [
-      { name: "/tournament create", desc: "Create a new tournament" },
+      { name: "/tournament create", desc: "Create a new tournament (auto-creates private channel)" },
       { name: "/tournament list", desc: "List all tournaments" },
       { name: "/tournament view", desc: "View tournament details" },
-      { name: "/tournament join", desc: "Join a tournament" },
+      { name: "/tournament join", desc: "Join a tournament (auto-grants channel access)" },
       { name: "/tournament leave", desc: "Leave a tournament" },
       { name: "/tournament manage", desc: "Admin: Manage tournament" },
       { name: "/tournament announce", desc: "Admin: Announce tournament" },
+      { name: "/tournament rules", desc: "View or set tournament rules" },
     ],
   },
   points: {
