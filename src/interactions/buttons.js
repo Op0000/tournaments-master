@@ -8,6 +8,10 @@ import {
 } from "discord.js";
 import { markRestart } from "../utils/restartFlag.js";
 import { loadGuild, saveGuild } from "../storage/guildStore.js";
+import {
+  grantPlayerAccess,
+  updateTournamentInfo
+} from "../utils/tournamentChannel.js";
 
 const COMMAND_CATEGORIES = {
   tournament: {
