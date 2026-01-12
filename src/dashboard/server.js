@@ -358,6 +358,74 @@ export function startDashboard(client) {
   });
 
   // =========================
+  // TOURNAMENT RULES
+  // =========================
+
+  // Get tournament rules
+  app.get("/api/tournaments/:id/rules", requireGuildAccess, (req, res) => {
+    try {
+      const tournament = getTournament(req.guildId, req.params.id);
+      if (!tournament) {
+        return res.status(404).json({ error: "Tournament not found" });
+      }
+
+      res.json({
+        tournamentId: tournament.id,
+        rules: tournament.rules || DEFAULT_RULES,
+        isDefault: !tournament.rules || tournament.rules.length === 0
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Update tournament rules
+  app.put("/api/tournaments/:id/rules", requireGuildAccess, async (req, res) => {
+    try {
+      const { rules } = req.body;
+      
+      if (!Array.isArray(rules)) {
+        return res.status(400).json({ error: "Rules must be an array of strings" });
+      }
+
+      const tournament = getTournament(req.guildId, req.params.id);
+      if (!tournament) {
+        return res.status(404).json({ error: "Tournament not found" });
+      }
+
+      const updated = updateTournament(req.guildId, req.params.id, { rules });
+
+      res.json({
+        tournamentId: updated.id,
+        rules: updated.rules,
+        message: "Rules updated successfully"
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Reset tournament rules to default
+  app.post("/api/tournaments/:id/rules/reset", requireGuildAccess, async (req, res) => {
+    try {
+      const tournament = getTournament(req.guildId, req.params.id);
+      if (!tournament) {
+        return res.status(404).json({ error: "Tournament not found" });
+      }
+
+      const updated = updateTournament(req.guildId, req.params.id, { rules: [...DEFAULT_RULES] });
+
+      res.json({
+        tournamentId: updated.id,
+        rules: updated.rules,
+        message: "Rules reset to default"
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // =========================
   // POINTS ENDPOINTS
   // =========================
 
