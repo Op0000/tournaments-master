@@ -174,29 +174,66 @@ export function startDashboard(client) {
   });
 
   // Create tournament
-  app.post("/api/tournaments", requireGuildAccess, (req, res) => {
+  app.post("/api/tournaments", requireGuildAccess, async (req, res) => {
     try {
-      const { id, name, description, maxSlots, groups, prize } = req.body;
+      const { id, name, description, maxSlots, groups, prize, rules } = req.body;
 
       if (!id) {
         return res.status(400).json({ error: "Tournament ID required" });
       }
 
-      const tournament = createTournament(req.guildId, {
-        id,
-        name,
-        description,
-        maxSlots,
-        groups,
-        prize
-      });
-
-      if (!tournament) {
+      // Check if tournament already exists
+      const existing = getTournament(req.guildId, id);
+      if (existing) {
         return res.status(400).json({ error: "Tournament already exists" });
       }
 
-      res.status(201).json(tournament);
+      // Create tournament data
+      const tournamentData = {
+        id,
+        name: name || id,
+        description: description || "",
+        lifecycle: "open",
+        maxSlots: maxSlots || 0,
+        groups: groups || 0,
+        prize: prize || "",
+        players: [],
+        rules: rules && rules.length > 0 ? rules : [...DEFAULT_RULES],
+        createdAt: new Date().toISOString(),
+        channelId: null,
+        infoMessageId: null,
+        rulesMessageId: null,
+        organizerId: req.session.user?.id || null
+      };
+
+      // Try to create Discord channel
+      const guild = client.guilds.cache.get(req.guildId);
+      if (guild && req.session.user?.id) {
+        try {
+          const channelInfo = await createTournamentChannel(
+            guild,
+            tournamentData,
+            req.session.user.id
+          );
+
+          tournamentData.channelId = channelInfo.channelId;
+          tournamentData.infoMessageId = channelInfo.messageId;
+          tournamentData.rulesMessageId = channelInfo.rulesMessageId;
+        } catch (channelError) {
+          console.error("Failed to create tournament channel from dashboard:", channelError);
+          // Continue without channel - tournament still gets created
+        }
+      }
+
+      // Save tournament
+      const guildData = loadGuild(req.guildId);
+      guildData.tournaments = guildData.tournaments || {};
+      guildData.tournaments[id] = tournamentData;
+      saveGuild(req.guildId, guildData);
+
+      res.status(201).json(tournamentData);
     } catch (err) {
+      console.error("Create tournament error:", err);
       res.status(500).json({ error: err.message });
     }
   });
