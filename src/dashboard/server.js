@@ -210,8 +210,8 @@ export function startDashboard(client) {
       const guild = client.guilds.cache.get(req.guildId);
       if (guild && req.session.user?.id) {
         try {
-          // Fetch members if not cached
-          await guild.members.fetch();
+          // Fetch organizer member if not cached
+          await guild.members.fetch(req.session.user.id).catch(() => null);
           
           const channelInfo = await createTournamentChannel(
             guild,
