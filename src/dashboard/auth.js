@@ -1,103 +1,194 @@
-const axios = require('axios');
-const config = require('../config');
+import axios from 'axios';
+import { Router } from 'express';
 
-const DISCORD_API_BASE = 'https://discord.com/api/v10';
+const DISCORD_API_URL = 'https://discord.com/api/v10';
 
 /**
- * Get the Discord OAuth2 authorization URL
- * @returns {string} The authorization URL
+ * Get Discord OAuth2 authorization URL
+ * @param {string} state - Optional state parameter for security
+ * @returns {string} Authorization URL
  */
-function getAuthUrl() {
+export function getAuthUrl(state = '') {
   const params = new URLSearchParams({
-    client_id: config.discord.clientId,
-    redirect_uri: config.discord.redirectUri,
+    client_id: process.env.DISCORD_CLIENT_ID,
+    redirect_uri: process.env.DISCORD_REDIRECT_URI,
     response_type: 'code',
-    scope: 'identify email guilds'
+    scope: 'identify guilds',
   });
-  return `${DISCORD_API_BASE}/oauth2/authorize?${params.toString()}`;
+
+  if (state) {
+    params.append('state', state);
+  }
+
+  return `https://discord.com/oauth2/authorize?${params.toString()}`;
 }
 
 /**
  * Exchange authorization code for access token
- * @param {string} code - The authorization code from Discord
- * @returns {Promise<Object>} The token response
+ * @param {string} code - Authorization code from Discord
+ * @param {string} state - State parameter for verification (optional)
+ * @returns {Promise<Object>} Token response with access_token, refresh_token, etc.
  */
-async function exchangeCode(code) {
+export async function exchangeCode(code, state = '') {
   try {
-    const response = await axios.post(`${DISCORD_API_BASE}/oauth2/token`, {
-      client_id: config.discord.clientId,
-      client_secret: config.discord.clientSecret,
-      code: code,
+    const response = await axios.post(`${DISCORD_API_URL}/oauth2/token`, {
+      client_id: process.env.DISCORD_CLIENT_ID,
+      client_secret: process.env.DISCORD_CLIENT_SECRET,
+      code,
       grant_type: 'authorization_code',
-      redirect_uri: config.discord.redirectUri
+      redirect_uri: process.env.DISCORD_REDIRECT_URI,
+      scope: 'identify guilds',
     });
-    return response.data;
+
+    return {
+      success: true,
+      data: response.data,
+      state: state || null,
+    };
   } catch (error) {
     console.error('Error exchanging code:', error.response?.data || error.message);
-    throw error;
+    return {
+      success: false,
+      error: error.response?.data?.error_description || 'Failed to exchange code',
+      state: state || null,
+    };
   }
 }
 
 /**
  * Get user information from Discord
- * @param {string} accessToken - The user's access token
- * @returns {Promise<Object>} The user information
+ * @param {string} accessToken - Discord access token
+ * @returns {Promise<Object>} User information
  */
-async function getUserInfo(accessToken) {
+export async function getUserInfo(accessToken) {
   try {
-    const response = await axios.get(`${DISCORD_API_BASE}/users/@me`, {
+    const response = await axios.get(`${DISCORD_API_URL}/users/@me`, {
       headers: {
-        Authorization: `Bearer ${accessToken}`
-      }
+        Authorization: `Bearer ${accessToken}`,
+      },
     });
-    return response.data;
+
+    return {
+      success: true,
+      data: response.data,
+    };
   } catch (error) {
-    console.error('Error getting user info:', error.response?.data || error.message);
-    throw error;
+    console.error('Error fetching user info:', error.response?.data || error.message);
+    return {
+      success: false,
+      error: error.response?.data?.message || 'Failed to fetch user info',
+    };
   }
 }
 
 /**
- * Get user's Discord guilds
- * @param {string} accessToken - The user's access token
- * @returns {Promise<Array>} Array of guild objects
+ * Get user's guilds from Discord
+ * @param {string} accessToken - Discord access token
+ * @returns {Promise<Object>} User's guilds
  */
-async function getUserGuilds(accessToken) {
+export async function getUserGuilds(accessToken) {
   try {
-    const response = await axios.get(`${DISCORD_API_BASE}/users/@me/guilds`, {
+    const response = await axios.get(`${DISCORD_API_URL}/users/@me/guilds`, {
       headers: {
-        Authorization: `Bearer ${accessToken}`
-      }
+        Authorization: `Bearer ${accessToken}`,
+      },
     });
-    return response.data;
+
+    return {
+      success: true,
+      data: response.data,
+    };
   } catch (error) {
-    console.error('Error getting user guilds:', error.response?.data || error.message);
-    throw error;
+    console.error('Error fetching user guilds:', error.response?.data || error.message);
+    return {
+      success: false,
+      error: error.response?.data?.message || 'Failed to fetch user guilds',
+    };
   }
 }
 
 /**
- * Revoke user's access token
- * @param {string} accessToken - The user's access token
- * @returns {Promise<void>}
+ * Revoke user's Discord access token
+ * @param {string} accessToken - Discord access token to revoke
+ * @returns {Promise<Object>} Revocation result
  */
-async function revokeToken(accessToken) {
+export async function revokeToken(accessToken) {
   try {
-    await axios.post(`${DISCORD_API_BASE}/oauth2/token/revoke`, {
-      client_id: config.discord.clientId,
-      client_secret: config.discord.clientSecret,
-      token: accessToken
+    await axios.post(`${DISCORD_API_URL}/oauth2/token/revoke`, {
+      client_id: process.env.DISCORD_CLIENT_ID,
+      client_secret: process.env.DISCORD_CLIENT_SECRET,
+      token: accessToken,
     });
+
+    return {
+      success: true,
+      message: 'Token revoked successfully',
+    };
   } catch (error) {
     console.error('Error revoking token:', error.response?.data || error.message);
-    throw error;
+    return {
+      success: false,
+      error: error.response?.data?.error_description || 'Failed to revoke token',
+    };
   }
 }
 
-module.exports = {
-  exchangeCode,
-  getAuthUrl,
-  getUserInfo,
-  getUserGuilds,
-  revokeToken
-};
+/**
+ * Middleware to require authentication
+ * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ * @param {Function} next - Express next middleware function
+ */
+export function requireAuth(req, res, next) {
+  if (!req.session?.accessToken) {
+    return res.redirect(`/auth/login${req.query.state ? `?state=${req.query.state}` : ''}`);
+  }
+  next();
+}
+
+/**
+ * Middleware to require guild access for current guild
+ * @param {Object} req - Express request object
+ * @param {Object} res - Express response object
+ * @param {Function} next - Express next middleware function
+ */
+export async function requireGuildAccess(req, res, next) {
+  try {
+    const { guildId } = req.params;
+
+    if (!req.session?.accessToken) {
+      return res.redirect(`/auth/login?state=${encodeURIComponent(`/guild/${guildId}`)}`);
+    }
+
+    const guildsResult = await getUserGuilds(req.session.accessToken);
+
+    if (!guildsResult.success) {
+      return res.status(401).json({
+        error: 'Failed to fetch user guilds',
+      });
+    }
+
+    const hasAccess = guildsResult.data.some(
+      (guild) => guild.id === guildId && guild.permissions & (1 << 3) // MANAGE_GUILD permission
+    );
+
+    if (!hasAccess) {
+      return res.status(403).json({
+        error: 'You do not have permission to manage this guild',
+      });
+    }
+
+    next();
+  } catch (error) {
+    console.error('Error in requireGuildAccess middleware:', error);
+    res.status(500).json({
+      error: 'Internal server error',
+    });
+  }
+}
+
+/**
+ * Alternative export name for compatibility
+ * @deprecated Use requireGuildAccess instead
+ */
+export const requireGuildAccessCurrent = requireGuildAccess;
