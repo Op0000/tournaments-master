@@ -102,3 +102,4 @@ const PORT = process.env.PORT || 9016;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
+export startDashboard();
