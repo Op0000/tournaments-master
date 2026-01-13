@@ -32,6 +32,14 @@ import {
   updateTournamentInfo,
   DEFAULT_RULES
 } from "../utils/tournamentChannel.js";
+import {
+  validateAndConsumeToken,
+  getTokenData
+} from "../storage/verificationTokens.js";
+import {
+  markUserVerified,
+  isUserVerified
+} from "../storage/verifiedUsers.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -144,6 +152,251 @@ export function startDashboard(client) {
       user: req.session.user,
       guilds: req.session.guilds
     });
+  });
+
+  // =========================
+  // VERIFICATION ROUTES
+  // =========================
+
+  app.get("/verify", async (req, res) => {
+    const { token } = req.query;
+
+    if (!token) {
+      return res.send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Verification Error</title>
+          <style>
+            body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #2c2f33; color: #fff; }
+            .container { text-align: center; padding: 2rem; background: #36393f; border-radius: 8px; max-width: 500px; }
+            .error { color: #ed4245; font-size: 48px; margin-bottom: 1rem; }
+            h1 { color: #ed4245; margin-bottom: 0.5rem; }
+            p { color: #b9bbbe; margin-bottom: 1.5rem; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="error">❌</div>
+            <h1>Invalid Verification Link</h1>
+            <p>This verification link is missing the required token.</p>
+          </div>
+        </body>
+        </html>
+      `);
+    }
+
+    // Check if token is valid (without consuming yet)
+    const tokenData = getTokenData(token);
+    if (!tokenData) {
+      return res.send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Verification Error</title>
+          <style>
+            body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #2c2f33; color: #fff; }
+            .container { text-align: center; padding: 2rem; background: #36393f; border-radius: 8px; max-width: 500px; }
+            .error { color: #ed4245; font-size: 48px; margin-bottom: 1rem; }
+            h1 { color: #ed4245; margin-bottom: 0.5rem; }
+            p { color: #b9bbbe; margin-bottom: 1.5rem; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="error">⏱️</div>
+            <h1>Link Expired or Invalid</h1>
+            <p>This verification link has expired or has already been used. Please request a new one using <code>/verify link</code> in Discord.</p>
+          </div>
+        </body>
+        </html>
+      `);
+    }
+
+    // Redirect to Discord OAuth with state parameter containing the token
+    const VERIFICATION_REDIRECT_URI = `${process.env.VERIFICATION_URL || `http://localhost:${PORT}`}/verify/callback`;
+    const authUrl = await getAuthUrl(process.env.CLIENT_ID, VERIFICATION_REDIRECT_URI);
+    
+    // Store token in session temporarily
+    req.session.verificationToken = token;
+    
+    res.redirect(authUrl);
+  });
+
+  app.get("/verify/callback", async (req, res) => {
+    const { code } = req.query;
+    const token = req.session.verificationToken;
+
+    if (!code) {
+      return res.send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Verification Error</title>
+          <style>
+            body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #2c2f33; color: #fff; }
+            .container { text-align: center; padding: 2rem; background: #36393f; border-radius: 8px; max-width: 500px; }
+            .error { color: #ed4245; font-size: 48px; margin-bottom: 1rem; }
+            h1 { color: #ed4245; margin-bottom: 0.5rem; }
+            p { color: #b9bbbe; margin-bottom: 1.5rem; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="error">❌</div>
+            <h1>Authorization Failed</h1>
+            <p>Discord authorization was not completed.</p>
+          </div>
+        </body>
+        </html>
+      `);
+    }
+
+    if (!token) {
+      return res.send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Verification Error</title>
+          <style>
+            body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #2c2f33; color: #fff; }
+            .container { text-align: center; padding: 2rem; background: #36393f; border-radius: 8px; max-width: 500px; }
+            .error { color: #ed4245; font-size: 48px; margin-bottom: 1rem; }
+            h1 { color: #ed4245; margin-bottom: 0.5rem; }
+            p { color: #b9bbbe; margin-bottom: 1.5rem; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="error">❌</div>
+            <h1>Session Expired</h1>
+            <p>Your verification session has expired. Please start over by clicking the verification link again.</p>
+          </div>
+        </body>
+        </html>
+      `);
+    }
+
+    try {
+      const VERIFICATION_REDIRECT_URI = `${process.env.VERIFICATION_URL || `http://localhost:${PORT}`}/verify/callback`;
+      
+      const tokenData = await exchangeCode(
+        code,
+        process.env.CLIENT_ID,
+        process.env.CLIENT_SECRET,
+        VERIFICATION_REDIRECT_URI
+      );
+
+      const user = await getUserInfo(tokenData.access_token);
+
+      // Validate and consume token
+      const isValid = validateAndConsumeToken(token, user.id);
+
+      // Clear session token
+      delete req.session.verificationToken;
+
+      if (!isValid) {
+        return res.send(`
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <title>Verification Failed</title>
+            <style>
+              body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #2c2f33; color: #fff; }
+              .container { text-align: center; padding: 2rem; background: #36393f; border-radius: 8px; max-width: 500px; }
+              .error { color: #ed4245; font-size: 48px; margin-bottom: 1rem; }
+              h1 { color: #ed4245; margin-bottom: 0.5rem; }
+              p { color: #b9bbbe; margin-bottom: 1.5rem; }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <div class="error">❌</div>
+              <h1>Verification Failed</h1>
+              <p>The verification token is invalid, expired, or does not match your Discord account.</p>
+            </div>
+          </body>
+          </html>
+        `);
+      }
+
+      // Mark user as verified
+      const newlyVerified = markUserVerified(user.id, `${user.username}#${user.discriminator || '0000'}`);
+
+      // Try to assign verified role if configured
+      const VERIFIED_ROLE_ID = process.env.VERIFIED_ROLE_ID;
+      if (VERIFIED_ROLE_ID && client) {
+        // Try to find the user in all guilds and assign the role
+        for (const [guildId, guild] of client.guilds.cache) {
+          try {
+            const member = await guild.members.fetch(user.id).catch(() => null);
+            if (member) {
+              const role = guild.roles.cache.get(VERIFIED_ROLE_ID);
+              if (role && !member.roles.cache.has(VERIFIED_ROLE_ID)) {
+                await member.roles.add(role);
+                console.log(`✅ Assigned verified role to ${user.username} in ${guild.name}`);
+              }
+            }
+          } catch (err) {
+            console.error(`Failed to assign verified role in guild ${guildId}:`, err);
+          }
+        }
+      }
+
+      res.send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Verification Successful</title>
+          <style>
+            body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #2c2f33; color: #fff; }
+            .container { text-align: center; padding: 2rem; background: #36393f; border-radius: 8px; max-width: 500px; }
+            .success { color: #57f287; font-size: 48px; margin-bottom: 1rem; }
+            h1 { color: #57f287; margin-bottom: 0.5rem; }
+            p { color: #b9bbbe; margin-bottom: 1.5rem; }
+            .username { color: #5865f2; font-weight: bold; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="success">✅</div>
+            <h1>Verification Successful!</h1>
+            <p>Welcome, <span class="username">${user.username}</span>!</p>
+            <p>Your Discord account has been successfully verified. You can now close this window and return to Discord.</p>
+            ${newlyVerified ? '<p style="color: #57f287;">Your verified role will be assigned shortly.</p>' : '<p style="color: #faa61a;">You were already verified!</p>'}
+          </div>
+        </body>
+        </html>
+      `);
+
+      // Revoke OAuth token after verification (we don't need to store it)
+      await revokeToken(tokenData.access_token, process.env.CLIENT_ID, process.env.CLIENT_SECRET);
+
+    } catch (err) {
+      console.error("Verification callback error:", err);
+      res.send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Verification Error</title>
+          <style>
+            body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #2c2f33; color: #fff; }
+            .container { text-align: center; padding: 2rem; background: #36393f; border-radius: 8px; max-width: 500px; }
+            .error { color: #ed4245; font-size: 48px; margin-bottom: 1rem; }
+            h1 { color: #ed4245; margin-bottom: 0.5rem; }
+            p { color: #b9bbbe; margin-bottom: 1.5rem; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="error">❌</div>
+            <h1>Verification Error</h1>
+            <p>An error occurred during verification: ${err.message}</p>
+          </div>
+        </body>
+        </html>
+      `);
+    }
   });
 
   // =========================

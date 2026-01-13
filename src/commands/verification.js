@@ -7,11 +7,19 @@ import {
   PermissionFlagsBits,
 } from "discord.js";
 import { loadGuild, saveGuild } from "../storage/guildStore.js";
+import { generateToken } from "../storage/verificationTokens.js";
+import { isUserVerified } from "../storage/verifiedUsers.js";
 
 export const data = new SlashCommandBuilder()
   .setName("verify")
   .setDescription("Verification system")
-  .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+  .setDefaultMemberPermissions(null) // No default permissions - we'll check manually
+
+  // LINK (NO PERMISSIONS - anyone can use)
+  .addSubcommand(s =>
+    s.setName("link")
+      .setDescription("Get your verification link")
+  )
 
   // SETUP
   .addSubcommand(s =>
@@ -49,8 +57,70 @@ export async function execute(interaction) {
   const embed = new EmbedBuilder()
     .setAuthor({ name: "✅ Verification System" });
 
+  /* ---------- LINK ---------- */
+  if (sub === "link") {
+    // Check if user is already verified
+    if (isUserVerified(interaction.user.id)) {
+      return interaction.reply({
+        content: "✅ You are already verified!",
+        ephemeral: true,
+      });
+    }
+
+    // Generate verification token (expires in 10 minutes)
+    const token = generateToken(interaction.user.id, 10);
+    const verificationUrl = `${process.env.VERIFICATION_URL || 'http://localhost:9016'}/verify?token=${token}`;
+
+    const linkEmbed = new EmbedBuilder()
+      .setTitle("🔗 Verification Link")
+      .setColor(0x5865f2)
+      .setDescription(
+        "Click the link below to verify your account:\n\n" +
+        `**[Verify Account](${verificationUrl})**\n\n` +
+        "⏱️ This link expires in **10 minutes**.\n" +
+        "🔒 This link is one-time use only."
+      )
+      .setTimestamp();
+
+    // Send ephemeral reply
+    await interaction.reply({
+      embeds: [linkEmbed],
+      ephemeral: true,
+    });
+
+    // Try to send DM
+    try {
+      const dmEmbed = new EmbedBuilder()
+        .setTitle("🔗 Verification Link")
+        .setColor(0x5865f2)
+        .setDescription(
+          "Click the link below to verify your account:\n\n" +
+          `**[Verify Account](${verificationUrl})**\n\n` +
+          "⏱️ This link expires in **10 minutes**.\n" +
+          "🔒 This link is one-time use only.\n\n" +
+          `Requested from: **${interaction.guild.name}**`
+        )
+        .setTimestamp();
+
+      await interaction.user.send({ embeds: [dmEmbed] });
+    } catch (error) {
+      // DM failed (user has DMs disabled), but we already sent ephemeral reply
+      console.log(`Could not DM verification link to ${interaction.user.tag}`);
+    }
+
+    return;
+  }
+
   /* ---------- SETUP ---------- */
   if (sub === "setup") {
+    // Permission check for admin commands
+    if (!interaction.member.permissions.has(PermissionFlagsBits.ManageGuild)) {
+      return interaction.reply({
+        content: "❌ You need **Manage Server** permission to use this command.",
+        ephemeral: true,
+      });
+    }
+
     const channel = interaction.options.getChannel("channel");
     const role = interaction.options.getRole("role");
 
@@ -99,6 +169,14 @@ export async function execute(interaction) {
 
   /* ---------- STATUS ---------- */
   if (sub === "status") {
+    // Permission check for admin commands
+    if (!interaction.member.permissions.has(PermissionFlagsBits.ManageGuild)) {
+      return interaction.reply({
+        content: "❌ You need **Manage Server** permission to use this command.",
+        ephemeral: true,
+      });
+    }
+
     const verified = guildData.verification.verified.length || 0;
     const guild = await interaction.guild.fetch();
 
@@ -118,6 +196,14 @@ export async function execute(interaction) {
 
   /* ---------- VERIFIED ---------- */
   if (sub === "verified") {
+    // Permission check for admin commands
+    if (!interaction.member.permissions.has(PermissionFlagsBits.ManageGuild)) {
+      return interaction.reply({
+        content: "❌ You need **Manage Server** permission to use this command.",
+        ephemeral: true,
+      });
+    }
+
     const verified = guildData.verification.verified || [];
 
     if (verified.length === 0) {

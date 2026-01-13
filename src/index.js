@@ -8,6 +8,7 @@ import { handleButtons } from "./interactions/buttons.js";
 import { startStatusSystem, sendShutdownNotice } from "./utils/statusNotifier.js";
 import { markRestart } from "./utils/statusNotifier.js";
 import { startDashboard } from "./dashboard/server.js";
+import { cleanupExpiredTokens } from "./storage/verificationTokens.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,6 +52,11 @@ client.once("ready", async () => {
   console.log(`🤖 Logged in as ${client.user.tag}`);
   await startStatusSystem(client);
   startDashboard(client);
+
+  // Cleanup expired verification tokens every 5 minutes
+  setInterval(() => {
+    cleanupExpiredTokens();
+  }, 5 * 60 * 1000);
 });
 
 client.login(process.env.DISCORD_TOKEN);
