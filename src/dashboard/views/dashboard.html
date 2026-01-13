@@ -763,15 +763,15 @@
     <div id="overviewSection" class="card" style="margin-bottom: 2rem; display: none;">
       <h3>📊 Guild Overview</h3>
       <div class="grid">
-        <div>
+        <div class="stat-item">
           <div class="stat-label">Tournaments</div>
           <div class="stat-value" id="tournamentsCount">0</div>
         </div>
-        <div>
+        <div class="stat-item">
           <div class="stat-label">Total Players</div>
           <div class="stat-value" id="playersCount">0</div>
         </div>
-        <div>
+        <div class="stat-item">
           <div class="stat-label">Guild Name</div>
           <div class="stat-value" id="guildName">-</div>
         </div>
@@ -871,14 +871,11 @@
         <div class="form-group">
           <label for="prize">Prize/Reward</label>
           <input type="text" id="prize" placeholder="e.g., $100 prize pool" />
-          <input
-            type="text"
         </div>
+
         <div class="form-group">
           <label for="tournamentRules">Rules (One per line)</label>
           <textarea id="tournamentRules" placeholder="Enter tournament rules..."></textarea>
-            placeholder="e.g., $100 prize pool"
-          />
         </div>
 
         <div class="btn-group">
@@ -979,8 +976,7 @@
       </div>
     </div>
   </div>
-
-  <!-- LEADERBOARD EDIT MODAL -->
+<!-- LEADERBOARD EDIT MODAL -->
   <div id="pointsModal" class="modal">
     <div class="modal-content">
       <div class="modal-header">
