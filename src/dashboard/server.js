@@ -320,28 +320,40 @@ export function startDashboard(client) {
         `);
       }
 
-      // Mark user as verified
+      // Mark user as verified globally
       const newlyVerified = markUserVerified(user.id, `${user.username}#${user.discriminator || '0000'}`);
 
-      // Try to assign verified role if configured
-      const VERIFIED_ROLE_ID = process.env.VERIFIED_ROLE_ID;
-      if (VERIFIED_ROLE_ID && client) {
-        // Try to find the user in all guilds and assign the role
+      // Assign verified role in ALL guilds where user is a member
+      let rolesAssigned = 0;
+      let guildsChecked = 0;
+
+      if (client && client.guilds) {
         for (const [guildId, guild] of client.guilds.cache) {
+          guildsChecked++;
           try {
+            // Check if user is a member of this guild
             const member = await guild.members.fetch(user.id).catch(() => null);
-            if (member) {
-              const role = guild.roles.cache.get(VERIFIED_ROLE_ID);
-              if (role && !member.roles.cache.has(VERIFIED_ROLE_ID)) {
+            if (!member) continue;
+
+            // Load guild configuration to check for verified role
+            const guildData = loadGuild(guildId);
+            if (guildData.verification?.enabled && guildData.verification.role) {
+              const roleId = guildData.verification.role;
+              const role = guild.roles.cache.get(roleId);
+              
+              if (role && !member.roles.cache.has(roleId)) {
                 await member.roles.add(role);
+                rolesAssigned++;
                 console.log(`✅ Assigned verified role to ${user.username} in ${guild.name}`);
               }
             }
           } catch (err) {
-            console.error(`Failed to assign verified role in guild ${guildId}:`, err);
+            console.error(`Failed to assign verified role in guild ${guild.name}:`, err.message);
           }
         }
       }
+
+      console.log(`🌐 Global verification complete for ${user.username}: checked ${guildsChecked} guilds, assigned ${rolesAssigned} roles`);
 
       res.send(`
         <!DOCTYPE html>
@@ -355,6 +367,7 @@ export function startDashboard(client) {
             h1 { color: #57f287; margin-bottom: 0.5rem; }
             p { color: #b9bbbe; margin-bottom: 1.5rem; }
             .username { color: #5865f2; font-weight: bold; }
+            .info { background: #2c2f33; padding: 1rem; border-radius: 4px; margin-top: 1rem; }
           </style>
         </head>
         <body>
@@ -362,8 +375,15 @@ export function startDashboard(client) {
             <div class="success">✅</div>
             <h1>Verification Successful!</h1>
             <p>Welcome, <span class="username">${user.username}</span>!</p>
-            <p>Your Discord account has been successfully verified. You can now close this window and return to Discord.</p>
-            ${newlyVerified ? '<p style="color: #57f287;">Your verified role will be assigned shortly.</p>' : '<p style="color: #faa61a;">You were already verified!</p>'}
+            <p>Your Discord account has been <strong>globally verified</strong>.</p>
+            ${newlyVerified ? 
+              `<div class="info">
+                <p style="color: #57f287; margin: 0;">✅ Newly verified!</p>
+                <p style="color: #b9bbbe; font-size: 0.9em; margin: 0.5rem 0 0 0;">Roles assigned in ${rolesAssigned} server(s)</p>
+              </div>` : 
+              '<p style="color: #faa61a;">You were already verified!</p>'
+            }
+            <p style="margin-top: 1.5rem; font-size: 0.9em;">You can now close this window and return to Discord.</p>
           </div>
         </body>
         </html>

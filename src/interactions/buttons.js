@@ -12,6 +12,7 @@ import {
   grantPlayerAccess,
   updateTournamentInfo
 } from "../utils/tournamentChannel.js";
+import { markUserVerified, isUserVerified } from "../storage/verifiedUsers.js";
 
 const COMMAND_CATEGORIES = {
   tournament: {
@@ -127,20 +128,34 @@ export async function handleButtons(interaction) {
       });
     }
 
-    const verified = guildData.verification.verified || [];
-    if (verified.includes(interaction.user.id)) {
+    // Check if user is already verified globally
+    if (isUserVerified(interaction.user.id)) {
+      // Ensure they have the role in this guild
+      try {
+        const role = await interaction.guild.roles.fetch(guildData.verification.role);
+        if (role && !interaction.member.roles.cache.has(role.id)) {
+          await interaction.member.roles.add(role);
+        }
+      } catch (error) {
+        console.error("Error assigning verification role:", error);
+      }
+
       return interaction.reply({
-        content: "✅ You are already verified!",
+        content: "✅ You are already verified globally!",
         ephemeral: true,
       });
     }
 
-    guildData.verification.verified.push(interaction.user.id);
-    saveGuild(interaction.guildId, guildData);
+    // Mark user as verified globally
+    const username = `${interaction.user.username}#${interaction.user.discriminator || '0000'}`;
+    markUserVerified(interaction.user.id, username);
 
+    // Assign role in this guild
     try {
       const role = await interaction.guild.roles.fetch(guildData.verification.role);
-      await interaction.member.roles.add(role);
+      if (role) {
+        await interaction.member.roles.add(role);
+      }
     } catch (error) {
       console.error("Error assigning verification role:", error);
     }
@@ -148,7 +163,11 @@ export async function handleButtons(interaction) {
     const embed = new EmbedBuilder()
       .setTitle("✅ Verification Complete")
       .setColor(0x57f287)
-      .setDescription("Welcome to the server! You have been verified.")
+      .setDescription(
+        "Welcome! You have been verified globally.\n\n" +
+        "🌐 Your verification works across **all servers** with this bot.\n" +
+        "✅ You now have the verified role in this server."
+      )
       .setTimestamp();
 
     await interaction.reply({ embeds: [embed], ephemeral: true });
