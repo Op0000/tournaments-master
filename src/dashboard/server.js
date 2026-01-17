@@ -86,7 +86,7 @@ app.get('/api/status', (req, res) => {
   // The client object will be passed when starting
   const client = app.get('discordClient');
   res.json({
-    online: client?.isReady() || false,
+    online: client?.readyAt ? true : false,
     bot: client?.user?.tag ?? "Starting...",
     uptime: Math.floor(process.uptime()),
     guilds: client?.guilds.cache.size || 0,
