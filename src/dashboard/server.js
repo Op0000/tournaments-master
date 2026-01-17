@@ -52,8 +52,8 @@ const __dirname = path.dirname(__filename);
 /* -------------------- */
 /* ENV NORMALIZATION   */
 /* -------------------- */
-const CLIENT_ID = process.env.DISCORD_CLIENT_ID;
-const CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
+const CLIENT_ID = process.env.CLIENT_ID;
+const CLIENT_SECRET = process.env.CLIENT_SECRET;
 
 if (!CLIENT_ID || !CLIENT_SECRET) {
   throw new Error("❌ DISCORD_CLIENT_ID or DISCORD_CLIENT_SECRET missing");
