@@ -10,9 +10,9 @@ import {
 import {
   isUserVerified,
   getAllVerifiedUsers
-} from '../../storage/verifiedUsers.js';
+} from '../storage/verifiedUsers.js';
 
-import { generateToken } from '../../storage/verificationTokens.js';
+import { generateToken } from '../storage/verificationTokens.js';
 
 export const data = new SlashCommandBuilder()
   .setName('verify')
@@ -176,3 +176,4 @@ export async function execute(interaction) {
     });
   }
         }
+
