@@ -1,65 +1,74 @@
 import axios from 'axios';
 
-const DISCORD_API_URL = 'https://discord.com/api/v10';
+const DISCORD_API = 'https://discord.com/api/v10';
 
-/* -------------------------------------------------- */
-/* DISCORD OAUTH URL                                  */
-/* -------------------------------------------------- */
+/* ------------------------------------------------ */
+/* ENV RESOLUTION — DO NOT CHANGE .env              */
+/* ------------------------------------------------ */
+
+function CLIENT_ID() {
+  return process.env.CLIENT_ID;
+}
+
+function CLIENT_SECRET() {
+  return process.env.CLIENT_SECRET;
+}
+
+function REDIRECT_URI() {
+  return process.env.DASHBOARD_REDIRECT_URI;
+}
+
+/* ------------------------------------------------ */
+/* OAUTH URL                                        */
+/* ------------------------------------------------ */
+
 export function getAuthUrl(state = '') {
-  const CLIENT_ID = process.env.CLIENT_ID;
-  const REDIRECT_URI = process.env.REDIRECT_URI;
-
   const params = new URLSearchParams({
-    client_id: CLIENT_ID,
-    redirect_uri: REDIRECT_URI,
+    client_id: CLIENT_ID(),
+    redirect_uri: REDIRECT_URI(),
     response_type: 'code',
     scope: 'identify guilds'
   });
 
   if (state) params.append('state', state);
 
-  return `https://discord.com/api/oauth2/authorize?${params.toString()}`;
+  return `https://discord.com/oauth2/authorize?${params.toString()}`;
 }
 
-/* -------------------------------------------------- */
-/* EXCHANGE CODE FOR TOKEN                            */
-/* -------------------------------------------------- */
+/* ------------------------------------------------ */
+/* TOKEN EXCHANGE                                   */
+/* ------------------------------------------------ */
+
 export async function exchangeCode(code) {
   try {
-    const params = new URLSearchParams({
-      client_id: process.env.DISCORD_CLIENT_ID,
-      client_secret: process.env.DISCORD_CLIENT_SECRET,
+    const body = new URLSearchParams({
+      client_id: CLIENT_ID(),
+      client_secret: CLIENT_SECRET(),
       grant_type: 'authorization_code',
       code,
-      redirect_uri: process.env.DISCORD_REDIRECT_URI
+      redirect_uri: REDIRECT_URI()
     });
 
-    const response = await axios.post(
-      `${DISCORD_API_URL}/oauth2/token`,
-      params,
-      {
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded'
-        }
-      }
+    const res = await axios.post(
+      `${DISCORD_API}/oauth2/token`,
+      body,
+      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
     );
 
-    return { success: true, data: response.data };
+    return { success: true, data: res.data };
   } catch (err) {
     console.error('OAuth token error:', err.response?.data || err.message);
-    return {
-      success: false,
-      error: err.response?.data?.error_description || 'OAuth failed'
-    };
+    return { success: false, error: err.response?.data };
   }
 }
 
-/* -------------------------------------------------- */
-/* USER INFO                                         */
-/* -------------------------------------------------- */
+/* ------------------------------------------------ */
+/* USER INFO                                        */
+/* ------------------------------------------------ */
+
 export async function getUserInfo(accessToken) {
   try {
-    const res = await axios.get(`${DISCORD_API_URL}/users/@me`, {
+    const res = await axios.get(`${DISCORD_API}/users/@me`, {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
     return { success: true, data: res.data };
@@ -68,12 +77,13 @@ export async function getUserInfo(accessToken) {
   }
 }
 
-/* -------------------------------------------------- */
-/* USER GUILDS                                       */
-/* -------------------------------------------------- */
+/* ------------------------------------------------ */
+/* USER GUILDS                                      */
+/* ------------------------------------------------ */
+
 export async function getUserGuilds(accessToken) {
   try {
-    const res = await axios.get(`${DISCORD_API_URL}/users/@me/guilds`, {
+    const res = await axios.get(`${DISCORD_API}/users/@me/guilds`, {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
     return { success: true, data: res.data };
@@ -82,20 +92,21 @@ export async function getUserGuilds(accessToken) {
   }
 }
 
-/* -------------------------------------------------- */
-/* REVOKE TOKEN                                      */
-/* -------------------------------------------------- */
-export async function revokeToken(accessToken) {
+/* ------------------------------------------------ */
+/* TOKEN REVOKE                                     */
+/* ------------------------------------------------ */
+
+export async function revokeToken(token) {
   try {
-    const params = new URLSearchParams({
-      client_id: process.env.DISCORD_CLIENT_ID,
-      client_secret: process.env.DISCORD_CLIENT_SECRET,
-      token: accessToken
+    const body = new URLSearchParams({
+      client_id: CLIENT_ID(),
+      client_secret: CLIENT_SECRET(),
+      token
     });
 
     await axios.post(
-      `${DISCORD_API_URL}/oauth2/token/revoke`,
-      params,
+      `${DISCORD_API}/oauth2/token/revoke`,
+      body,
       { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
     );
 
@@ -105,9 +116,10 @@ export async function revokeToken(accessToken) {
   }
 }
 
-/* -------------------------------------------------- */
-/* AUTH MIDDLEWARE                                   */
-/* -------------------------------------------------- */
+/* ------------------------------------------------ */
+/* MIDDLEWARES                                      */
+/* ------------------------------------------------ */
+
 export function requireAuth(req, res, next) {
   if (!req.session?.accessToken) {
     return res.redirect('/api/auth/login');
@@ -115,29 +127,18 @@ export function requireAuth(req, res, next) {
   next();
 }
 
-/* -------------------------------------------------- */
-/* GUILD ACCESS MIDDLEWARE                            */
-/* -------------------------------------------------- */
-export async function requireGuildAccess(req, res, next) {
+export function requireGuildAccess(req, res, next) {
   const guildId = req.query.guild;
-  if (!guildId) return res.status(400).json({ error: 'Missing guild' });
+  if (!guildId) return res.status(400).json({ error: 'Missing guild ID' });
 
-  if (!req.session?.accessToken) {
-    return res.status(401).json({ error: 'Not authenticated' });
-  }
-
-  const result = await getUserGuilds(req.session.accessToken);
-  if (!result.success) {
-    return res.status(401).json({ error: 'Failed to fetch guilds' });
-  }
-
-  const hasPerm = result.data.some(
-    g => g.id === guildId && (g.permissions & 0x20) // MANAGE_GUILD
+  const guilds = req.session.guilds || [];
+  const hasAccess = guilds.some(
+    g => g.id === guildId && (BigInt(g.permissions) & 0x20n)
   );
 
-  if (!hasPerm) {
+  if (!hasAccess) {
     return res.status(403).json({ error: 'No permission' });
   }
 
   next();
-       }
+                                             }
