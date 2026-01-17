@@ -36,18 +36,14 @@ function saveVerified(verified) {
 
 /**
  * Mark a user as verified
- * @param {string} userId - Discord user ID
- * @param {string} username - Discord username
- * @returns {boolean} True if newly verified, false if already verified
  */
 export function markUserVerified(userId, username) {
   const verified = loadVerified();
-  
-  if (verified[userId]) {
-    return false;
-  }
+
+  if (verified[userId]) return false;
 
   verified[userId] = {
+    userId,
     username,
     verifiedAt: new Date().toISOString(),
   };
@@ -58,18 +54,14 @@ export function markUserVerified(userId, username) {
 
 /**
  * Check if a user is verified
- * @param {string} userId - Discord user ID
- * @returns {boolean} True if verified
  */
 export function isUserVerified(userId) {
   const verified = loadVerified();
-  return !!verified[userId];
+  return Boolean(verified[userId]);
 }
 
 /**
  * Get verified user data
- * @param {string} userId - Discord user ID
- * @returns {object|null} User data if verified, null otherwise
  */
 export function getVerifiedUser(userId) {
   const verified = loadVerified();
@@ -77,24 +69,21 @@ export function getVerifiedUser(userId) {
 }
 
 /**
- * Get all verified users
- * @returns {object} All verified users
+ * ✅ FIXED: Get all verified users as ARRAY
+ * This is what Discord commands expect
  */
 export function getAllVerifiedUsers() {
-  return loadVerified();
+  const verified = loadVerified();
+  return Object.values(verified);
 }
 
 /**
- * Remove verification from a user
- * @param {string} userId - Discord user ID
- * @returns {boolean} True if removed, false if not found
+ * Remove verification
  */
 export function removeVerification(userId) {
   const verified = loadVerified();
-  
-  if (!verified[userId]) {
-    return false;
-  }
+
+  if (!verified[userId]) return false;
 
   delete verified[userId];
   saveVerified(verified);
