@@ -129,16 +129,35 @@ export function requireAuth(req, res, next) {
 
 export function requireGuildAccess(req, res, next) {
   const guildId = req.query.guild;
-  if (!guildId) return res.status(400).json({ error: 'Missing guild ID' });
+  if (!guildId) {
+    return res.status(400).json({ error: 'Missing guild ID' });
+  }
 
   const guilds = req.session.guilds || [];
-  const hasAccess = guilds.some(
-    g => g.id === guildId && (BigInt(g.permissions) & 0x20n)
-  );
+
+  const hasAccess = guilds.some(g => {
+    if (g.id !== guildId) return false;
+
+    // Guild owner always allowed
+    if (g.owner === true) return true;
+
+    // Permissions may be missing or string
+    if (!g.permissions) return false;
+
+    const perms = BigInt(g.permissions);
+
+    const ADMINISTRATOR = 0x8n;
+    const MANAGE_GUILD = 0x20n;
+
+    return (perms & ADMINISTRATOR) === ADMINISTRATOR ||
+           (perms & MANAGE_GUILD) === MANAGE_GUILD;
+  });
 
   if (!hasAccess) {
-    return res.status(403).json({ error: 'No permission' });
+    return res.status(403).json({
+      error: 'Guild not found or no access'
+    });
   }
 
   next();
-                                             }
+}
