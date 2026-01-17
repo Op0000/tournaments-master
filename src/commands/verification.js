@@ -9,33 +9,25 @@ import {
 
 import {
   isUserVerified,
-  getAllVerifiedUsers // ⚠️ must exist
-} from '../storage/verifiedUsers.js';
+  getAllVerifiedUsers
+} from '../../storage/verifiedUsers.js';
 
-import { generateToken } from '../storage/verificationTokens.js';
+import { generateToken } from '../../storage/verificationTokens.js';
 
 export const data = new SlashCommandBuilder()
   .setName('verify')
   .setDescription('Verification system commands')
   .addSubcommand(sub =>
-    sub
-      .setName('link')
-      .setDescription('Get your verification link')
+    sub.setName('link').setDescription('Get your verification link')
   )
   .addSubcommand(sub =>
-    sub
-      .setName('setup')
-      .setDescription('Setup verification system for this server')
+    sub.setName('setup').setDescription('Setup verification system for this server')
   )
   .addSubcommand(sub =>
-    sub
-      .setName('status')
-      .setDescription('Check verification system status')
+    sub.setName('status').setDescription('Check verification system status')
   )
   .addSubcommand(sub =>
-    sub
-      .setName('verified')
-      .setDescription('List verified users in this server')
+    sub.setName('verified').setDescription('List verified users in this server')
   );
 
 export async function execute(interaction) {
@@ -58,8 +50,7 @@ export async function execute(interaction) {
             .setTitle('✅ Already Verified')
             .setDescription('Your account is already verified.')
             .setTimestamp()
-        ],
-        ephemeral: true
+        ]
       });
     }
 
@@ -74,7 +65,7 @@ export async function execute(interaction) {
       .setTitle('🔐 Account Verification')
       .setDescription('Click the button below to verify your Discord account.')
       .addFields(
-        { name: '👤 User', value: `${username}`, inline: true },
+        { name: '👤 User', value: username, inline: true },
         { name: '⏱️ Expires', value: '10 minutes', inline: true }
       )
       .setFooter({ text: 'Link expires automatically' });
@@ -89,8 +80,7 @@ export async function execute(interaction) {
 
     return interaction.editReply({
       embeds: [embed],
-      components: [row],
-      ephemeral: true
+      components: [row]
     });
   }
 
@@ -98,11 +88,7 @@ export async function execute(interaction) {
   /* VERIFY SETUP (ADMIN) */
   /* -------------------- */
   if (sub === 'setup') {
-    if (
-      !interaction.memberPermissions.has(
-        PermissionFlagsBits.ManageGuild
-      )
-    ) {
+    if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
       return interaction.reply({
         content: '❌ You need **Manage Server** permission.',
         ephemeral: true
@@ -126,18 +112,15 @@ export async function execute(interaction) {
   /* VERIFY STATUS (ADMIN)*/
   /* -------------------- */
   if (sub === 'status') {
-    if (
-      !interaction.memberPermissions.has(
-        PermissionFlagsBits.ManageGuild
-      )
-    ) {
+    if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
       return interaction.reply({
         content: '❌ You need **Manage Server** permission.',
         ephemeral: true
       });
     }
 
-    const users = getAllVerifiedUsers();
+    const usersObj = getAllVerifiedUsers();
+    const count = Object.keys(usersObj).length;
 
     return interaction.reply({
       embeds: [
@@ -145,16 +128,8 @@ export async function execute(interaction) {
           .setColor('#5865F2')
           .setTitle('📊 Verification Status')
           .addFields(
-            {
-              name: 'Verified Users',
-              value: `${users.length}`,
-              inline: true
-            },
-            {
-              name: 'System',
-              value: '🟢 Online',
-              inline: true
-            }
+            { name: 'Verified Users', value: `${count}`, inline: true },
+            { name: 'System', value: '🟢 Online', inline: true }
           )
       ],
       ephemeral: true
@@ -165,18 +140,18 @@ export async function execute(interaction) {
   /* VERIFY VERIFIED     */
   /* -------------------- */
   if (sub === 'verified') {
-    if (
-      !interaction.memberPermissions.has(
-        PermissionFlagsBits.ManageGuild
-      )
-    ) {
+    if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
       return interaction.reply({
         content: '❌ You need **Manage Server** permission.',
         ephemeral: true
       });
     }
 
-    const users = getAllVerifiedUsers();
+    const usersObj = getAllVerifiedUsers();
+    const users = Object.entries(usersObj).map(([userId, data]) => ({
+      userId,
+      ...data
+    }));
 
     if (!users.length) {
       return interaction.reply({
@@ -200,4 +175,4 @@ export async function execute(interaction) {
       ephemeral: true
     });
   }
-  }
+        }
