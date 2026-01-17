@@ -6,8 +6,8 @@ const DISCORD_API_URL = 'https://discord.com/api/v10';
 /* DISCORD OAUTH URL                                  */
 /* -------------------------------------------------- */
 export function getAuthUrl(state = '') {
-  const CLIENT_ID = process.env.DISCORD_CLIENT_ID;
-  const REDIRECT_URI = process.env.DISCORD_REDIRECT_URI;
+  const CLIENT_ID = process.env.CLIENT_ID;
+  const REDIRECT_URI = process.env.REDIRECT_URI;
 
   const params = new URLSearchParams({
     client_id: CLIENT_ID,
