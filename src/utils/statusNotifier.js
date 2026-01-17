@@ -83,7 +83,7 @@ export async function startStatusSystem(client) {
   const activities = [
     { name: "/help | Tournaments Master", type: ActivityType.Listening },
     { name: "Managing Tournaments", type: ActivityType.Playing },
-    { name: "Competitive Communities", type: ActivityType.Watching }
+    { name: "BETA VERSION | v0.5", type: ActivityType.Watching }
   ];
 
   let i = 0;
@@ -91,7 +91,7 @@ export async function startStatusSystem(client) {
     const a = activities[i % activities.length];
     client.user.setPresence({
       activities: [a],
-      status: "online"
+      status: "dnd"
     });
     i++;
   }, 30_000);
