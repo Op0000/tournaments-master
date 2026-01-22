@@ -120,6 +120,14 @@ app.get('/api/status', (_, res) => {
   });
 });
 
+app.get('/privacy-policy', (_, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'privacy-policy.html'));
+});
+
+app.get('/terms-conditions', (_, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'terms-conditions.html'));
+});
+
 /* -------------------- */
 /* DASHBOARD AUTH      */
 /* -------------------- */
