@@ -36,7 +36,11 @@ export const data = new SlashCommandBuilder()
           .setDescription("Text to encode")
           .setRequired(true)
       )
-  );
+  )
+  .addSubcommand(s =>
+    s.setName("status")
+      .setDescription("Bot Current Status")
+    );
 
 function rot13(str) {
   return str.replace(/[a-zA-Z]/g, function (c) {
