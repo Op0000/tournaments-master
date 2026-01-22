@@ -1187,7 +1187,9 @@
       }
 
       document.getElementById("modalTitle").textContent = "Create Tournament";
-      const form = document.getElementById("tournamentForm"); form.reset(); form.onsubmit = saveTournament;
+      const form = document.getElementById("tournamentForm");
+      form.reset();
+      form.onsubmit = saveTournament;
       document.getElementById("tournamentId").readOnly = false;
       document.getElementById("tournamentModal").classList.add("active");
     }
