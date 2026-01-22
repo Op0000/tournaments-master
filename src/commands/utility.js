@@ -36,11 +36,7 @@ export const data = new SlashCommandBuilder()
           .setDescription("Text to encode")
           .setRequired(true)
       )
-  )
-  .addSubcommand(s =>
-    s.setName("status")
-      .setDescription("Bot Current Status")
-    );
+  );
 
 function rot13(str) {
   return str.replace(/[a-zA-Z]/g, function (c) {
@@ -56,8 +52,6 @@ export async function execute(interaction) {
   const embed = new EmbedBuilder()
     .setFooter({ name: "By using our services, you acknowledge that you have read and agree to our Terms of Service."})
     .setAuthor({ name: "🔧 Utilities" });
-
-  /*-----------STATUS-----------*/
   
   /* ---------- PING ---------- */
   if (sub === "ping") {
