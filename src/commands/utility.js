@@ -54,8 +54,11 @@ export async function execute(interaction) {
   const sub = interaction.options.getSubcommand();
 
   const embed = new EmbedBuilder()
+    .setFooter({ name: "By using our services, you acknowledge that you have read and agree to our Terms of Service."})
     .setAuthor({ name: "🔧 Utilities" });
 
+  /*-----------STATUS-----------*/
+  
   /* ---------- PING ---------- */
   if (sub === "ping") {
     const ping = interaction.client.ws.ping;
