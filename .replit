@@ -15,10 +15,10 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Discord Bot"
+args = "Discord Bot Dashboard"
 
 [[workflows.workflow]]
-name = "Discord Bot"
+name = "Discord Bot Dashboard"
 author = "agent"
 
 [[workflows.workflow.tasks]]
@@ -32,10 +32,6 @@ outputType = "webview"
 [[ports]]
 localPort = 5000
 externalPort = 80
-
-[[ports]]
-localPort = 9016
-externalPort = 3000
 
 [userenv]
 

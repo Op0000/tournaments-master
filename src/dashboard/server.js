@@ -59,7 +59,7 @@ if (!CLIENT_ID || !CLIENT_SECRET) {
   throw new Error("❌ DISCORD_CLIENT_ID or DISCORD_CLIENT_SECRET missing");
 }
 
-const BASE_URL = process.env.VERIFICATION_URL || 'http://usa2.kerit.cloud:9016';
+const BASE_URL = process.env.VERIFICATION_URL || 'http://0.0.0.0:5000';
 const REDIRECT_URI = `${BASE_URL}/api/auth/callback`;
 const VERIFY_REDIRECT_URI = `${BASE_URL}/verify/callback`;
 
@@ -157,6 +157,99 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
 });
 
 /* -------------------- */
+/* GUILD DATA          */
+/* -------------------- */
+app.get('/api/guild', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const client = app.get('discordClient');
+  const guild = client.guilds.cache.get(guildId);
+  
+  const guildData = loadGuild(guildId);
+  const tournaments = Object.values(guildData.tournaments || {});
+  
+  let totalPlayers = new Set();
+  tournaments.forEach(t => {
+    t.players.forEach(p => totalPlayers.add(p));
+  });
+
+  res.json({
+    guildName: guild?.name || "Unknown Guild",
+    tournamentsCount: tournaments.length,
+    playersCount: totalPlayers.size
+  });
+});
+
+app.get('/api/tournaments', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  res.json(getTournaments(guildId));
+});
+
+app.get('/api/tournaments/:id', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const t = getTournament(guildId, id);
+  if (!t) return res.status(404).json({ error: "Tournament not found" });
+  res.json(t);
+});
+
+app.post('/api/tournaments', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const t = createTournament(guildId, req.body);
+  if (!t) return res.status(400).json({ error: "Tournament already exists or invalid data" });
+  res.json(t);
+});
+
+app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const t = updateTournament(guildId, id, req.body);
+  if (!t) return res.status(404).json({ error: "Tournament not found" });
+  res.json(t);
+});
+
+app.delete('/api/tournaments/:id', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const success = deleteTournament(guildId, id);
+  res.json({ success });
+});
+
+app.get('/api/leaderboard', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const points = getPointsLeaderboard(guildId);
+  const leaderboard = Object.entries(points)
+    .map(([userId, points]) => ({ userId, points }))
+    .sort((a, b) => b.points - a.points);
+  res.json(leaderboard);
+});
+
+app.patch('/api/points/:userId', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { userId } = req.params;
+  const { points } = req.body;
+  setUserPoints(guildId, userId, points);
+  res.json({ success: true });
+});
+
+app.post('/api/tournaments/:id/players', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const { userId } = req.body;
+  const success = addPlayerToTournament(guildId, id, userId);
+  if (!success) return res.status(400).json({ error: "Failed to add player (full or already exists)" });
+  res.json(getTournament(guildId, id));
+});
+
+app.delete('/api/tournaments/:id/players/:userId', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const { userId } = req.params;
+  const success = removePlayerFromTournament(guildId, id, userId);
+  if (!success) return res.status(400).json({ error: "Failed to remove player" });
+  res.json(getTournament(guildId, id));
+});
+
+/* -------------------- */
 /* VERIFICATION        */
 /* -------------------- */
 app.get('/verify', (req, res) => {
@@ -223,9 +316,9 @@ app.get('/verify/callback', async (req, res) => {
 /* -------------------- */
 /* START DASHBOARD     */
 /* -------------------- */
-export function startDashboard(client, port = 9016) {
+export function startDashboard(client, port = 5000) {
   app.set('discordClient', client);
-  app.listen(port, () => {
-    console.log(`✅ Dashboard running on port ${port}`);
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`✅ Dashboard running on 0.0.0.0:${port}`);
   });
-    }
+}
