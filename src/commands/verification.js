@@ -13,6 +13,10 @@ import {
 } from '../storage/verifiedUsers.js';
 
 import { generateToken } from '../storage/verificationTokens.js';
+import {
+  setVerifiedRole,
+  getVerifiedRole
+} from '../storage/guildStore.js';
 
 export const data = new SlashCommandBuilder()
   .setName('verify')
@@ -21,21 +25,29 @@ export const data = new SlashCommandBuilder()
     sub.setName('link').setDescription('Get your verification link')
   )
   .addSubcommand(sub =>
-    sub.setName('setup').setDescription('Setup verification system for this server')
+    sub
+      .setName('setup')
+      .setDescription('Setup verification system for this server')
+      .addRoleOption(opt =>
+        opt
+          .setName('role')
+          .setDescription('Role to give verified users')
+          .setRequired(true)
+      )
   )
   .addSubcommand(sub =>
     sub.setName('status').setDescription('Check verification system status')
   )
   .addSubcommand(sub =>
-    sub.setName('verified').setDescription('List verified users in this server')
+    sub.setName('verified').setDescription('List verified users')
   );
 
 export async function execute(interaction) {
   const sub = interaction.options.getSubcommand();
 
-  /* -------------------- */
-  /* VERIFY LINK (USER)   */
-  /* -------------------- */
+  /* ========================= */
+  /* VERIFY LINK (USER)        */
+  /* ========================= */
   if (sub === 'link') {
     await interaction.deferReply({ ephemeral: true });
 
@@ -49,44 +61,40 @@ export async function execute(interaction) {
             .setColor('#57f287')
             .setTitle('✅ Already Verified')
             .setDescription('Your account is already verified.')
-            .setTimestamp()
         ]
       });
     }
 
     const token = generateToken(userId, 10);
-    const baseUrl =
-      process.env.VERIFICATION_URL || 'http://bot.vgtournaments.games:9016';
-
-    const verifyUrl = `${baseUrl}/verify?token=${token}&userId=${userId}`;
-
-    const embed = new EmbedBuilder()
-      .setColor('#5865F2')
-      .setTitle('🔐 Account Verification')
-      .setDescription('Click the button below to verify your Discord account.')
-      .addFields(
-        { name: '👤 User', value: username, inline: true },
-        { name: '⏱️ Expires', value: '10 minutes', inline: true }
-      )
-      .setFooter({ text: 'Link expires automatically' });
+    const baseUrl = process.env.VERIFICATION_URL;
+    const url = `${baseUrl}/verify?token=${token}&userId=${userId}`;
 
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setLabel('Verify Account')
         .setStyle(ButtonStyle.Link)
-        .setURL(verifyUrl)
+        .setURL(url)
         .setEmoji('🔐')
     );
 
     return interaction.editReply({
-      embeds: [embed],
+      embeds: [
+        new EmbedBuilder()
+          .setColor('#5865F2')
+          .setTitle('🔐 Account Verification')
+          .setDescription('Click the button hint below to verify your account.')
+          .addFields(
+            { name: 'User', value: username, inline: true },
+            { name: 'Expires', value: '10 minutes', inline: true }
+          )
+      ],
       components: [row]
     });
   }
 
-  /* -------------------- */
-  /* VERIFY SETUP (ADMIN) */
-  /* -------------------- */
+  /* ========================= */
+  /* VERIFY SETUP (ADMIN)      */
+  /* ========================= */
   if (sub === 'setup') {
     if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
       return interaction.reply({
@@ -95,22 +103,25 @@ export async function execute(interaction) {
       });
     }
 
+    const role = interaction.options.getRole('role');
+    setVerifiedRole(interaction.guildId, role.id);
+
     return interaction.reply({
       embeds: [
         new EmbedBuilder()
-          .setColor('#faa61a')
-          .setTitle('🛠 Verification Setup')
+          .setColor('#57f287')
+          .setTitle('✅ Verification Setup Complete')
           .setDescription(
-            'Verification system is **enabled by default**.\n\nUsers can verify using:\n`/verify link`'
+            `Verified users will now receive:\n\n• ${role}\n\nExisting verified users will be auto-synced.`
           )
       ],
       ephemeral: true
     });
   }
 
-  /* -------------------- */
-  /* VERIFY STATUS (ADMIN)*/
-  /* -------------------- */
+  /* ========================= */
+  /* VERIFY STATUS             */
+  /* ========================= */
   if (sub === 'status') {
     if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
       return interaction.reply({
@@ -119,8 +130,8 @@ export async function execute(interaction) {
       });
     }
 
-    const usersObj = getAllVerifiedUsers();
-    const count = Object.keys(usersObj).length;
+    const users = getAllVerifiedUsers();
+    const roleId = getVerifiedRole(interaction.guildId);
 
     return interaction.reply({
       embeds: [
@@ -128,7 +139,8 @@ export async function execute(interaction) {
           .setColor('#5865F2')
           .setTitle('📊 Verification Status')
           .addFields(
-            { name: 'Verified Users', value: `${count}`, inline: true },
+            { name: 'Verified Users', value: `${Object.keys(users).length}`, inline: true },
+            { name: 'Role', value: roleId ? `<@&${roleId}>` : 'Not set', inline: true },
             { name: 'System', value: '🟢 Online', inline: true }
           )
       ],
@@ -136,9 +148,9 @@ export async function execute(interaction) {
     });
   }
 
-  /* -------------------- */
-  /* VERIFY VERIFIED     */
-  /* -------------------- */
+  /* ========================= */
+  /* VERIFY VERIFIED LIST      */
+  /* ========================= */
   if (sub === 'verified') {
     if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
       return interaction.reply({
@@ -147,11 +159,7 @@ export async function execute(interaction) {
       });
     }
 
-    const usersObj = getAllVerifiedUsers();
-    const users = Object.entries(usersObj).map(([userId, data]) => ({
-      userId,
-      ...data
-    }));
+    const users = Object.entries(getAllVerifiedUsers());
 
     if (!users.length) {
       return interaction.reply({
@@ -160,20 +168,16 @@ export async function execute(interaction) {
       });
     }
 
-    const list = users
-      .slice(0, 25)
-      .map(u => `• <@${u.userId}>`)
-      .join('\n');
-
     return interaction.reply({
       embeds: [
         new EmbedBuilder()
           .setColor('#57f287')
           .setTitle('✅ Verified Members')
-          .setDescription(list)
+          .setDescription(
+            users.slice(0, 25).map(([id]) => `• <@${id}>`).join('\n')
+          )
       ],
       ephemeral: true
     });
   }
-        }
-
+    }
