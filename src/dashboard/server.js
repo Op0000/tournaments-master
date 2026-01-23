@@ -135,7 +135,7 @@ app.get('/changelog', (_, res) => {
 app.get('/api/changelog', async (_, res) => {
   try {
     // Note: Replace with your actual repo details if different
-    const GITHUB_REPO = "YourUsername/Tournaments-Master"; 
+    const GITHUB_REPO = "vgteam416/tournaments-bot"; 
     const response = await axios.get(`https://api.github.com/repos/${GITHUB_REPO}/releases`, {
       headers: { 'User-Agent': 'Tournaments-Master-Bot' }
     });
