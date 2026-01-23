@@ -237,3 +237,18 @@ export function addUserPoints(guildId, userId, points) {
   data.points[userId] += points;
   saveGuild(guildId, data);
 }
+
+// ================================
+// Verification Role (Per Guild)
+// ================================
+
+export function setVerifiedRole(guildId, roleId) {
+  const guild = loadGuild(guildId);
+  guild.verifiedRoleId = roleId;
+  saveGuild(guildId, guild);
+}
+
+export function getVerifiedRole(guildId) {
+  const guild = loadGuild(guildId);
+  return guild.verifiedRoleId || null;
+}
