@@ -9,6 +9,8 @@ import { startStatusSystem, sendShutdownNotice } from "./utils/statusNotifier.js
 import { markRestart } from "./utils/statusNotifier.js";
 import { startDashboard } from "./dashboard/server.js";
 import { cleanupExpiredTokens } from "./storage/verificationTokens.js";
+import { isUserVerified } from './storage/verifiedUsers.js';
+import { getVerifiedRole } from './storage/guildStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -60,6 +62,22 @@ client.once("ready", async () => {
 });
 
 client.login(process.env.DISCORD_TOKEN);
+
+client.on('guildMemberAdd', async member => {
+  if (!isUserVerified(member.id)) return;
+
+  const roleId = getVerifiedRole(member.guild.id);
+  if (!roleId) return;
+
+  const role = member.guild.roles.cache.get(roleId);
+  if (!role) return;
+
+  try {
+    await member.roles.add(role);
+  } catch (err) {
+    console.error('Failed to auto-assign verified role:', err);
+  }
+});
 
 process.on("SIGTERM", async () => {
   console.log("SIGTERM (host restart)");
