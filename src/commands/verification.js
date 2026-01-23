@@ -149,35 +149,39 @@ export async function execute(interaction) {
   }
 
   /* ========================= */
-  /* VERIFY VERIFIED LIST      */
-  /* ========================= */
-  if (sub === 'verified') {
-    if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
-      return interaction.reply({
-        content: '❌ You need **Manage Server** permission.',
-        ephemeral: true
-      });
-    }
-
-    const users = Object.entries(getAllVerifiedUsers());
-
-    if (!users.length) {
-      return interaction.reply({
-        content: 'ℹ️ No verified users yet.',
-        ephemeral: true
-      });
-    }
-
+/* VERIFY VERIFIED LIST      */
+/* ========================= */
+if (sub === 'verified') {
+  if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
     return interaction.reply({
-      embeds: [
-        new EmbedBuilder()
-          .setColor('#57f287')
-          .setTitle('✅ Verified Members')
-          .setDescription(
-            users.slice(0, 25).map(([id]) => `• <@${id}>`).join('\n')
-          )
-      ],
+      content: '❌ You need **Manage Server** permission.',
       ephemeral: true
     });
   }
+
+  const verifiedUsers = getAllVerifiedUsers();
+  const entries = Object.entries(verifiedUsers);
+
+  if (!entries.length) {
+    return interaction.reply({
+      content: 'ℹ️ No verified users yet.',
+      ephemeral: true
+    });
+  }
+
+  const list = entries
+    .slice(0, 25)
+    .map(([userId, data]) => `• <@${userId}>`)
+    .join('\n');
+
+  return interaction.reply({
+    embeds: [
+      new EmbedBuilder()
+        .setColor('#57f287')
+        .setTitle('✅ Verified Members')
+        .setDescription(list)
+    ],
+    ephemeral: true
+  });
+}
     }
