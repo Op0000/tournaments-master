@@ -85,15 +85,46 @@ export const data = new SlashCommandBuilder()
   )
 
   // JOIN / LEAVE
-  .addSubcommand(s =>
-    s.setName("join")
-      .setDescription("Join a tournament")
-      .addStringOption(o =>
-        o.setName("id")
-          .setDescription("Tournament ID")
-          .setRequired(true)
-      )
-  )
+  .addSubcommand(sub =>
+  sub
+    .setName("join")
+    .setDescription("Join a tournament")
+    .addStringOption(opt =>
+      opt
+        .setName("id")
+        .setDescription("Tournament ID")
+        .setRequired(true)
+    )
+    .addStringOption(opt =>
+      opt
+        .setName("ingame_id")
+        .setDescription("Your in-game ID / username")
+        .setRequired(true)
+    )
+    .addStringOption(opt =>
+      opt
+        .setName("rank")
+        .setDescription("Your rank or level")
+        .setRequired(true)
+    )
+    .addStringOption(opt =>
+      opt
+        .setName("mode")
+        .setDescription("Game mode")
+        .setRequired(true)
+        .addChoices(
+          { name: "Solo", value: "solo" },
+          { name: "Duo", value: "duo" },
+          { name: "Squad", value: "squad" }
+        )
+    )
+    .addStringOption(opt =>
+      opt
+        .setName("teammates")
+        .setDescription("Teammates (comma separated, if any)")
+        .setRequired(false)
+    )
+   )
   .addSubcommand(s =>
     s.setName("leave")
       .setDescription("Leave a tournament")
