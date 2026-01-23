@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Changelog - Tournaments Master</title>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --dark-bg: #0f172a;
+            --card-bg: #1e293b;
+            --border: #334155;
+            --text-primary: #e2e8f0;
+            --text-secondary: #cbd5e1;
+        }
+        body { font-family: sans-serif; line-height: 1.6; max-width: 800px; margin: 40px auto; padding: 20px; background: var(--dark-bg); color: var(--text-primary); }
+        h1 { color: var(--primary); text-align: center; margin-bottom: 2rem; }
+        .release { background: var(--card-bg); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1.5rem; margin-bottom: 1.5rem; }
+        .tag { font-family: monospace; background: rgba(59, 130, 246, 0.2); color: var(--primary); padding: 0.2rem 0.6rem; border-radius: 0.25rem; font-weight: bold; }
+        .date { font-size: 0.9rem; color: var(--text-secondary); margin-left: 1rem; }
+        .body { margin-top: 1rem; white-space: pre-wrap; font-size: 0.95rem; }
+        footer { margin-top: 50px; padding: 20px 0; border-top: 1px solid var(--border); text-align: center; font-size: 0.9rem; color: var(--text-secondary); }
+        a { color: var(--primary); text-decoration: none; }
+        .loading { text-align: center; padding: 3rem; }
+    </style>
+</head>
+<body>
+    <h1>🚀 Changelog</h1>
+    <div id="changelogContainer">
+        <div class="loading">Loading releases from GitHub...</div>
+    </div>
+    <footer>
+        By using our services, you agree to our <a href="/terms-conditions">terms & conditions</a> and <a href="/privacy-policy">privacy policy</a>
+    </footer>
+
+    <script>
+        async function loadChangelog() {
+            try {
+                const response = await fetch('/api/changelog');
+                const releases = await response.json();
+                
+                if (!releases || releases.length === 0) {
+                    document.getElementById('changelogContainer').innerHTML = '<div style="text-align:center;">No releases found.</div>';
+                    return;
+                }
+
+                document.getElementById('changelogContainer').innerHTML = releases.map(rel => `
+                    <div class="release">
+                        <div>
+                            <span class="tag">${rel.tag_name}</span>
+                            <span class="date">${new Date(rel.published_at).toLocaleDateString()}</span>
+                        </div>
+                        <h2 style="margin-top: 1rem; font-size: 1.25rem;">${rel.name || rel.tag_name}</h2>
+                        <div class="body">${rel.body || 'No description provided.'}</div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                document.getElementById('changelogContainer').innerHTML = '<div style="color:#ef4444; text-align:center;">Failed to load changelog.</div>';
+            }
+        }
+        loadChangelog();
+    </script>
+</body>
+</html>

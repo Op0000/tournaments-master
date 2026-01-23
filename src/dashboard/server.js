@@ -128,6 +128,24 @@ app.get('/terms-conditions', (_, res) => {
   res.sendFile(path.join(__dirname, 'views', 'terms-conditions.html'));
 });
 
+app.get('/changelog', (_, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'changelog.html'));
+});
+
+app.get('/api/changelog', async (_, res) => {
+  try {
+    // Note: Replace with your actual repo details if different
+    const GITHUB_REPO = "YourUsername/Tournaments-Master"; 
+    const response = await axios.get(`https://api.github.com/repos/${GITHUB_REPO}/releases`, {
+      headers: { 'User-Agent': 'Tournaments-Master-Bot' }
+    });
+    res.json(response.data);
+  } catch (err) {
+    console.error("GitHub API error:", err.message);
+    res.status(500).json({ error: "Failed to fetch changelog" });
+  }
+});
+
 /* -------------------- */
 /* DASHBOARD AUTH      */
 /* -------------------- */
