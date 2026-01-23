@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Changelog - Tournaments Master</title>
@@ -51,7 +52,7 @@
                             <span class="date">${new Date(rel.published_at).toLocaleDateString()}</span>
                         </div>
                         <h2 style="margin-top: 1rem; font-size: 1.25rem;">${rel.name || rel.tag_name}</h2>
-                        <div class="body">${rel.body || 'No description provided.'}</div>
+                        <div class="body">${marked.parse(rel.body || 'No description provided.')}</div>
                     </div>
                 `).join('');
             } catch (err) {
