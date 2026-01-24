@@ -759,6 +759,26 @@
     <!-- ALERTS -->
     <div id="alertContainer"></div>
 
+    <!-- WELCOME MODAL -->
+    <div id="welcomeModal" class="modal">
+      <div class="modal-content" style="text-align: center;">
+        <div class="modal-header">
+          <h2>👋 Welcome to your Dashboard!</h2>
+          <button class="close-btn" onclick="closeModal('welcomeModal')">✕</button>
+        </div>
+        <div style="padding: 1rem 0;">
+          <div style="font-size: 3rem; margin-bottom: 1rem;">🚀</div>
+          <p style="margin-bottom: 1.5rem;">You're ready to start hosting competitive tournaments. Here's how to get started:</p>
+          <div style="text-align: left; background: rgba(0,0,0,0.2); padding: 1.5rem; border-radius: 0.5rem; margin-bottom: 1.5rem;">
+            <p style="margin-bottom: 0.5rem;"><strong>1. Select a Server</strong> using the dropdown above.</p>
+            <p style="margin-bottom: 0.5rem;"><strong>2. Create a Tournament</strong> in the Tournaments tab.</p>
+            <p><strong>3. Monitor Stats</strong> and manage players in real-time.</p>
+          </div>
+          <button class="btn btn-primary" onclick="closeModal('welcomeModal')">Let's Go!</button>
+        </div>
+      </div>
+    </div>
+
     <!-- GUILD OVERVIEW -->
     <div id="overviewSection" class="card" style="margin-bottom: 2rem; display: none;">
       <h3>📊 Guild Overview</h3>
