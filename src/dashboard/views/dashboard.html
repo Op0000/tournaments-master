@@ -1645,6 +1645,15 @@
         alertElement.remove();
       }, 5000);
     }
+
+    // Check if first time
+    if (!localStorage.getItem('tm_onboarded')) {
+      setTimeout(() => {
+        const modal = document.getElementById('welcomeModal');
+        if (modal) modal.classList.add('active');
+        localStorage.setItem('tm_onboarded', 'true');
+      }, 1000);
+    }
   </script>
 </body>
 </html>
