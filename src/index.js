@@ -53,7 +53,7 @@ client.on("interactionCreate", async (i) => {
 client.once("ready", async () => {
   console.log(`🤖 Logged in as ${client.user.tag}`);
   await startStatusSystem(client);
-  startDashboard(client, 5000);
+  startDashboard(client, 9016);
 
   // Cleanup expired verification tokens every 5 minutes
   setInterval(() => {
