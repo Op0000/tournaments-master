@@ -139,7 +139,7 @@ export async function execute(interaction) {
           .setColor('#5865F2')
           .setTitle('📊 Verification Status')
           .addFields(
-            { name: 'Verified Users', value: `${Object.keys(users).length}`, inline: true },
+            { name: 'Verified Users', value: `${users.length}`, inline: true },
             { name: 'Role', value: roleId ? `<@&${roleId}>` : 'Not set', inline: true },
             { name: 'System', value: '🟢 Online', inline: true }
           )
@@ -149,39 +149,38 @@ export async function execute(interaction) {
   }
 
   /* ========================= */
-/* VERIFY VERIFIED LIST      */
-/* ========================= */
-if (sub === 'verified') {
-  if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
+  /* VERIFY VERIFIED LIST      */
+  /* ========================= */
+  if (sub === 'verified') {
+    if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
+      return interaction.reply({
+        content: '❌ You need **Manage Server** permission.',
+        ephemeral: true
+      });
+    }
+
+    const verifiedUsers = getAllVerifiedUsers();
+
+    if (!verifiedUsers.length) {
+      return interaction.reply({
+        content: 'ℹ️ No verified users yet.',
+        ephemeral: true
+      });
+    }
+
+    const list = verifiedUsers
+      .slice(0, 25)
+      .map((user) => `• <@${user.userId}>`)
+      .join('\n');
+
     return interaction.reply({
-      content: '❌ You need **Manage Server** permission.',
+      embeds: [
+        new EmbedBuilder()
+          .setColor('#57f287')
+          .setTitle('✅ Verified Members')
+          .setDescription(list)
+      ],
       ephemeral: true
     });
   }
-
-  const verifiedUsers = getAllVerifiedUsers();
-  const entries = Object.entries(verifiedUsers);
-
-  if (!entries.length) {
-    return interaction.reply({
-      content: 'ℹ️ No verified users yet.',
-      ephemeral: true
-    });
-  }
-
-  const list = entries
-    .slice(0, 25)
-    .map(([userId, data]) => `• <@${userId}>`)
-    .join('\n');
-
-  return interaction.reply({
-    embeds: [
-      new EmbedBuilder()
-        .setColor('#57f287')
-        .setTitle('✅ Verified Members')
-        .setDescription(list)
-    ],
-    ephemeral: true
-  });
-}
     }
