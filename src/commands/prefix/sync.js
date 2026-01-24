@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 
 const PREFIX = '!';
 const OWNER_IDS = [
-  'YOUR_DISCORD_USER_ID' // <-- put your ID here
+  '897092273911787570' // <-- put your ID here
 ];
 
 export async function handlePrefixSync(message, client) {
