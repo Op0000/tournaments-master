@@ -11,7 +11,7 @@ import { startDashboard } from "./dashboard/server.js";
 import { cleanupExpiredTokens } from "./storage/verificationTokens.js";
 import { isUserVerified } from './storage/verifiedUsers.js';
 import { getVerifiedRole } from './storage/guildStore.js';
-import { handlePrefixSync } from './prefix/sync.js';
+import { handlePrefixSync } from './commands/prefix/sync.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
