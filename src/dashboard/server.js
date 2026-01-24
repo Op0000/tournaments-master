@@ -59,7 +59,7 @@ if (!CLIENT_ID || !CLIENT_SECRET) {
   throw new Error("❌ DISCORD_CLIENT_ID or DISCORD_CLIENT_SECRET missing");
 }
 
-const BASE_URL = process.env.VERIFICATION_URL || 'http://0.0.0.0:5000';
+const BASE_URL = process.env.VERIFICATION_URL || 'http://bot.vgtournaments.games:9016';
 const REDIRECT_URI = `${BASE_URL}/api/auth/callback`;
 const VERIFY_REDIRECT_URI = `${BASE_URL}/verify/callback`;
 

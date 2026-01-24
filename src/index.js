@@ -71,7 +71,7 @@ client.on("guildCreate", async (guild) => {
         .setDescription(`Thanks for adding me to **${guild.name}**! I'm here to help you run amazing tournaments.`)
         .addFields(
           { name: "🏁 Quick Start", value: "Run `/setup` in your server to see the guided onboarding." },
-          { name: "🖥️ Dashboard", value: "Manage everything visually at [our Dashboard](http://0.0.0.0:5000)" }
+          { name: "🖥️ Dashboard", value: "Manage everything visually at [our Dashboard](http://bot.vgtournaments.games:9016)" }
         );
       await owner.send({ embeds: [welcomeEmbed] });
     }

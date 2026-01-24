@@ -19,7 +19,7 @@ export async function execute(interaction) {
     "2": new EmbedBuilder()
       .setTitle("Step 2: Create Tournament")
       .setColor(0x5865f2)
-      .setDescription("Host your first competition in seconds.\n\n**Action:** Use `/tournament create` or visit the [Dashboard](http://0.0.0.0:5000) to set up your event.")
+      .setDescription("Host your first competition in seconds.\n\n**Action:** Use `/tournament create` or visit the [Dashboard](http://bot.vgtournaments.games:9016) to set up your event.")
       .setFooter({ text: "Next: Invite Players" }),
     "3": new EmbedBuilder()
       .setTitle("Step 3: Invite Players")
