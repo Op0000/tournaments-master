@@ -394,6 +394,18 @@
         <a href="/privacy-policy" style="color: inherit; text-decoration: none;">Privacy</a>
       </div>
       <p>© 2026 Tournaments Master Dashboard</p>
+      <div style="margin-top: 2rem; display: flex; justify-content: center;">
+        <script>
+          atOptions = {
+            'key' : 'df6d556cf977e438a7e40f1958f9b8b7',
+            'format' : 'iframe',
+            'height' : 600,
+            'width' : 160,
+            'params' : {}
+          };
+        </script>
+        <script src="https://www.highperformanceformat.com/df6d556cf977e438a7e40f1958f9b8b7/invoke.js"></script>
+      </div>
     </footer>
   </main>
 
@@ -500,9 +512,15 @@
       try {
         const res = await fetch(`/api/guild?guild=${currentGuildId}`);
         const data = await res.json();
-        document.getElementById("guildNameHeader").textContent = `Managing ${data.guildName}`;
+        
+        // Update header and stat values
+        if (document.getElementById("guildNameHeader")) {
+          document.getElementById("guildNameHeader").textContent = `Managing ${data.guildName || "Unknown"}`;
+        }
+        
         refreshTournaments();
       } catch (err) {
+        console.error("Guild data error:", err);
         showAlert("Failed to load guild info", "error");
       }
     }
