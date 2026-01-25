@@ -3,110 +3,75 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Terms & Conditions • Tournaments Master</title>
+  <title>Terms of Service • Tournaments Master</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --primary: #6366f1;
+      --dark-bg: #030712;
+      --card-bg: #111827;
+      --border: #1f2937;
+      --text-primary: #f3f4f6;
+      --text-secondary: #9ca3af;
+    }
     body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu;
-      background: #0f172a;
-      color: #e5e7eb;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--dark-bg);
+      color: var(--text-primary);
       margin: 0;
       padding: 0;
+      line-height: 1.7;
     }
     .container {
-      max-width: 900px;
+      max-width: 800px;
       margin: auto;
-      padding: 32px 20px;
+      padding: 80px 24px;
     }
-    h1, h2 {
-      color: #f9fafb;
-    }
-    h1 {
-      margin-bottom: 8px;
-    }
-    p, li {
-      color: #cbd5f5;
-      line-height: 1.6;
-    }
+    h1 { font-size: 3rem; font-weight: 800; letter-spacing: -2px; margin-bottom: 1.5rem; }
+    h2 { font-size: 1.5rem; font-weight: 800; margin: 3rem 0 1rem; color: var(--primary); }
+    p, li { color: var(--text-secondary); font-size: 1.125rem; }
+    ul { padding-left: 1.5rem; margin-bottom: 1.5rem; }
+    li { margin-bottom: 0.5rem; }
     .badge {
       display: inline-block;
-      background: #6366f1;
-      color: #fff;
-      padding: 4px 10px;
+      background: rgba(99, 102, 241, 0.1);
+      color: var(--primary);
+      padding: 0.5rem 1rem;
       border-radius: 999px;
-      font-size: 12px;
-      margin-bottom: 16px;
+      font-size: 0.875rem;
+      font-weight: 700;
+      margin-bottom: 2rem;
     }
     footer {
-      margin-top: 48px;
-      font-size: 14px;
-      color: #94a3b8;
+      margin-top: 6rem;
+      padding-top: 2rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.875rem;
+      color: var(--text-secondary);
     }
-    a {
-      color: #93c5fd;
-      text-decoration: none;
-    }
+    a { color: var(--primary); text-decoration: none; font-weight: 700; }
+    .back-link { display: block; margin-bottom: 3rem; color: var(--text-secondary); }
   </style>
 </head>
 <body>
   <div class="container">
-    <span class="badge">🧪 Public Beta</span>
-    <h1>Terms & Conditions</h1>
-    <p><strong>Last updated:</strong> January 2026</p>
+    <a href="/" class="back-link">← Home</a>
+    <span class="badge">Service Agreement</span>
+    <h1>Terms of Service</h1>
+    <p><strong>Last updated:</strong> January 25, 2026</p>
 
-    <h2>1. Acceptance of Terms</h2>
-    <p>
-      By using <strong>Tournaments Master</strong> (the “Bot”, “Service”, or “Platform”),
-      you agree to these Terms & Conditions. If you do not agree, please discontinue use.
-    </p>
+    <h2>1. The Agreement</h2>
+    <p>By integrating Tournaments Master into your Discord server, you agree to these terms. We provide tools for tournament automation and community engagement.</p>
 
-    <h2>2. Eligibility & Usage</h2>
-    <ul>
-      <li>You must comply with Discord’s Terms of Service.</li>
-      <li>You must have appropriate server permissions to use admin features.</li>
-      <li>You agree not to abuse, exploit, or disrupt the service.</li>
-    </ul>
+    <h2>2. Fair Play</h2>
+    <p>You agree to use our tools fairly. Any attempt to exploit bot mechanics, manipulate rankings, or disrupt services will result in a permanent ban from the platform.</p>
 
-    <h2>3. Public Beta Disclaimer</h2>
-    <p>
-      This service is currently in <strong>Public Beta</strong>.
-      Features may change, break, reset, or be removed at any time without notice.
-    </p>
-
-    <h2>4. Data & Tournaments</h2>
-    <p>
-      The bot helps manage tournaments and related data.
-      We are not responsible for disputes, results, prizes, or rule enforcement.
-    </p>
-
-    <h2>5. Availability</h2>
-    <p>
-      The service is provided <strong>“as is”</strong>. Downtime, bugs, or data loss may occur.
-      We do not guarantee uninterrupted availability.
-    </p>
-
-    <h2>6. Limitation of Liability</h2>
-    <p>
-      We are not liable for any damages, losses, or issues arising from the use of this service,
-      including data loss or Discord API limitations.
-    </p>
-
-    <h2>7. Termination</h2>
-    <p>
-      We reserve the right to restrict access, remove the bot from servers,
-      or discontinue the service at any time.
-    </p>
-
-    <h2>8. Changes</h2>
-    <p>
-      These Terms may be updated at any time. Continued use implies acceptance of changes.
-    </p>
+    <h2>3. Disclaimer</h2>
+    <p>The service is provided "as-is". While we strive for 100% uptime, we are not responsible for any data loss, Discord API outages, or tournament disputes.</p>
 
     <footer>
-      <p>
-        © 2026 Tournaments Master •
-        <a href="/privacy">Privacy Policy</a>
-      </p>
+      <p>© 2026 Tournaments Master • <a href="/privacy-policy">Privacy Policy</a></p>
     </footer>
   </div>
 </body>
-            </html>
+</html>
