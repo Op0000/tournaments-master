@@ -144,7 +144,7 @@ export function requireGuildAccess(req, res, next) {
     // Permissions may be missing or string
     if (!g.permissions) return false;
 
-    const perms = BigInt(g.permissions);
+    const perms = BigInt(g.permissions || '0');
 
     const ADMINISTRATOR = 0x8n;
     const MANAGE_GUILD = 0x20n;

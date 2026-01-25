@@ -170,7 +170,11 @@ app.get('/api/auth/callback', async (req, res) => {
 
     req.session.user = user.data;
     req.session.accessToken = token.data.access_token;
-    req.session.guilds = guilds.data;
+    // Standardize guild data structure for consistency
+    req.session.guilds = (guilds.data || []).map(g => ({
+      ...g,
+      permissions: g.permissions ? g.permissions.toString() : '0'
+    }));
 
     res.redirect('/dashboard.html');
   } catch (err) {
@@ -458,7 +462,7 @@ app.get('/verify/callback', async (req, res) => {
 /* -------------------- */
 /* START DASHBOARD     */
 /* -------------------- */
-export function startDashboard(client, port = 9016) {
+export function startDashboard(client, port = 8080) {
   app.set('discordClient', client);
   app.listen(port, "0.0.0.0", () => {
     console.log(`✅ Dashboard running on 0.0.0.0:${port}`);

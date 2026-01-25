@@ -466,17 +466,51 @@
           document.getElementById("userAvatar").src = `https://cdn.discordapp.com/avatars/${authData.user.id}/${authData.user.avatar}.png`;
         }
 
-        guilds = authData.guilds.filter(g => (g.permissions & 0x20) !== 0);
-        const guildSelect = document.getElementById("guildSelect");
-        guildSelect.innerHTML = guilds.map(g => `<option value="${g.id}">${g.name}</option>`).join("");
+        const guildsData = authData.guilds || [];
+        console.log("Guilds received:", guildsData.length);
+        
+        guilds = guildsData.filter(g => {
+          let perms;
+          try {
+            // Discord API permissions can be a string, a number, or already a BigInt
+            const pValue = g.permissions_new || g.permissions;
+            if (pValue === undefined || pValue === null) {
+              perms = 0n;
+            } else if (typeof pValue === 'bigint') {
+              perms = pValue;
+            } else {
+              // Convert string or number to BigInt
+              perms = BigInt(pValue);
+            }
+          } catch (e) {
+            console.error("Permission parsing error for guild:", g.name, e);
+            perms = 0n;
+          }
+          
+          const ADMINISTRATOR = 0x8n;
+          const MANAGE_GUILD = 0x20n;
+          
+          const isOwner = g.owner === true;
+          const isAdmin = (perms & ADMINISTRATOR) === ADMINISTRATOR;
+          const isManager = (perms & MANAGE_GUILD) === MANAGE_GUILD;
+          
+          return isOwner || isAdmin || isManager;
+        });
 
-        if (guilds.length > 0) {
+        console.log("Filtered manageable guilds:", guilds.length);
+
+        const guildSelect = document.getElementById("guildSelect");
+        if (guilds.length === 0) {
+          guildSelect.innerHTML = '<option value="">No manageable servers found</option>';
+        } else {
+          guildSelect.innerHTML = guilds.map(g => `<option value="${g.id}">${g.name}</option>`).join("");
           currentGuildId = localStorage.getItem("last_guild_id") || guilds[0].id;
           guildSelect.value = currentGuildId;
           loadGuildData();
         }
       } catch (err) {
         console.error("Init error:", err);
+        showAlert("Failed to connect to Discord session", "error");
       }
     }
 
@@ -511,6 +545,7 @@
       if (!currentGuildId) return;
       try {
         const res = await fetch(`/api/guild?guild=${currentGuildId}`);
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
         const data = await res.json();
         
         // Update header and stat values
@@ -531,6 +566,7 @@
       container.innerHTML = '<div class="loader"></div>';
       try {
         const res = await fetch(`/api/tournaments?guild=${currentGuildId}`);
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
         const tournaments = await res.json();
         const list = Object.values(tournaments);
         
