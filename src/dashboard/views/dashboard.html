@@ -51,7 +51,7 @@
       position: fixed;
       left: 0;
       top: 0;
-      z-index: 100;
+      z-index: 200; /* Increased from 100 to stay above content */
       transition: transform 0.3s ease;
     }
 
@@ -304,13 +304,19 @@
       }
       .sidebar.open {
         transform: translateX(0);
+        box-shadow: 10px 0 50px rgba(0,0,0,0.5);
       }
       .main-wrapper {
         margin-left: 0;
-        padding-top: 4rem;
+        padding-top: 5rem;
       }
       .menu-trigger {
-        display: block;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        font-size: 1.5rem;
       }
     }
   </style>
@@ -448,7 +454,9 @@
     let currentTournament = null;
 
     function toggleSidebar() {
-      document.getElementById('sidebar').classList.toggle('open');
+      const sidebar = document.getElementById('sidebar');
+      sidebar.classList.toggle('open');
+      console.log('Sidebar toggle clicked. Current classes:', sidebar.className);
     }
 
     async function initializeDashboard() {
@@ -467,37 +475,36 @@
         }
 
         const guildsData = authData.guilds || [];
-        console.log("Guilds received:", guildsData.length);
+        console.log("Guilds raw data from API:", guildsData);
         
-        guilds = guildsData.filter(g => {
-          let perms;
-          try {
-            // Discord API permissions can be a string, a number, or already a BigInt
-            const pValue = g.permissions_new || g.permissions;
-            if (pValue === undefined || pValue === null) {
-              perms = 0n;
-            } else if (typeof pValue === 'bigint') {
-              perms = pValue;
-            } else {
-              // Convert string or number to BigInt
-              perms = BigInt(pValue);
-            }
-          } catch (e) {
-            console.error("Permission parsing error for guild:", g.name, e);
-            perms = 0n;
-          }
-          
-          const ADMINISTRATOR = 0x8n;
-          const MANAGE_GUILD = 0x20n;
-          
-          const isOwner = g.owner === true;
-          const isAdmin = (perms & ADMINISTRATOR) === ADMINISTRATOR;
-          const isManager = (perms & MANAGE_GUILD) === MANAGE_GUILD;
-          
-          return isOwner || isAdmin || isManager;
-        });
+    guilds = guildsData.filter(g => {
+      let perms;
+      try {
+        const pValue = g.permissions_new || g.permissions;
+        if (pValue === undefined || pValue === null) {
+          perms = 0n;
+        } else if (typeof pValue === 'bigint') {
+          perms = pValue;
+        } else {
+          perms = BigInt(pValue);
+        }
+      } catch (e) {
+        perms = 0n;
+      }
+      
+      const ADMINISTRATOR = 0x8n;
+      const MANAGE_GUILD = 0x20n;
+      
+      // Check if user is owner OR has admin/manager perms
+      // Discord OAuth2 API returns 'owner' as boolean
+      const isOwner = g.owner === true || g.owner === "true";
+      const isAdmin = (perms & ADMINISTRATOR) === ADMINISTRATOR;
+      const isManager = (perms & MANAGE_GUILD) === MANAGE_GUILD;
+      
+      return isOwner || isAdmin || isManager;
+    });
 
-        console.log("Filtered manageable guilds:", guilds.length);
+        console.log("Filtered manageable guilds:", guilds.length, guilds);
 
         const guildSelect = document.getElementById("guildSelect");
         if (guilds.length === 0) {
@@ -608,7 +615,7 @@
     function showAlert(msg, type) {
       const alert = document.createElement('div');
       alert.style.padding = "1rem 2rem";
-      alert.style.background = type === 'error' ? var(--danger) : var(--success);
+      alert.style.background = type === 'error' ? 'var(--danger)' : 'var(--success)';
       alert.style.color = "white";
       alert.style.borderRadius = "1rem";
       alert.style.marginBottom = "1rem";

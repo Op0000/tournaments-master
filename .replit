@@ -22,20 +22,20 @@ name = "Discord Bot Dashboard"
 author = "agent"
 
 [workflows.workflow.metadata]
-outputType = "console"
+outputType = "webview"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "node src/index.js"
-waitForPort = 8080
+waitForPort = 5000
 
 [[ports]]
 localPort = 5000
 externalPort = 80
 
 [[ports]]
-localPort = 8080
-externalPort = 8080
+localPort = 9016
+externalPort = 3000
 
 [userenv]
 

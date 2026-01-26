@@ -59,7 +59,7 @@ if (!CLIENT_ID || !CLIENT_SECRET) {
   throw new Error("❌ DISCORD_CLIENT_ID or DISCORD_CLIENT_SECRET missing");
 }
 
-const BASE_URL = process.env.VERIFICATION_URL || 'http://bot.vgtournaments.games:9016';
+const BASE_URL = process.env.VERIFICATION_URL || 'http://bot.vgtournaments.games:5000';
 const REDIRECT_URI = `${BASE_URL}/api/auth/callback`;
 const VERIFY_REDIRECT_URI = `${BASE_URL}/verify/callback`;
 
@@ -462,7 +462,7 @@ app.get('/verify/callback', async (req, res) => {
 /* -------------------- */
 /* START DASHBOARD     */
 /* -------------------- */
-export function startDashboard(client, port = 9016) {
+export function startDashboard(client, port = 5000) {
   app.set('discordClient', client);
   app.listen(port, "0.0.0.0", () => {
     console.log(`✅ Dashboard running on 0.0.0.0:${port}`);
