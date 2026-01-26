@@ -8,7 +8,8 @@ The dashboard exists to bypass Discord's API rate limits, allowing unlimited tou
 
 ## User Preferences
 
-Preferred communication style: Simple, everyday language.
+- Preferred communication style: Simple, everyday language.
+- Dashboard Port: Must remain **9016** (externally hosted). Never change this to 5000.
 
 ## System Architecture
 
