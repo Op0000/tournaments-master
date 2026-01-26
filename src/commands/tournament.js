@@ -17,6 +17,14 @@ import {
   buildRulesEmbed,
   DEFAULT_RULES
 } from "../utils/tournamentChannel.js";
+import { 
+  checkLimitGate, 
+  checkFeatureGate,
+  checkAutomationGate,
+  createLimitExceededEmbed,
+  checkLimitWithSoftFail
+} from "../premium/featureGates.js";
+import { getPremiumStatus, hasFeature, canUseAutomation, logPremiumEvent } from "../premium/premiumUtils.js";
 
 /* =======================
    COMMAND DEFINITION
@@ -239,6 +247,25 @@ export async function execute(interaction) {
         });
       }
 
+      // 🔐 PREMIUM CHECK: Max tournaments limit
+      const activeCount = Object.values(guildData.tournaments || {})
+        .filter(t => t?.lifecycle === "open" || t?.lifecycle === "started").length;
+      
+      const limitCheck = checkLimitGate(interaction.guildId, "maxActiveTournaments", activeCount);
+      if (!limitCheck.allowed) {
+        const embed = createLimitExceededEmbed("maxActiveTournaments", 
+          limitCheck.limit, 
+          getPremiumStatus(interaction.guildId));
+        return interaction.reply({ embeds: [embed], ephemeral: true });
+      }
+
+      // Soft limit warning
+      const softCheck = checkLimitWithSoftFail(interaction.guildId, "maxActiveTournaments", activeCount);
+      let softLimitWarning = null;
+      if (softCheck.warning) {
+        softLimitWarning = softCheck.warning;
+      }
+
       const id = interaction.options.getString("id").trim();
       const name = interaction.options.getString("name")?.trim() || id;
       const maxSlots = interaction.options.getInteger("maxslots") ?? 0;
@@ -323,6 +350,20 @@ export async function execute(interaction) {
       if (description) {
         embed.setDescription(description);
       }
+
+      if (softLimitWarning) {
+        embed.addFields({
+          name: "⚠️ Soft Limit Warning",
+          value: softLimitWarning
+        });
+      }
+
+      // Log premium event
+      logPremiumEvent(interaction.guildId, "tournament_created", { 
+        id, 
+        maxSlots, 
+        activeCount: activeCount + 1 
+      });
 
       return interaction.editReply({ embeds: [embed] });
     }
@@ -425,6 +466,20 @@ export async function execute(interaction) {
     });
   }
 
+  // 🔐 PREMIUM CHECK: Max players per tournament
+  const playerCount = t.players.length;
+  const maxPlayersCheck = checkLimitGate(interaction.guildId, "maxPlayersPerTournament", playerCount);
+  if (!maxPlayersCheck.allowed) {
+    const embed = createLimitExceededEmbed("maxPlayersPerTournament",
+      maxPlayersCheck.limit,
+      getPremiumStatus(interaction.guildId));
+    return interaction.reply({ embeds: [embed], ephemeral: true });
+  }
+
+  // Soft limit warning for players
+  const playerSoftCheck = checkLimitWithSoftFail(interaction.guildId, "maxPlayersPerTournament", playerCount);
+  let playerSoftWarning = playerSoftCheck.warning || null;
+
   if (t.maxSlots > 0 && t.players.length >= t.maxSlots) {
     return interaction.reply({
       content: `❌ Tournament **${t.name}** is full (${t.players.length}/${t.maxSlots} players).`,
@@ -500,6 +555,20 @@ export async function execute(interaction) {
       value: `You now have access to <#${t.channelId}>`,
     });
   }
+
+  if (playerSoftWarning) {
+    embed.addFields({
+      name: "⚠️ Soft Limit Warning",
+      value: playerSoftWarning
+    });
+  }
+
+  // Log premium event
+  logPremiumEvent(interaction.guildId, "player_joined", {
+    tournamentId: id,
+    playerId: interaction.user.id,
+    totalPlayers: t.players.length
+  });
 
   return interaction.editReply({ embeds: [embed] });
 }
@@ -715,11 +784,21 @@ export async function execute(interaction) {
           });
         }
 
+        // 🔐 PREMIUM CHECK: Auto-start automation (optional enhancement)
+        const canAutoStart = canUseAutomation(interaction.guildId, "autoStartTournaments");
+        const automationNote = canAutoStart ? " (Automation available on premium)" : "";
+
         await interaction.deferReply();
 
         t.lifecycle = "started";
         t.startedAt = new Date().toISOString();
         saveGuild(interaction.guildId, guildData);
+
+        // Log premium event
+        logPremiumEvent(interaction.guildId, "tournament_started", {
+          id: t.id,
+          players: t.players.length
+        });
 
         // Update channel and send announcement
         if (t.channelId) {
@@ -761,6 +840,13 @@ export async function execute(interaction) {
         t.lifecycle = "ended";
         t.endedAt = new Date().toISOString();
         saveGuild(interaction.guildId, guildData);
+
+        // Log premium event
+        logPremiumEvent(interaction.guildId, "tournament_ended", {
+          id: t.id,
+          players: t.players.length,
+          duration: t.startedAt ? Math.round((Date.now() - new Date(t.startedAt).getTime()) / 1000 / 60) : 0
+        });
 
         // Update channel and send announcement
         if (t.channelId) {
