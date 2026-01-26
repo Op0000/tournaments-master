@@ -56,6 +56,14 @@ export const data = new SlashCommandBuilder()
         o.setName("groups")
           .setDescription("Number of groups")
       )
+      .addBooleanOption(o =>
+        o.setName("public_listing")
+          .setDescription("Make this tournament publicly listed (requires premium)")
+      )
+      .addStringOption(o =>
+        o.setName("banner_url")
+          .setDescription("Optional banner image URL for tournament (Pro+)")
+      )
       .addStringOption(o =>
         o.setName("description")
           .setDescription("Tournament description")
@@ -307,6 +315,10 @@ export async function execute(interaction) {
         rulesMessageId: null,
         organizerId: interaction.user.id
       };
+
+      // optional premium fields
+      tournamentData.publicListing = interaction.options.getBoolean("public_listing") || false;
+      tournamentData.bannerUrl = interaction.options.getString("banner_url") || null;
 
       // Create private tournament channel
       try {

@@ -65,7 +65,7 @@ export async function execute(interaction) {
       });
     }
 
-    const token = generateToken(userId, 10);
+    const token = generateToken(userId, 10, interaction.guildId);
     const baseUrl = process.env.VERIFICATION_URL;
     const url = `${baseUrl}/verify?token=${token}&userId=${userId}`;
 

@@ -40,6 +40,10 @@ import {
   revokePlayerAccess,
   updateTournamentInfo
 } from '../utils/tournamentChannel.js';
+import { getPremiumStatus } from '../premium/premiumUtils.js';
+import { getAnalyticsReport, exportAnalyticsCSV, exportAnalyticsJSON, getAdvancedReport } from '../premium/analytics.js';
+import { logPremiumEvent } from '../premium/premiumUtils.js';
+import { archiveTournament, getArchivedTournaments } from '../storage/guildStore.js';
 
 const app = express();
 
@@ -220,6 +224,83 @@ app.get('/api/tournaments', requireAuth, requireGuildAccess, (req, res) => {
   res.json(getTournaments(guildId));
 });
 
+// Premium: Get guild premium status
+app.get('/api/premium/status', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const status = getPremiumStatus(guildId);
+    const guildData = loadGuild(guildId);
+    res.json({ premium: guildData.premium || {}, status });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to get premium status' });
+  }
+});
+
+// Premium: Export analytics (csv or json)
+app.get('/api/premium/export', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId, type = 'json', report = 'tournaments' } = req.query;
+  try {
+    if (type === 'csv') {
+      const csv = exportAnalyticsCSV(guildId, report);
+      res.setHeader('Content-Type', 'text/csv');
+      return res.send(csv);
+    }
+
+    const json = exportAnalyticsJSON(guildId);
+    res.setHeader('Content-Type', 'application/json');
+    return res.send(json);
+  } catch (err) {
+    res.status(500).json({ error: 'Export failed', details: err.message });
+  }
+});
+
+// Premium: Get analytics report
+app.get('/api/analytics/report', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId, period = '7d' } = req.query;
+  try {
+    const report = getAnalyticsReport(guildId, period);
+    res.json(report);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to generate analytics report' });
+  }
+});
+
+// Premium: Advanced report (Pro/Elite)
+app.get('/api/analytics/advanced', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const report = getAdvancedReport(guildId);
+    res.json(report);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to generate advanced report' });
+  }
+});
+
+// Archives: list and archive a tournament
+app.get('/api/archives', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const archives = getArchivedTournaments(guildId);
+    res.json(archives);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to get archives' });
+  }
+});
+
+app.post('/api/tournaments/:id/archive', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  try {
+    const success = archiveTournament(guildId, id);
+    if (success) {
+      logPremiumEvent(guildId, 'tournament_archived', { id });
+    }
+    res.json({ success });
+  } catch (err) {
+    res.status(500).json({ error: 'Archive failed' });
+  }
+});
+
 app.get('/api/tournaments/:id', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   const { id } = req.params;
@@ -274,6 +355,17 @@ app.post('/api/tournaments/:id/players', requireAuth, requireGuildAccess, (req, 
   const success = addPlayerToTournament(guildId, id, userId);
   if (!success) return res.status(400).json({ error: "Failed to add player (full or already exists)" });
   res.json(getTournament(guildId, id));
+});
+
+// Public listings (future-ready) - returns tournaments with publicListing=true for a guild
+app.get('/api/public/listings', (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const tournaments = getTournaments(guildId).filter(t => t.publicListing === true && !t.archived);
+    res.json(tournaments);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch public listings' });
+  }
 });
 
 app.delete('/api/tournaments/:id/players/:userId', requireAuth, requireGuildAccess, (req, res) => {
@@ -339,8 +431,22 @@ app.get('/verify/callback', async (req, res) => {
       return res.status(403).send("User mismatch");
     }
 
+    // capture token data (contains optional guildId) before consuming
+    const tokenData = getTokenData(stored.token);
     validateAndConsumeToken(stored.token, userRes.data.id);
     markUserVerified(userRes.data.id, userRes.data.username);
+
+    // Log verification event to guild premium logs when guildId available
+    try {
+      if (tokenData?.guildId) {
+        logPremiumEvent(tokenData.guildId, 'verification', {
+          userId: userRes.data.id,
+          username: userRes.data.username
+        });
+      }
+    } catch (e) {
+      console.error('Failed to log verification event:', e);
+    }
 
     res.send(`
 <!DOCTYPE html>

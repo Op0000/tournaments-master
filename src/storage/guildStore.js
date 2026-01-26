@@ -139,6 +139,11 @@ export function createTournament(guildId, tournamentData) {
     prize: tournamentData.prize || ""
   };
 
+  // optional fields for premium features
+  data.tournaments[tournamentId].publicListing = tournamentData.publicListing || false;
+  data.tournaments[tournamentId].bannerUrl = tournamentData.bannerUrl || null;
+  data.tournaments[tournamentId].archived = false;
+
   saveGuild(guildId, data);
   return data.tournaments[tournamentId];
 }
@@ -230,6 +235,36 @@ export function removePlayerFromTournament(guildId, tournamentId, userId) {
   }
 
   return false;
+}
+
+/**
+ * Archive a tournament (preserve data, mark archived)
+ * @param {string} guildId
+ * @param {string} tournamentId
+ * @returns {boolean}
+ */
+export function archiveTournament(guildId, tournamentId) {
+  const data = loadGuild(guildId);
+  const t = data.tournaments?.[tournamentId];
+  if (!t) return false;
+
+  t.archived = true;
+  if (!data.archivedTournaments) data.archivedTournaments = {};
+  data.archivedTournaments[tournamentId] = { ...t, archivedAt: new Date().toISOString() };
+
+  // keep original in tournaments for backward compatibility but mark archived
+  saveGuild(guildId, data);
+  return true;
+}
+
+/**
+ * Get archived tournaments for guild
+ * @param {string} guildId
+ * @returns {array}
+ */
+export function getArchivedTournaments(guildId) {
+  const data = loadGuild(guildId);
+  return Object.values(data.archivedTournaments || {});
 }
 
 /**
