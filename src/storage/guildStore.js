@@ -32,7 +32,38 @@ export function loadGuild(guildId) {
     guildId,
     tournaments: {},
     points: {},
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    premium: {
+      plan: "free",
+      since: null,
+      expiresAt: null,
+      billingCycle: "monthly",
+      autoRenew: true,
+      customization: {
+        embedColor: null,
+        footerText: null,
+        bannerUrl: null,
+        customEmoji: {}
+      },
+      limits: {},
+      usageTracking: {
+        activeUsageData: {
+          tournamentsCreated: 0,
+          tournamentsActive: 0,
+          totalPlayers: 0,
+          totalPoints: 0,
+          scheduledCount: 0,
+          customRolesCount: 0,
+          verificationChannels: 0
+        },
+        lastReset: new Date().toISOString()
+      },
+      analytics: {
+        enabled: false,
+        trackingId: null,
+        dataRetention: 7
+      }
+    }
   };
 }
 

@@ -1,0 +1,440 @@
+/**
+ * Premium Analytics Tracking
+ * Tracks usage and generates reports for premium features
+ */
+
+import { loadGuild, saveGuild } from "../storage/guildStore.js";
+import { hasFeature, getPremiumStatus } from "./premiumUtils.js";
+
+/**
+ * Log an analytics event
+ * @param {string} guildId - Guild ID
+ * @param {string} eventType - Event type
+ * @param {object} data - Event data
+ */
+export function logAnalyticsEvent(guildId, eventType, data = {}) {
+  if (!hasFeature(guildId, "basicAnalytics")) {
+    return; // Analytics not enabled for this guild
+  }
+
+  const guild = loadGuild(guildId);
+  const premium = guild.premium || {};
+
+  if (!premium.analytics) {
+    premium.analytics = {
+      enabled: false,
+      trackingId: null,
+      dataRetention: 7
+    };
+  }
+
+  if (!premium.analytics.enabled) {
+    return;
+  }
+
+  if (!premium.analyticsEvents) {
+    premium.analyticsEvents = [];
+  }
+
+  const event = {
+    id: `evt_${guildId}_${Date.now()}`,
+    type: eventType,
+    timestamp: new Date().toISOString(),
+    data
+  };
+
+  premium.analyticsEvents.push(event);
+
+  // Keep only recent events based on retention policy
+  const retentionDays = premium.analytics.dataRetention || 7;
+  const cutoffDate = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
+  premium.analyticsEvents = premium.analyticsEvents.filter(e => new Date(e.timestamp) > cutoffDate);
+
+  guild.premium = premium;
+  saveGuild(guildId, guild);
+}
+
+/**
+ * Get analytics report
+ * @param {string} guildId - Guild ID
+ * @param {string} period - "24h", "7d", "30d", "all"
+ * @returns {object} Analytics report
+ */
+export function getAnalyticsReport(guildId, period = "7d") {
+  const guild = loadGuild(guildId);
+  const premium = guild.premium || {};
+
+  if (!hasFeature(guildId, "basicAnalytics")) {
+    return { error: "Analytics not available on your plan" };
+  }
+
+  const events = premium.analyticsEvents || [];
+
+  // Filter by period
+  const periodMs = getPeriodMs(period);
+  const cutoffDate = new Date(Date.now() - periodMs);
+  const filteredEvents = events.filter(e => new Date(e.timestamp) > cutoffDate);
+
+  // Generate report
+  const report = {
+    period,
+    startDate: cutoffDate.toISOString(),
+    endDate: new Date().toISOString(),
+    totalEvents: filteredEvents.length,
+    eventsByType: aggregateEventsByType(filteredEvents),
+    eventTimeline: createTimeline(filteredEvents, period),
+    summary: generateSummary(filteredEvents),
+    metadata: {
+      generatedAt: new Date().toISOString(),
+      plan: getPremiumStatus(guildId).plan
+    }
+  };
+
+  return report;
+}
+
+/**
+ * Get tournament statistics
+ * @param {string} guildId - Guild ID
+ * @returns {object} Tournament stats
+ */
+export function getTournamentStats(guildId) {
+  const guild = loadGuild(guildId);
+  const tournaments = guild.tournaments || {};
+
+  const stats = {
+    total: Object.keys(tournaments).length,
+    byLifecycle: {
+      open: 0,
+      started: 0,
+      ended: 0
+    },
+    totalPlayers: 0,
+    avgPlayersPerTournament: 0,
+    recentTournaments: [],
+    topTournament: null
+  };
+
+  let maxPlayers = 0;
+  let maxTournament = null;
+
+  for (const [id, tournament] of Object.entries(tournaments)) {
+    const lifecycle = tournament.lifecycle || "open";
+    stats.byLifecycle[lifecycle] = (stats.byLifecycle[lifecycle] || 0) + 1;
+
+    const playerCount = tournament.players?.length || 0;
+    stats.totalPlayers += playerCount;
+
+    if (playerCount > maxPlayers) {
+      maxPlayers = playerCount;
+      maxTournament = { id, name: tournament.name, playerCount };
+    }
+
+    stats.recentTournaments.push({
+      id,
+      name: tournament.name,
+      players: playerCount,
+      createdAt: tournament.createdAt,
+      lifecycle
+    });
+  }
+
+  stats.recentTournaments = stats.recentTournaments
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, 5);
+
+  if (stats.total > 0) {
+    stats.avgPlayersPerTournament = Math.round(stats.totalPlayers / stats.total);
+  }
+
+  stats.topTournament = maxTournament;
+
+  return stats;
+}
+
+/**
+ * Get leaderboard statistics
+ * @param {string} guildId - Guild ID
+ * @returns {object} Leaderboard stats
+ */
+export function getLeaderboardStats(guildId) {
+  const guild = loadGuild(guildId);
+  const points = guild.points || {};
+
+  const stats = {
+    totalPlayers: Object.keys(points).length,
+    totalPoints: 0,
+    topPlayers: [],
+    avgPoints: 0,
+    distribution: {
+      inactive: 0, // 0 points
+      active: 0, // 1-100 points
+      engaged: 0, // 101-1000 points
+      elite: 0 // 1000+ points
+    }
+  };
+
+  const allScores = [];
+
+  for (const [userId, playerPoints] of Object.entries(points)) {
+    stats.totalPoints += playerPoints;
+    allScores.push({ userId, points: playerPoints });
+
+    if (playerPoints === 0) stats.distribution.inactive++;
+    else if (playerPoints <= 100) stats.distribution.active++;
+    else if (playerPoints <= 1000) stats.distribution.engaged++;
+    else stats.distribution.elite++;
+  }
+
+  stats.topPlayers = allScores
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 10)
+    .map((p, i) => ({
+      rank: i + 1,
+      userId: p.userId,
+      points: p.points
+    }));
+
+  if (stats.totalPlayers > 0) {
+    stats.avgPoints = Math.round(stats.totalPoints / stats.totalPlayers);
+  }
+
+  return stats;
+}
+
+/**
+ * Get usage analytics
+ * @param {string} guildId - Guild ID
+ * @returns {object} Usage analytics
+ */
+export function getUsageAnalytics(guildId) {
+  const guild = loadGuild(guildId);
+  const premium = guild.premium || {};
+  const usage = premium.usageTracking?.activeUsageData || {};
+
+  return {
+    tournaments: {
+      created: usage.tournamentsCreated || 0,
+      active: usage.tournamentsActive || 0
+    },
+    players: {
+      total: usage.totalPlayers || 0
+    },
+    points: {
+      total: usage.totalPoints || 0
+    },
+    scheduling: {
+      scheduled: usage.scheduledCount || 0
+    },
+    customization: {
+      rolesCreated: usage.customRolesCount || 0,
+      verificationChannels: usage.verificationChannels || 0
+    }
+  };
+}
+
+/**
+ * Generate advanced report for Pro/Elite plans
+ * @param {string} guildId - Guild ID
+ * @returns {object} Advanced report
+ */
+export function getAdvancedReport(guildId) {
+  const status = getPremiumStatus(guildId);
+
+  if (!status.config.features.advancedReports) {
+    return { error: "Advanced reports require Pro plan or higher" };
+  }
+
+  return {
+    tournament: getTournamentStats(guildId),
+    leaderboard: getLeaderboardStats(guildId),
+    usage: getUsageAnalytics(guildId),
+    events: getAnalyticsReport(guildId, "7d"),
+    generatedAt: new Date().toISOString(),
+    plan: status.plan
+  };
+}
+
+/**
+ * Export analytics data as JSON
+ * @param {string} guildId - Guild ID
+ * @returns {string} JSON data
+ */
+export function exportAnalyticsJSON(guildId) {
+  const status = getPremiumStatus(guildId);
+
+  if (!status.config.features.exportData) {
+    throw new Error("Data export requires a premium plan");
+  }
+
+  const data = {
+    guildId,
+    exportedAt: new Date().toISOString(),
+    period: "all",
+    data: {
+      tournaments: getTournamentStats(guildId),
+      leaderboard: getLeaderboardStats(guildId),
+      usage: getUsageAnalytics(guildId)
+    }
+  };
+
+  return JSON.stringify(data, null, 2);
+}
+
+/**
+ * Export analytics data as CSV
+ * @param {string} guildId - Guild ID
+ * @param {string} reportType - "tournaments", "leaderboard", "usage"
+ * @returns {string} CSV data
+ */
+export function exportAnalyticsCSV(guildId, reportType = "tournaments") {
+  const status = getPremiumStatus(guildId);
+
+  if (!status.config.features.exportData) {
+    throw new Error("Data export requires a premium plan");
+  }
+
+  let csv = "";
+
+  if (reportType === "tournaments") {
+    const stats = getTournamentStats(guildId);
+    csv = "Tournament ID,Name,Players,Lifecycle,Created At\n";
+    for (const t of stats.recentTournaments) {
+      csv += `${t.id},"${t.name}",${t.players},${t.lifecycle},${t.createdAt}\n`;
+    }
+  } else if (reportType === "leaderboard") {
+    const stats = getLeaderboardStats(guildId);
+    csv = "Rank,User ID,Points\n";
+    for (const p of stats.topPlayers) {
+      csv += `${p.rank},${p.userId},${p.points}\n`;
+    }
+  } else if (reportType === "usage") {
+    const stats = getUsageAnalytics(guildId);
+    csv = "Metric,Value\n";
+    csv += `Tournaments Created,${stats.tournaments.created}\n`;
+    csv += `Active Tournaments,${stats.tournaments.active}\n`;
+    csv += `Total Players,${stats.players.total}\n`;
+    csv += `Total Points,${stats.points.total}\n`;
+    csv += `Scheduled Tournaments,${stats.scheduling.scheduled}\n`;
+  }
+
+  return csv;
+}
+
+/**
+ * Get API usage stats for Elite plan
+ * @param {string} guildId - Guild ID
+ * @returns {object} API usage stats
+ */
+export function getAPIUsageStats(guildId) {
+  const guild = loadGuild(guildId);
+  const premium = guild.premium || {};
+
+  if (!hasFeature(guildId, "apiAccess")) {
+    return { error: "API access requires Pro plan or higher" };
+  }
+
+  const apiLogs = premium.apiLogs || [];
+
+  return {
+    totalRequests: apiLogs.length,
+    requestsByEndpoint: aggregateByEndpoint(apiLogs),
+    requestsByDay: aggregateByDay(apiLogs),
+    avgResponseTime: calculateAvgResponseTime(apiLogs),
+    errors: apiLogs.filter(l => l.status >= 400).length,
+    quota: {
+      daily: 1000,
+      monthly: 30000,
+      used: apiLogs.filter(l => isToday(new Date(l.timestamp))).length
+    }
+  };
+}
+
+// === Helper Functions ===
+
+function getPeriodMs(period) {
+  const periods = {
+    "24h": 24 * 60 * 60 * 1000,
+    "7d": 7 * 24 * 60 * 60 * 1000,
+    "30d": 30 * 24 * 60 * 60 * 1000,
+    all: Infinity
+  };
+  return periods[period] || periods["7d"];
+}
+
+function aggregateEventsByType(events) {
+  const byType = {};
+  for (const event of events) {
+    byType[event.type] = (byType[event.type] || 0) + 1;
+  }
+  return byType;
+}
+
+function createTimeline(events, period) {
+  const timeline = {};
+  const periodMs = getPeriodMs(period);
+  const bucketSize = periodMs / 10; // 10 buckets
+
+  for (const event of events) {
+    const timestamp = new Date(event.timestamp);
+    const bucket = Math.floor(timestamp.getTime() / bucketSize);
+    timeline[bucket] = (timeline[bucket] || 0) + 1;
+  }
+
+  return timeline;
+}
+
+function generateSummary(events) {
+  const summary = {
+    totalEvents: events.length,
+    uniqueEventTypes: new Set(events.map(e => e.type)).size,
+    lastEvent: events.length > 0 ? events[events.length - 1].timestamp : null,
+    firstEvent: events.length > 0 ? events[0].timestamp : null
+  };
+  return summary;
+}
+
+function aggregateByEndpoint(logs) {
+  const byEndpoint = {};
+  for (const log of logs) {
+    const endpoint = log.endpoint || "unknown";
+    byEndpoint[endpoint] = (byEndpoint[endpoint] || 0) + 1;
+  }
+  return byEndpoint;
+}
+
+function aggregateByDay(logs) {
+  const byDay = {};
+  for (const log of logs) {
+    const date = new Date(log.timestamp).toISOString().split("T")[0];
+    byDay[date] = (byDay[date] || 0) + 1;
+  }
+  return byDay;
+}
+
+function calculateAvgResponseTime(logs) {
+  if (logs.length === 0) return 0;
+  const sum = logs.reduce((acc, log) => acc + (log.responseTime || 0), 0);
+  return Math.round(sum / logs.length);
+}
+
+function isToday(date) {
+  const today = new Date();
+  return (
+    date.getFullYear() === today.getFullYear() &&
+    date.getMonth() === today.getMonth() &&
+    date.getDate() === today.getDate()
+  );
+}
+
+export default {
+  logAnalyticsEvent,
+  getAnalyticsReport,
+  getTournamentStats,
+  getLeaderboardStats,
+  getUsageAnalytics,
+  getAdvancedReport,
+  exportAnalyticsJSON,
+  exportAnalyticsCSV,
+  getAPIUsageStats
+};
