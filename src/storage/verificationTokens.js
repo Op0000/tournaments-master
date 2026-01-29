@@ -41,7 +41,7 @@ function saveTokens(tokens) {
  * @param {number} expiryMinutes - Token expiry in minutes (default: 10)
  * @returns {string} Generated token
  */
-export function generateToken(userId, expiryMinutes = 10) {
+export function generateToken(userId, expiryMinutes = 10, guildId = null) {
   const tokens = loadTokens();
   const token = crypto.randomBytes(32).toString("hex");
   const expiresAt = Date.now() + (expiryMinutes * 60 * 1000);
@@ -49,6 +49,7 @@ export function generateToken(userId, expiryMinutes = 10) {
   tokens[token] = {
     userId,
     expiresAt,
+    guildId // optional, used for verification logging
   };
 
   saveTokens(tokens);
