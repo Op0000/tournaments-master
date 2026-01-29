@@ -428,13 +428,37 @@
     <div class="modal-content">
       <h2 id="modalTitle" style="margin-bottom: 2rem;">Create Tournament</h2>
       <form id="tournamentForm" onsubmit="saveTournament(event)">
-        <div style="margin-bottom: 1.5rem;">
-          <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Internal ID *</label>
-          <input type="text" id="tournamentId" required style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+          <div>
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Internal ID *</label>
+            <input type="text" id="tournamentId" required style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+          </div>
+          <div>
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Display Name</label>
+            <input type="text" id="tournamentName" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+          <div>
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Max Slots</label>
+            <input type="number" id="maxSlots" placeholder="0 for unlimited" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+          </div>
+          <div>
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Groups</label>
+            <input type="number" id="groupsCount" placeholder="Number of groups" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+          </div>
         </div>
         <div style="margin-bottom: 1.5rem;">
-          <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Display Name</label>
-          <input type="text" id="tournamentName" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+          <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Prize</label>
+          <input type="text" id="prize" placeholder="e.g. $100 or Special Role" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+        </div>
+        <div style="margin-bottom: 1.5rem;">
+          <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Description</label>
+          <textarea id="description" rows="3" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem; font-family: inherit; resize: none;"></textarea>
+        </div>
+        <div style="margin-bottom: 2rem;">
+          <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Rules (One per line)</label>
+          <textarea id="rules" rows="4" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem; font-family: inherit; resize: none;"></textarea>
         </div>
         <div style="display: flex; gap: 1rem;">
           <button type="submit" class="btn btn-primary" style="flex: 1;">Save Event</button>
@@ -444,8 +468,104 @@
     </div>
   </div>
 
-  <!-- REST OF YOUR MODALS AND SCRIPT LOGIC BELOW -->
-  <!-- [LOGIC REMAINS IDENTICAL TO ORIGINAL BUT WITH UPDATED UI TARGETS] -->
+  <div id="manageModal" class="modal">
+    <div class="modal-content" style="max-width: 800px; max-height: 90vh; overflow-y: auto;">
+      <h2 style="margin-bottom: 2rem;">Manage Tournament</h2>
+      
+      <div style="display: flex; gap: 1rem; border-bottom: 1px solid var(--border); margin-bottom: 2rem;">
+        <button class="tab-btn active" onclick="switchTab('manage-edit')">Edit Info</button>
+        <button class="tab-btn" onclick="switchTab('manage-players')">Players</button>
+        <button class="tab-btn" onclick="switchTab('manage-settings')">Settings</button>
+      </div>
+
+      <div id="manage-edit" class="tab-content active">
+        <form id="editForm" onsubmit="updateTournamentDetails(event)">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+            <div>
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Display Name</label>
+              <input type="text" id="editName" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+            </div>
+            <div>
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Prize</label>
+              <input type="text" id="editPrize" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+            <div>
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Max Slots</label>
+              <input type="number" id="editMaxSlots" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+            </div>
+            <div>
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Groups</label>
+              <input type="number" id="editGroups" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+            </div>
+          </div>
+          <div style="margin-bottom: 1.5rem;">
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Description</label>
+            <textarea id="editDescription" rows="3" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem; font-family: inherit; resize: none;"></textarea>
+          </div>
+          <div style="margin-bottom: 2rem;">
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Rules (One per line)</label>
+            <textarea id="editRules" rows="4" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem; font-family: inherit; resize: none;"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width: 100%;">Update Details</button>
+        </form>
+      </div>
+
+      <div id="manage-players" class="tab-content">
+        <div style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem;">
+          <input type="text" id="addPlayerId" placeholder="Discord User ID" style="flex: 1; padding: 0.75rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+          <button class="btn btn-primary" onclick="addPlayerManual()">Add</button>
+        </div>
+        <div id="playersList" style="max-height: 300px; overflow-y: auto;"></div>
+      </div>
+
+      <div id="manage-settings" class="tab-content">
+        <div style="margin-bottom: 2rem;">
+          <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Tournament Status</label>
+          <select id="editStatus" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+            <option value="open">Open</option>
+            <option value="started">Started</option>
+            <option value="ended">Ended</option>
+          </select>
+          <button class="btn btn-secondary" onclick="updateStatus()" style="width: 100%; margin-top: 1rem;">Update Status</button>
+        </div>
+        <div style="border-top: 1px solid var(--border); padding-top: 2rem;">
+          <button class="btn" style="background: var(--danger); color: white; width: 100%;" onclick="confirmDelete()">Delete Tournament</button>
+        </div>
+      </div>
+
+      <button class="btn btn-secondary" style="margin-top: 2rem; width: 100%;" onclick="closeModal('manageModal')">Close</button>
+    </div>
+  </div>
+
+  <style>
+    .tab-btn {
+      padding: 1rem 1.5rem;
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-weight: 700;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: var(--transition);
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .player-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem;
+      background: rgba(255,255,255,0.03);
+      border-radius: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+  </style>
 
   <script>
     const API_BASE = "";
@@ -455,6 +575,7 @@
 
     function toggleSidebar() {
       const sidebar = document.getElementById('sidebar');
+      if (!sidebar) return;
       sidebar.classList.toggle('open');
       console.log('Sidebar toggle clicked. Current classes:', sidebar.className);
     }
@@ -534,8 +655,160 @@
       if (sectionId === 'bot-status') refreshBotStatus();
     }
 
-    // [KEEP ALL OTHER ORIGINAL FUNCTIONS: logout, switchGuild, loadGuildData, refreshTournaments, etc.]
-    // I am including the simplified logic to ensure it works, but keeping the requested logic integrity.
+    async function saveTournament(event) {
+      event.preventDefault();
+      const id = document.getElementById('tournamentId').value;
+      const name = document.getElementById('tournamentName').value;
+      const maxSlots = parseInt(document.getElementById('maxSlots').value) || 0;
+      const groups = parseInt(document.getElementById('groupsCount').value) || 0;
+      const prize = document.getElementById('prize').value;
+      const description = document.getElementById('description').value;
+      const rules = document.getElementById('rules').value.split('\n').filter(r => r.trim());
+
+      try {
+        const res = await fetch(`/api/tournaments?guild=${currentGuildId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, name, maxSlots, groups, prize, description, rules })
+        });
+        if (!res.ok) throw new Error('Failed to create tournament');
+        closeModal('tournamentModal');
+        refreshTournaments();
+        showAlert('Tournament created successfully!', 'success');
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      document.querySelector(`[onclick="switchTab('${tabId}')"]`).classList.add('active');
+    }
+
+    async function openManageModal(id) {
+      try {
+        const res = await fetch(`/api/tournaments/${id}?guild=${currentGuildId}`);
+        const t = await res.json();
+        currentTournament = t;
+        
+        document.getElementById('editName').value = t.name || '';
+        document.getElementById('editMaxSlots').value = t.maxSlots || 0;
+        document.getElementById('editGroups').value = t.groups || 0;
+        document.getElementById('editPrize').value = t.prize || '';
+        document.getElementById('editDescription').value = t.description || '';
+        document.getElementById('editRules').value = (t.rules || []).join('\n');
+        document.getElementById('editStatus').value = t.lifecycle || 'open';
+        
+        renderPlayersList(t.players);
+        
+        document.getElementById('manageModal').classList.add('active');
+        switchTab('manage-edit');
+      } catch (err) {
+        showAlert('Failed to load tournament info', 'error');
+      }
+    }
+
+    function renderPlayersList(players) {
+      const list = document.getElementById('playersList');
+      if (players.length === 0) {
+        list.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-secondary);">No players joined yet.</div>';
+        return;
+      }
+      list.innerHTML = players.map(p => `
+        <div class="player-row">
+          <span style="font-family: monospace;">${p}</span>
+          <button class="btn" style="background: var(--danger); color: white; padding: 0.25rem 0.5rem; font-size: 0.75rem;" onclick="removePlayer('${p}')">Remove</button>
+        </div>
+      `).join('');
+    }
+
+    async function updateTournamentDetails(e) {
+      e.preventDefault();
+      const updates = {
+        name: document.getElementById('editName').value,
+        maxSlots: parseInt(document.getElementById('editMaxSlots').value) || 0,
+        groups: parseInt(document.getElementById('editGroups').value) || 0,
+        prize: document.getElementById('editPrize').value,
+        description: document.getElementById('editDescription').value,
+        rules: document.getElementById('editRules').value.split('\n').filter(r => r.trim())
+      };
+      
+      try {
+        await fetch(`/api/tournaments/${currentTournament.id}?guild=${currentGuildId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updates)
+        });
+        showAlert('Tournament updated!', 'success');
+        refreshTournaments();
+      } catch (err) {
+        showAlert('Update failed', 'error');
+      }
+    }
+
+    async function addPlayerManual() {
+      const userId = document.getElementById('addPlayerId').value;
+      if (!userId) return;
+      try {
+        const res = await fetch(`/api/tournaments/${currentTournament.id}/players?guild=${currentGuildId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId })
+        });
+        if (!res.ok) throw new Error('Failed to add player');
+        const t = await res.json();
+        currentTournament = t;
+        renderPlayersList(t.players);
+        document.getElementById('addPlayerId').value = '';
+        showAlert('Player added!', 'success');
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    }
+
+    async function removePlayer(userId) {
+      try {
+        const res = await fetch(`/api/tournaments/${currentTournament.id}/players/${userId}?guild=${currentGuildId}`, {
+          method: 'DELETE'
+        });
+        const t = await res.json();
+        currentTournament = t;
+        renderPlayersList(t.players);
+        showAlert('Player removed', 'success');
+      } catch (err) {
+        showAlert('Failed to remove player', 'error');
+      }
+    }
+
+    async function updateStatus() {
+      const lifecycle = document.getElementById('editStatus').value;
+      try {
+        await fetch(`/api/tournaments/${currentTournament.id}?guild=${currentGuildId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lifecycle })
+        });
+        showAlert('Status updated!', 'success');
+      } catch (err) {
+        showAlert('Status update failed', 'error');
+      }
+    }
+
+    async function confirmDelete() {
+      if (!confirm('Are you sure you want to delete this tournament? This cannot be undone.')) return;
+      try {
+        await fetch(`/api/tournaments/${currentTournament.id}?guild=${currentGuildId}`, {
+          method: 'DELETE'
+        });
+        closeModal('manageModal');
+        refreshTournaments();
+        showAlert('Tournament deleted', 'success');
+      } catch (err) {
+        showAlert('Delete failed', 'error');
+      }
+    }
 
     async function logout() {
       await fetch("/api/auth/logout");
