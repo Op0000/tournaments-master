@@ -462,7 +462,7 @@ app.get('/verify/callback', async (req, res) => {
 /* -------------------- */
 /* START DASHBOARD     */
 /* -------------------- */
-export function startDashboard(client, port = 9016) {
+export function startDashboard(client, port = 9099) {
   app.set('discordClient', client);
   app.listen(port, "0.0.0.0", () => {
     console.log(`✅ Dashboard running on 0.0.0.0:${port}`);
