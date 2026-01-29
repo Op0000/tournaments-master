@@ -5,8 +5,27 @@
 
 import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
 import { generateKey } from "../storage/premiumKeys.js";
+import { PLAN_CONFIG } from "../premium/plans.js";
 
 const OWNER_ID = process.env.OWNER_ID;
+
+/**
+ * Get formatted plan limits
+ * @param {string} plan - The plan type
+ * @returns {string} Formatted limits string
+ */
+function getPlanLimits(plan) {
+  const config = PLAN_CONFIG[plan];
+  if (!config) return "Unknown plan";
+
+  const limits = config.limits;
+  const maxTournaments = limits.maxActiveTournaments === null ? "∞" : limits.maxActiveTournaments;
+  const maxPlayers = limits.maxPlayersPerTournament === null ? "∞" : limits.maxPlayersPerTournament;
+  const maxRoles = limits.maxVerificationRoles === null ? "∞" : limits.maxVerificationRoles;
+  const analyticsHistory = limits.analyticsHistoryDays === null ? "∞" : `${limits.analyticsHistoryDays} days`;
+
+  return `🏆 **Tournaments**: ${maxTournaments} active\n👥 **Players per tournament**: ${maxPlayers}\n🔐 **Verification roles**: ${maxRoles}\n📊 **Analytics history**: ${analyticsHistory}`;
+}
 
 export const data = new SlashCommandBuilder()
   .setName("genkey")
@@ -23,9 +42,9 @@ export const data = new SlashCommandBuilder()
       .setDescription("The premium plan for this key")
       .setRequired(true)
       .addChoices(
-        { name: "Starter - $4.99/mo", value: "starter" },
-        { name: "Pro - $9.99/mo", value: "pro" },
-        { name: "Elite - $24.99/mo", value: "elite" }
+        { name: "Starter - ₹100/mo (6 tournaments, 100 players)", value: "starter" },
+        { name: "Pro - ₹199/mo (15 tournaments, 250 players)", value: "pro" },
+        { name: "Elite - ₹299/mo (Unlimited)", value: "elite" }
       )
   );
 
@@ -61,6 +80,7 @@ export async function execute(interaction) {
 
     // Send DM to user with key and instructions
     try {
+      const planLimits = getPlanLimits(plan);
       const userEmbed = new EmbedBuilder()
         .setColor(0x5865F2)
         .setTitle("🎉 Premium Activation Key")
@@ -75,13 +95,18 @@ export async function execute(interaction) {
           },
           { 
             name: "Plan", 
-            value: plan.charAt(0).toUpperCase() + plan.slice(1), 
+            value: `**${plan.charAt(0).toUpperCase() + plan.slice(1)}**`, 
             inline: true 
           },
           { 
             name: "Expires In", 
             value: "30 days", 
             inline: true 
+          },
+          {
+            name: "Plan Limits",
+            value: planLimits,
+            inline: false
           },
           {
             name: "How to Activate",

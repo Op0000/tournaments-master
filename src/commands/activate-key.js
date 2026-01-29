@@ -6,6 +6,25 @@
 import { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { redeemKey } from "../storage/premiumKeys.js";
 import { setPremiumPlan, getPremiumStatus } from "../premium/premiumUtils.js";
+import { PLAN_CONFIG } from "../premium/plans.js";
+
+/**
+ * Get formatted plan limits
+ * @param {string} plan - The plan type
+ * @returns {string} Formatted limits string
+ */
+function getPlanLimits(plan) {
+  const config = PLAN_CONFIG[plan];
+  if (!config) return "Unknown plan";
+
+  const limits = config.limits;
+  const maxTournaments = limits.maxActiveTournaments === null ? "∞" : limits.maxActiveTournaments;
+  const maxPlayers = limits.maxPlayersPerTournament === null ? "∞" : limits.maxPlayersPerTournament;
+  const maxRoles = limits.maxVerificationRoles === null ? "∞" : limits.maxVerificationRoles;
+  const analyticsHistory = limits.analyticsHistoryDays === null ? "∞" : `${limits.analyticsHistoryDays} days`;
+
+  return `🏆 **Tournaments**: ${maxTournaments} active\n👥 **Players per tournament**: ${maxPlayers}\n🔐 **Verification roles**: ${maxRoles}\n📊 **Analytics history**: ${analyticsHistory}`;
+}
 
 export const data = new SlashCommandBuilder()
   .setName("activate-key")
@@ -62,14 +81,20 @@ export async function execute(interaction) {
     // Get updated premium status
     const status = getPremiumStatus(guildId);
 
+      const planLimits = getPlanLimits(result.key);
     const successEmbed = new EmbedBuilder()
       .setColor(0x57f287)
       .setTitle("🎉 Premium Activated!")
-      .setDescription(`Your server now has **${result.key}** premium access!`)
+      .setDescription(`Your server now has **${result.key.charAt(0).toUpperCase() + result.key.slice(1)}** premium access!`)
       .addFields(
         { name: "Plan", value: result.key.charAt(0).toUpperCase() + result.key.slice(1), inline: true },
         { name: "Duration", value: "30 days", inline: true },
         { name: "Expires", value: `<t:${Math.floor(new Date(status.expiresAt).getTime() / 1000)}:R>`, inline: true },
+        {
+          name: "Plan Limits",
+          value: planLimits,
+          inline: false
+        },
         { 
           name: "What's New?", 
           value: "✨ All premium features are now available in this server!\nUse `/premium features` to see what you can do.",

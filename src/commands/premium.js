@@ -39,9 +39,9 @@ export const data = new SlashCommandBuilder()
           .setDescription("Plan to upgrade to")
           .setRequired(true)
           .addChoices(
-            { name: "Starter - $4.99/mo", value: "starter" },
-            { name: "Pro - $9.99/mo", value: "pro" },
-            { name: "Elite - $24.99/mo", value: "elite" }
+            { name: "Starter - ₹100/mo", value: "starter" },
+            { name: "Pro - ₹199/mo", value: "pro" },
+            { name: "Elite - ₹299/mo", value: "elite" }
           )
       )
   )
@@ -152,7 +152,7 @@ async function handlePlans(interaction, guildId) {
       .addFields(
         {
           name: "Pricing",
-          value: `💵 **${config.monthlyPrice === 0 ? "Free" : `$${config.monthlyPrice}/mo`}** (${config.weeklyPrice === 0 ? "Free" : `$${config.weeklyPrice}/week`})`,
+          value: `💵 **${config.monthlyPrice === 0 ? "Free" : `₹${config.monthlyPrice}/mo`}** (${config.weeklyPrice === 0 ? "Free" : `₹${config.weeklyPrice}/week`})`,
           inline: false
         },
         {

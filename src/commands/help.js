@@ -188,6 +188,28 @@ const COMMAND_CATEGORIES = {
       },
     ],
   },
+  premium: {
+    name: "💳 Premium",
+    description: "Activate and manage premium plans",
+    commands: [
+      {
+        name: "/genkey",
+        desc: "Owner: Generate premium activation key for a user",
+      },
+      {
+        name: "/activate-key",
+        desc: "Activate your premium key in this server",
+      },
+      {
+        name: "/managekeys",
+        desc: "Owner: Manage generated premium keys",
+      },
+      {
+        name: "/premium",
+        desc: "Check and manage your server's premium plan",
+      },
+    ],
+  },
 };
 
 export const data = new SlashCommandBuilder()
@@ -203,7 +225,8 @@ export const data = new SlashCommandBuilder()
         { name: "✅ Verification", value: "verification" },
         { name: "⚙️ Admin", value: "admin" },
         { name: "ℹ️ Information", value: "info" },
-        { name: "🔧 Utility", value: "utility" }
+        { name: "🔧 Utility", value: "utility" },
+        { name: "💳 Premium", value: "premium" }
       )
   );
 
@@ -269,6 +292,11 @@ export async function execute(interaction) {
         name: "🔧 Utility",
         value: "Utility commands",
         inline: true,
+      },
+      {
+        name: "💳 Premium",
+        value: "Premium key & plans",
+        inline: true,
       }
     )
     .setFooter({
@@ -308,7 +336,11 @@ export async function execute(interaction) {
       new StringSelectMenuOptionBuilder()
         .setLabel("🔧 Utility")
         .setValue("utility")
-        .setDescription("Utility commands")
+        .setDescription("Utility commands"),
+      new StringSelectMenuOptionBuilder()
+        .setLabel("💳 Premium")
+        .setValue("premium")
+        .setDescription("Premium key activation")
     );
 
   const selectRow = new ActionRowBuilder().addComponents(selectMenu);
