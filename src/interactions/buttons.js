@@ -175,7 +175,13 @@ export async function handleButtons(interaction) {
 
   /* ===== HELP MENU INTERACTIONS ===== */
   if (customId === "help_category_select") {
-    const category = interaction.values[0];
+    const category = interaction.values?.[0];
+    if (!category || !COMMAND_CATEGORIES[category]) {
+      if (!interaction.replied && !interaction.deferred) {
+        await interaction.reply({ content: "❌ Category not found.", ephemeral: true });
+      }
+      return;
+    }
     const categoryData = COMMAND_CATEGORIES[category];
 
     const embed = new EmbedBuilder()
