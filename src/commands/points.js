@@ -5,6 +5,8 @@ import {
   PermissionFlagsBits,
 } from "discord.js";
 import { loadGuild, saveGuild } from "../storage/guildStore.js";
+import { getPremiumStatus, logPremiumEvent } from "../premium/premiumUtils.js";
+import { getAnalyticsReport } from "../premium/analytics.js";
 
 export const data = new SlashCommandBuilder()
   .setName("points")
@@ -82,6 +84,7 @@ export async function execute(interaction) {
   const sub = interaction.options.getSubcommand();
   const user = interaction.options.getUser("user") || interaction.user;
   const reason = interaction.options.getString("reason") || "No reason provided";
+  const premiumStatus = getPremiumStatus(interaction.guildId);
 
   const embed = new EmbedBuilder()
     .setAuthor({ name: "💎 Points System" });
@@ -104,9 +107,17 @@ export async function execute(interaction) {
     guildData.points[user.id] += amount;
     saveGuild(interaction.guildId, guildData);
 
+    // 🔐 PREMIUM: Log points awarded
+    logPremiumEvent(interaction.guildId, "points_awarded", {
+      userId: user.id,
+      amount,
+      reason,
+      timestamp: new Date().toISOString()
+    });
+
     embed
       .setTitle("✅ Points Added")
-      .setColor(0x57f287)
+      .setColor(premiumStatus.config?.color || 0x57f287)
       .addFields(
         { name: "User", value: `${user.tag}`, inline: true },
         { name: "Amount Added", value: `+${amount}`, inline: true },
@@ -127,9 +138,17 @@ export async function execute(interaction) {
 
     saveGuild(interaction.guildId, guildData);
 
+    // 🔐 PREMIUM: Log points removed
+    logPremiumEvent(interaction.guildId, "points_removed", {
+      userId: user.id,
+      amount: removed,
+      reason,
+      timestamp: new Date().toISOString()
+    });
+
     embed
       .setTitle("✅ Points Removed")
-      .setColor(0xfee75c)
+      .setColor(premiumStatus.config?.color || 0xfee75c)
       .addFields(
         { name: "User", value: `${user.tag}`, inline: true },
         { name: "Amount Removed", value: `-${removed}`, inline: true },
@@ -145,14 +164,27 @@ export async function execute(interaction) {
   if (sub === "view") {
     embed
       .setTitle("💎 User Points")
-      .setColor(0x5865f2)
+      .setColor(premiumStatus.config?.color || 0x5865f2)
       .setThumbnail(user.displayAvatarURL({ size: 256 }))
       .addFields(
         { name: "User", value: `${user.tag}`, inline: true },
         { name: "Points", value: `${guildData.points[user.id]}`, inline: true }
-      )
-      .setTimestamp();
+      );
 
+    // 🔐 PREMIUM: Pro+ plan shows analytics
+    if (premiumStatus.plan !== "free" && premiumStatus.plan !== "starter") {
+      const analytics = getAnalyticsReport(interaction.guildId, "30d");
+      if (analytics) {
+        const userPoints = Object.entries(guildData.points || {}).find(([id]) => id === user.id);
+        embed.addFields({
+          name: "📊 30-Day Points",
+          value: `Tracking available (${analytics.totalEvents} events logged)`,
+          inline: false
+        });
+      }
+    }
+
+    embed.setTimestamp();
     return interaction.reply({ embeds: [embed] });
   }
 
@@ -163,9 +195,17 @@ export async function execute(interaction) {
     guildData.points[user.id] = amount;
     saveGuild(interaction.guildId, guildData);
 
+    // 🔐 PREMIUM: Log points set
+    logPremiumEvent(interaction.guildId, "points_set", {
+      userId: user.id,
+      previousPoints,
+      newPoints: amount,
+      timestamp: new Date().toISOString()
+    });
+
     embed
       .setTitle("✅ Points Updated")
-      .setColor(0x57f287)
+      .setColor(premiumStatus.config?.color || 0x57f287)
       .addFields(
         { name: "User", value: `${user.tag}`, inline: true },
         { name: "Previous", value: `${previousPoints}`, inline: true },
@@ -182,9 +222,15 @@ export async function execute(interaction) {
     guildData.points = {};
     saveGuild(interaction.guildId, guildData);
 
+    // 🔐 PREMIUM: Log points reset
+    logPremiumEvent(interaction.guildId, "points_reset", {
+      affectedUsers: count,
+      timestamp: new Date().toISOString()
+    });
+
     embed
       .setTitle("⚠️ Points Reset")
-      .setColor(0xfee75c)
+      .setColor(premiumStatus.config?.color || 0xfee75c)
       .setDescription("All points have been reset to 0.")
       .addFields({ name: "Users Affected", value: `${count}`, inline: true })
       .setTimestamp();

@@ -3,12 +3,15 @@ import "dotenv/config";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { Client, Collection, GatewayIntentBits } from "discord.js";
+import { Client, Collection, GatewayIntentBits, EmbedBuilder } from "discord.js";
 import { handleButtons } from "./interactions/buttons.js";
 import { startStatusSystem, sendShutdownNotice } from "./utils/statusNotifier.js";
 import { markRestart } from "./utils/statusNotifier.js";
 import { startDashboard } from "./dashboard/server.js";
 import { cleanupExpiredTokens } from "./storage/verificationTokens.js";
+import { isUserVerified } from './storage/verifiedUsers.js';
+import { getVerifiedRole } from './storage/guildStore.js';
+import { handlePrefixSync } from './commands/prefix/sync.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,7 +54,8 @@ client.on("interactionCreate", async (i) => {
 client.once("ready", async () => {
   console.log(`🤖 Logged in as ${client.user.tag}`);
   await startStatusSystem(client);
-  startDashboard(client, 9016);
+  const port = process.env.PORT || 9016;
+  startDashboard(client, port);
 
   // Cleanup expired verification tokens every 5 minutes
   setInterval(() => {
@@ -59,7 +63,45 @@ client.once("ready", async () => {
   }, 5 * 60 * 1000);
 });
 
+client.on("guildCreate", async (guild) => {
+  try {
+    const owner = await guild.fetchOwner();
+    if (owner) {
+      const welcomeEmbed = new EmbedBuilder()
+        .setTitle("🚀 Welcome to Tournaments Master!")
+        .setColor(0x5865f2)
+        .setDescription(`Thanks for adding me to **${guild.name}**! I'm here to help you run amazing tournaments.`)
+        .addFields(
+          { name: "🏁 Quick Start", value: "Run `/setup` in your server to see the guided onboarding." },
+          { name: "🖥️ Dashboard", value: "Manage everything visually at [our Dashboard](http://bot.vgtournaments.games:9016)" }
+        );
+      await owner.send({ embeds: [welcomeEmbed] });
+    }
+  } catch (err) {
+    console.error("Failed to send welcome DM to owner:", err);
+  }
+});
+
 client.login(process.env.DISCORD_TOKEN);
+
+client.on('guildMemberAdd', async member => {
+  if (!isUserVerified(member.id)) return;
+
+  const roleId = getVerifiedRole(member.guild.id);
+  if (!roleId) return;
+
+  const role = member.guild.roles.cache.get(roleId);
+  if (!role) return;
+
+  try {
+    await member.roles.add(role);
+  } catch (err) {
+    console.error('Failed to auto-assign verified role:', err);
+  }
+});
+client.on('messageCreate', async message => {
+  await handlePrefixSync(message, client);
+});
 
 process.on("SIGTERM", async () => {
   console.log("SIGTERM (host restart)");

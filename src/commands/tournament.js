@@ -17,6 +17,14 @@ import {
   buildRulesEmbed,
   DEFAULT_RULES
 } from "../utils/tournamentChannel.js";
+import { 
+  checkLimitGate, 
+  checkFeatureGate,
+  checkAutomationGate,
+  createLimitExceededEmbed,
+  checkLimitWithSoftFail
+} from "../premium/featureGates.js";
+import { getPremiumStatus, hasFeature, canUseAutomation, logPremiumEvent } from "../premium/premiumUtils.js";
 
 /* =======================
    COMMAND DEFINITION
@@ -85,15 +93,46 @@ export const data = new SlashCommandBuilder()
   )
 
   // JOIN / LEAVE
-  .addSubcommand(s =>
-    s.setName("join")
-      .setDescription("Join a tournament")
-      .addStringOption(o =>
-        o.setName("id")
-          .setDescription("Tournament ID")
-          .setRequired(true)
-      )
-  )
+  .addSubcommand(sub =>
+  sub
+    .setName("join")
+    .setDescription("Join a tournament")
+    .addStringOption(opt =>
+      opt
+        .setName("id")
+        .setDescription("Tournament ID")
+        .setRequired(true)
+    )
+    .addStringOption(opt =>
+      opt
+        .setName("ingame_id")
+        .setDescription("Your in-game ID / username")
+        .setRequired(true)
+    )
+    .addStringOption(opt =>
+      opt
+        .setName("rank")
+        .setDescription("Your rank or level")
+        .setRequired(true)
+    )
+    .addStringOption(opt =>
+      opt
+        .setName("mode")
+        .setDescription("Game mode")
+        .setRequired(true)
+        .addChoices(
+          { name: "Solo", value: "solo" },
+          { name: "Duo", value: "duo" },
+          { name: "Squad", value: "squad" }
+        )
+    )
+    .addStringOption(opt =>
+      opt
+        .setName("teammates")
+        .setDescription("Teammates (comma separated, if any)")
+        .setRequired(false)
+    )
+   )
   .addSubcommand(s =>
     s.setName("leave")
       .setDescription("Leave a tournament")
@@ -208,6 +247,25 @@ export async function execute(interaction) {
         });
       }
 
+      // 🔐 PREMIUM CHECK: Max tournaments limit
+      const activeCount = Object.values(guildData.tournaments || {})
+        .filter(t => t?.lifecycle === "open" || t?.lifecycle === "started").length;
+      
+      const limitCheck = checkLimitGate(interaction.guildId, "maxActiveTournaments", activeCount);
+      if (!limitCheck.allowed) {
+        const embed = createLimitExceededEmbed("maxActiveTournaments", 
+          limitCheck.limit, 
+          getPremiumStatus(interaction.guildId));
+        return interaction.reply({ embeds: [embed], ephemeral: true });
+      }
+
+      // Soft limit warning
+      const softCheck = checkLimitWithSoftFail(interaction.guildId, "maxActiveTournaments", activeCount);
+      let softLimitWarning = null;
+      if (softCheck.warning) {
+        softLimitWarning = softCheck.warning;
+      }
+
       const id = interaction.options.getString("id").trim();
       const name = interaction.options.getString("name")?.trim() || id;
       const maxSlots = interaction.options.getInteger("maxslots") ?? 0;
@@ -293,6 +351,20 @@ export async function execute(interaction) {
         embed.setDescription(description);
       }
 
+      if (softLimitWarning) {
+        embed.addFields({
+          name: "⚠️ Soft Limit Warning",
+          value: softLimitWarning
+        });
+      }
+
+      // Log premium event
+      logPremiumEvent(interaction.guildId, "tournament_created", { 
+        id, 
+        maxSlots, 
+        activeCount: activeCount + 1 
+      });
+
       return interaction.editReply({ embeds: [embed] });
     }
 
@@ -359,79 +431,147 @@ export async function execute(interaction) {
 
     /* ---------- JOIN ---------- */
     if (sub === "join") {
-      const id = interaction.options.getString("id").trim();
-      const t = guildData.tournaments[id];
+  const id = interaction.options.getString("id").trim();
+  const ingameId = interaction.options.getString("ingame_id").trim();
+  const rank = interaction.options.getString("rank").trim();
+  const mode = interaction.options.getString("mode");
+  const teammatesRaw = interaction.options.getString("teammates");
 
-      if (!t) {
-        return interaction.reply({
-          content: `❌ Tournament **${id}** not found.`,
-          ephemeral: true,
-        });
-      }
+  const teammates = teammatesRaw
+    ? teammatesRaw.split(",").map(t => t.trim()).filter(Boolean)
+    : [];
 
-      if (t.lifecycle !== "open") {
-        return interaction.reply({
-          content: `❌ This tournament is no longer open (Status: ${t.lifecycle}).`,
-          ephemeral: true,
-        });
-      }
+  const t = guildData.tournaments[id];
 
-      if (t.players && t.players.includes(interaction.user.id)) {
-        return interaction.reply({
-          content: `❌ You are already registered for **${t.name}**.`,
-          ephemeral: true,
-        });
-      }
+  if (!t) {
+    return interaction.reply({
+      content: `❌ Tournament **${id}** not found.`,
+      ephemeral: true,
+    });
+  }
 
-      if (t.maxSlots > 0 && (t.players?.length || 0) >= t.maxSlots) {
-        return interaction.reply({
-          content: `❌ Tournament **${t.name}** is full (${t.players?.length || 0}/${t.maxSlots} players).`,
-          ephemeral: true,
-        });
-      }
+  if (t.lifecycle !== "open") {
+    return interaction.reply({
+      content: `❌ This tournament is no longer open (Status: ${t.lifecycle}).`,
+      ephemeral: true,
+    });
+  }
 
-      await interaction.deferReply();
+  if (!t.players) t.players = [];
 
-      if (!t.players) t.players = [];
-      t.players.push(interaction.user.id);
-      saveGuild(interaction.guildId, guildData);
+  if (t.players.some(p => p.userId === interaction.user.id)) {
+    return interaction.reply({
+      content: `❌ You are already registered for **${t.name}**.`,
+      ephemeral: true,
+    });
+  }
 
-      // Grant access to tournament channel
-      if (t.channelId) {
-        try {
-          await grantPlayerAccess(interaction.guild, t.channelId, interaction.user.id);
-        } catch (err) {
-          console.error("Error granting channel access:", err);
-        }
+  // 🔐 PREMIUM CHECK: Max players per tournament
+  const playerCount = t.players.length;
+  const maxPlayersCheck = checkLimitGate(interaction.guildId, "maxPlayersPerTournament", playerCount);
+  if (!maxPlayersCheck.allowed) {
+    const embed = createLimitExceededEmbed("maxPlayersPerTournament",
+      maxPlayersCheck.limit,
+      getPremiumStatus(interaction.guildId));
+    return interaction.reply({ embeds: [embed], ephemeral: true });
+  }
 
-        // Update pinned tournament info
-        if (t.infoMessageId) {
-          try {
-            await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
-          } catch (err) {
-            console.error("Error updating tournament info:", err);
-          }
-        }
-      }
+  // Soft limit warning for players
+  const playerSoftCheck = checkLimitWithSoftFail(interaction.guildId, "maxPlayersPerTournament", playerCount);
+  let playerSoftWarning = playerSoftCheck.warning || null;
 
-      const embed = createEmbed()
-        .setTitle("✅ Joined Tournament")
-        .setColor(0x57f287)
-        .addFields(
-          { name: "Tournament", value: t.name, inline: true },
-          { name: "Total Players", value: `${t.players.length}/${t.maxSlots === 0 ? "∞" : t.maxSlots}`, inline: true }
-        )
-        .setTimestamp();
+  if (t.maxSlots > 0 && t.players.length >= t.maxSlots) {
+    return interaction.reply({
+      content: `❌ Tournament **${t.name}** is full (${t.players.length}/${t.maxSlots} players).`,
+      ephemeral: true,
+    });
+  }
 
-      if (t.channelId) {
-        embed.addFields({
-          name: "🔓 Channel Access",
-          value: `You now have access to <#${t.channelId}>`
-        });
-      }
+  await interaction.deferReply({ ephemeral: true });
 
-      return interaction.editReply({ embeds: [embed] });
+  // Store player with metadata (NEW STRUCTURE)
+  t.players.push({
+    userId: interaction.user.id,
+    ingameId,
+    rank,
+    mode,
+    teammates,
+    joinedAt: Date.now(),
+  });
+
+  saveGuild(interaction.guildId, guildData);
+
+  // Grant access to tournament channel
+  if (t.channelId) {
+    try {
+      await grantPlayerAccess(
+        interaction.guild,
+        t.channelId,
+        interaction.user.id
+      );
+    } catch (err) {
+      console.error("Error granting channel access:", err);
     }
+
+    // Update pinned tournament info
+    if (t.infoMessageId) {
+      try {
+        await updateTournamentInfo(
+          interaction.guild,
+          t.channelId,
+          t.infoMessageId,
+          t
+        );
+      } catch (err) {
+        console.error("Error updating tournament info:", err);
+      }
+    }
+  }
+
+  const embed = createEmbed()
+    .setTitle("✅ Joined Tournament")
+    .setColor(0x57f287)
+    .addFields(
+      { name: "🏆 Tournament", value: t.name, inline: true },
+      { name: "🎮 In-Game ID", value: ingameId, inline: true },
+      { name: "📊 Rank / Level", value: rank, inline: true },
+      { name: "👥 Mode", value: mode.toUpperCase(), inline: true },
+      {
+        name: "🤝 Teammates",
+        value: teammates.length ? teammates.join(", ") : "—",
+        inline: false,
+      },
+      {
+        name: "👤 Total Players",
+        value: `${t.players.length}/${t.maxSlots === 0 ? "∞" : t.maxSlots}`,
+        inline: true,
+      }
+    )
+    .setTimestamp();
+
+  if (t.channelId) {
+    embed.addFields({
+      name: "🔓 Channel Access",
+      value: `You now have access to <#${t.channelId}>`,
+    });
+  }
+
+  if (playerSoftWarning) {
+    embed.addFields({
+      name: "⚠️ Soft Limit Warning",
+      value: playerSoftWarning
+    });
+  }
+
+  // Log premium event
+  logPremiumEvent(interaction.guildId, "player_joined", {
+    tournamentId: id,
+    playerId: interaction.user.id,
+    totalPlayers: t.players.length
+  });
+
+  return interaction.editReply({ embeds: [embed] });
+}
 
     /* ---------- LEAVE ---------- */
     if (sub === "leave") {
@@ -644,11 +784,21 @@ export async function execute(interaction) {
           });
         }
 
+        // 🔐 PREMIUM CHECK: Auto-start automation (optional enhancement)
+        const canAutoStart = canUseAutomation(interaction.guildId, "autoStartTournaments");
+        const automationNote = canAutoStart ? " (Automation available on premium)" : "";
+
         await interaction.deferReply();
 
         t.lifecycle = "started";
         t.startedAt = new Date().toISOString();
         saveGuild(interaction.guildId, guildData);
+
+        // Log premium event
+        logPremiumEvent(interaction.guildId, "tournament_started", {
+          id: t.id,
+          players: t.players.length
+        });
 
         // Update channel and send announcement
         if (t.channelId) {
@@ -690,6 +840,13 @@ export async function execute(interaction) {
         t.lifecycle = "ended";
         t.endedAt = new Date().toISOString();
         saveGuild(interaction.guildId, guildData);
+
+        // Log premium event
+        logPremiumEvent(interaction.guildId, "tournament_ended", {
+          id: t.id,
+          players: t.players.length,
+          duration: t.startedAt ? Math.round((Date.now() - new Date(t.startedAt).getTime()) / 1000 / 60) : 0
+        });
 
         // Update channel and send announcement
         if (t.channelId) {

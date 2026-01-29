@@ -59,7 +59,7 @@ if (!CLIENT_ID || !CLIENT_SECRET) {
   throw new Error("❌ DISCORD_CLIENT_ID or DISCORD_CLIENT_SECRET missing");
 }
 
-const BASE_URL = process.env.VERIFICATION_URL || 'http://0.0.0.0:5000';
+const BASE_URL = process.env.VERIFICATION_URL || 'http://bot.vgtournaments.games:9016';
 const REDIRECT_URI = `${BASE_URL}/api/auth/callback`;
 const VERIFY_REDIRECT_URI = `${BASE_URL}/verify/callback`;
 
@@ -170,7 +170,11 @@ app.get('/api/auth/callback', async (req, res) => {
 
     req.session.user = user.data;
     req.session.accessToken = token.data.access_token;
-    req.session.guilds = guilds.data;
+    // Standardize guild data structure for consistency
+    req.session.guilds = (guilds.data || []).map(g => ({
+      ...g,
+      permissions: g.permissions ? g.permissions.toString() : '0'
+    }));
 
     res.redirect('/dashboard.html');
   } catch (err) {
@@ -338,7 +342,117 @@ app.get('/verify/callback', async (req, res) => {
     validateAndConsumeToken(stored.token, userRes.data.id);
     markUserVerified(userRes.data.id, userRes.data.username);
 
-    res.send("<h2>✅ Verification successful. You may close this window.</h2>");
+    res.send(`
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verification Successful</title>
+
+  <style>
+    :root {
+      --bg: #0b0f1a;
+      --card: #111827;
+      --accent: #22c55e;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1f2937, var(--bg));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+    }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 28px;
+      text-align: center;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
+      animation: fadeIn 0.6s ease-out;
+    }
+
+    .icon {
+      font-size: 56px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.6rem;
+      color: var(--accent);
+    }
+
+    p {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .note {
+      margin-top: 18px;
+      font-size: 0.85rem;
+      opacity: 0.7;
+    }
+
+    .beta {
+      display: inline-block;
+      margin-top: 14px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="card">
+    <div class="icon">✅</div>
+
+    <h1>Verification Successful</h1>
+
+    <p>
+      Your Discord account has been successfully verified.
+      You may now return to Discord and continue using the bot.
+    </p>
+
+    <div class="beta">🧪 Beta • Features may change</div>
+
+    <div class="note">
+      You can safely close this window.
+    </div>
+  </div>
+</body>
+</html>
+`);
   } catch (err) {
     console.error("Verify error:", err.response?.data || err.message);
     res.status(500).send("Verification failed");
@@ -348,7 +462,7 @@ app.get('/verify/callback', async (req, res) => {
 /* -------------------- */
 /* START DASHBOARD     */
 /* -------------------- */
-export function startDashboard(client, port = 5000) {
+export function startDashboard(client, port = 9016) {
   app.set('discordClient', client);
   app.listen(port, "0.0.0.0", () => {
     console.log(`✅ Dashboard running on 0.0.0.0:${port}`);
