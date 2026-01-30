@@ -23,6 +23,9 @@ const DEFAULT_RULES = [
  * @param {string} organizerId - User ID of the organizer
  * @returns {Promise<{channelId: string, messageId: string}>}
  */
+import branding from "../premium/branding.js";
+import { getEmbedColor, getEmbedFooter } from "../premium/premiumUtils.js";
+
 export async function createTournamentChannel(guild, tournament, organizerId) {
   const botMember = guild.members.me;
 
@@ -68,20 +71,21 @@ export async function createTournamentChannel(guild, tournament, organizerId) {
   });
 
   // Create tournament info embed
-  const infoEmbed = buildTournamentEmbed(tournament);
+  const infoEmbed = buildTournamentEmbed(tournament, guild.id);
 
   // Send and pin the info message
   const message = await channel.send({ embeds: [infoEmbed] });
   await message.pin();
 
   // Send rules embed
-  const rulesEmbed = buildRulesEmbed(tournament);
+  const rulesEmbed = buildRulesEmbed(tournament, guild.id);
   const rulesMessage = await channel.send({ embeds: [rulesEmbed] });
   await rulesMessage.pin();
 
   // Welcome message
+  const welcomeEmoji = branding.getEmoji(guild.id, "announce_info") || "🎉";
   await channel.send({
-    content: `🎉 **Welcome to the ${tournament.name} tournament channel!**\n\nThis is your hub for all tournament information and updates. Registered players will automatically gain access here.\n\n<@${organizerId}> is the tournament organizer.`
+    content: `${welcomeEmoji} **Welcome to the ${tournament.name} tournament channel!**\n\nThis is your hub for all tournament information and updates. Registered players will automatically gain access here.\n\n<@${organizerId}> is the tournament organizer.`
   });
 
   return {
@@ -96,14 +100,18 @@ export async function createTournamentChannel(guild, tournament, organizerId) {
  * @param {Object} tournament - Tournament data
  * @returns {EmbedBuilder}
  */
-export function buildTournamentEmbed(tournament) {
-  const statusEmoji = tournament.lifecycle === "open" ? "🟢" 
-    : tournament.lifecycle === "started" ? "🟡" 
-    : "🔴";
+export function buildTournamentEmbed(tournament, guildId) {
+  // lifecycle emoji comes from branding (per guild) with fallbacks
+  const statusName = tournament.lifecycle === "open" ? "status_open" : tournament.lifecycle === "started" ? "status_started" : "status_ended";
+  const statusEmoji = branding.getEmoji(guildId, statusName) || (tournament.lifecycle === "open" ? "🟢" : tournament.lifecycle === "started" ? "🟡" : "🔴");
+
+  // color and footer from premium branding (with plan fallbacks)
+  const color = getEmbedColor(guildId) || (tournament.lifecycle === "open" ? 0x57f287 : tournament.lifecycle === "started" ? 0xfee75c : 0xed4245);
+  const footer = getEmbedFooter(guildId) || { text: "Tournament info auto-updated • Use /tournament join to participate" };
 
   const embed = new EmbedBuilder()
     .setTitle(`🏆 ${tournament.name}`)
-    .setColor(tournament.lifecycle === "open" ? 0x57f287 : tournament.lifecycle === "started" ? 0xfee75c : 0xed4245)
+    .setColor(color)
     .setDescription(tournament.description || "No description provided.")
     .addFields(
       { name: "📋 Tournament ID", value: `\`${tournament.id}\``, inline: true },
@@ -113,7 +121,7 @@ export function buildTournamentEmbed(tournament) {
       { name: "🏅 Prize", value: tournament.prize || "TBA", inline: true },
       { name: "📅 Created", value: tournament.createdAt ? `<t:${Math.floor(new Date(tournament.createdAt).getTime() / 1000)}:R>` : "Unknown", inline: true }
     )
-    .setFooter({ text: "Tournament info auto-updated • Use /tournament join to participate" })
+    .setFooter(footer)
     .setTimestamp();
 
   // Add player list if there are players
@@ -129,6 +137,11 @@ export function buildTournamentEmbed(tournament) {
     });
   }
 
+  // images: tournament.bannerUrl (per tournament) falls back to guild banner/logo
+  const custom = branding.getCustomization(guildId) || {};
+  const imageUrl = tournament.bannerUrl || custom.bannerUrl || custom.logoUrl || null;
+  if (imageUrl) embed.setImage(imageUrl);
+
   return embed;
 }
 
@@ -137,16 +150,19 @@ export function buildTournamentEmbed(tournament) {
  * @param {Object} tournament - Tournament data
  * @returns {EmbedBuilder}
  */
-export function buildRulesEmbed(tournament) {
+export function buildRulesEmbed(tournament, guildId) {
   const rules = tournament.rules && tournament.rules.length > 0 
     ? tournament.rules 
     : DEFAULT_RULES;
 
+  const footer = getEmbedFooter(guildId) || { text: "Please read and follow all rules • Violations may result in disqualification" };
+  const color = getEmbedColor(guildId) || 0x5865f2;
+
   const embed = new EmbedBuilder()
     .setTitle("📜 Tournament Rules")
-    .setColor(0x5865f2)
+    .setColor(color)
     .setDescription(rules.map((rule, i) => `**${i + 1}.** ${rule}`).join("\n\n"))
-    .setFooter({ text: "Please read and follow all rules • Violations may result in disqualification" })
+    .setFooter(footer)
     .setTimestamp();
 
   return embed;
@@ -223,7 +239,7 @@ export async function updateTournamentInfo(guild, channelId, messageId, tourname
     const message = await channel.messages.fetch(messageId);
     if (!message) return false;
 
-    const embed = buildTournamentEmbed(tournament);
+    const embed = buildTournamentEmbed(tournament, guild.id);
     await message.edit({ embeds: [embed] });
 
     // Update channel topic
@@ -249,18 +265,18 @@ export async function sendTournamentAnnouncement(guild, channelId, message, type
     const channel = await guild.channels.fetch(channelId);
     if (!channel) return false;
 
-    const colors = {
-      info: 0x5865f2,
-      warning: 0xfee75c,
-      success: 0x57f287,
-      error: 0xed4245
+      const colors = {
+      info: getEmbedColor(guild.id) || 0x5865f2,
+      warning: getEmbedColor(guild.id) || 0xfee75c,
+      success: getEmbedColor(guild.id) || 0x57f287,
+      error: getEmbedColor(guild.id) || 0xed4245
     };
 
     const emojis = {
-      info: "ℹ️",
-      warning: "⚠️",
-      success: "✅",
-      error: "❌"
+      info: branding.getEmoji(guild.id, "announce_info") || "ℹ️",
+      warning: branding.getEmoji(guild.id, "announce_warning") || "⚠️",
+      success: branding.getEmoji(guild.id, "announce_success") || "✅",
+      error: branding.getEmoji(guild.id, "announce_error") || "❌"
     };
 
     const embed = new EmbedBuilder()

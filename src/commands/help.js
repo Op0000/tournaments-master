@@ -340,7 +340,11 @@ export async function execute(interaction) {
       new StringSelectMenuOptionBuilder()
         .setLabel("💳 Premium")
         .setValue("premium")
-        .setDescription("Premium key activation")
+        .setDescription("Premium key activation"),
+      new StringSelectMenuOptionBuilder()
+        .setLabel("🎨 Branding")
+        .setValue("branding")
+        .setDescription("Server branding and customization")
     );
 
   const selectRow = new ActionRowBuilder().addComponents(selectMenu);

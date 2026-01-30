@@ -20,6 +20,8 @@ import {
 } from '../storage/guildStore.js';
 
 import { getTokenData, validateAndConsumeToken } from '../storage/verificationTokens.js';
+import fs from 'fs';
+import mime from 'mime-types';
 import { markUserVerified } from '../storage/verifiedUsers.js';
 
 // Auth
@@ -225,6 +227,11 @@ app.get('/api/tournaments', requireAuth, requireGuildAccess, (req, res) => {
 });
 
 // Premium: Get guild premium status
+import multer from 'multer';
+import branding from '../premium/branding.js';
+
+app.use('/uploads', express.static(path.join(__dirname, '../../data/uploads')));
+
 app.get('/api/premium/status', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
@@ -233,6 +240,77 @@ app.get('/api/premium/status', requireAuth, requireGuildAccess, (req, res) => {
     res.json({ premium: guildData.premium || {}, status });
   } catch (err) {
     res.status(500).json({ error: 'Failed to get premium status' });
+  }
+});
+
+const upload = multer({ limits: { fileSize: 2 * 1024 * 1024 } }); // 2MB general limit
+
+// Get current customization
+app.get('/api/customization', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const customization = branding.getCustomization(guildId);
+    res.json({ customization });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to get customization', details: err.message });
+  }
+});
+
+// Set customization (json fields)
+app.post('/api/customization', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const updated = branding.validateAndSetCustomization(guildId, req.body || {});
+    logPremiumEvent(guildId, 'customization_updated', { by: req.session.user.id });
+    res.json({ success: true, customization: updated });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Upload image (banner or logo)
+app.post('/api/customization/upload', requireAuth, requireGuildAccess, upload.single('file'), async (req, res) => {
+  const { guild: guildId, type } = req.query; // type=banner|logo|emoji
+  if (!type || !['banner', 'logo', 'emoji'].includes(type)) return res.status(400).json({ error: 'Invalid type' });
+
+  try {
+    if (!req.file) return res.status(400).json({ error: 'Missing file' });
+    const mimetype = req.file.mimetype;
+    if (!/^(image\/(png|jpeg|webp|gif))$/.test(mimetype)) return res.status(400).json({ error: 'Unsupported file type' });
+
+    // size limits per type
+    const max = type === 'emoji' ? 256 * 1024 : type === 'logo' ? 512 * 1024 : 1024 * 1024;
+    if (req.file.size > max) return res.status(400).json({ error: 'File too large for this type' });
+
+    // Save file
+    const ext = mime.extension(mimetype) || 'png';
+    const dir = path.join(process.cwd(), 'data', 'uploads', guildId);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    const fileName = `${type}.${ext}`;
+    const filePath = path.join(dir, fileName);
+    fs.writeFileSync(filePath, req.file.buffer);
+
+    // update guild
+    const guild = loadGuild(guildId);
+    guild.premium = guild.premium || {};
+    guild.premium.customization = guild.premium.customization || {};
+
+    const publicPath = `/uploads/${guildId}/${fileName}`;
+    if (type === 'banner') guild.premium.customization.bannerUrl = publicPath;
+    if (type === 'logo') guild.premium.customization.logoUrl = publicPath;
+    if (type === 'emoji') {
+      guild.premium.customization.emojiUrl = publicPath;
+      // store fallback default emoji slot too
+      guild.premium.customization.customEmoji = guild.premium.customization.customEmoji || {};
+      guild.premium.customization.customEmoji.uploaded = publicPath;
+    }
+
+    saveGuild(guildId, guild);
+    logPremiumEvent(guildId, 'upload_customization', { type, by: req.session.user.id });
+    res.json({ success: true, url: publicPath });
+  } catch (err) {
+    console.error('Upload error:', err);
+    res.status(500).json({ error: 'Upload failed', details: err.message });
   }
 });
 

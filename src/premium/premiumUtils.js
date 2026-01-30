@@ -85,9 +85,14 @@ export function getPremiumStatus(guildId) {
  * @param {object} options - Optional billing info
  * @returns {object} Updated premium data
  */
+import branding from "./branding.js";
+
 export function setPremiumPlan(guildId, planType, options = {}) {
   const guild = loadGuild(guildId);
   const premium = guild.premium || initializePremium(guildId);
+
+  // track old plan to detect downgrades
+  const oldPlan = premium.plan;
 
   premium.plan = planType;
   premium.since = options.since || new Date().toISOString();
@@ -97,6 +102,18 @@ export function setPremiumPlan(guildId, planType, options = {}) {
 
   guild.premium = premium;
   saveGuild(guildId, guild);
+
+  // If downgraded, remove forbidden branding fields
+  const order = ["free", "starter", "pro", "elite"];
+  const oldIdx = order.indexOf(oldPlan);
+  const newIdx = order.indexOf(planType);
+  if (newIdx < oldIdx) {
+    try {
+      branding.clearGuildBrandingOnDowngrade(guildId);
+    } catch (e) {
+      console.error("Failed to clear branding on downgrade:", e?.message || e);
+    }
+  }
 
   return premium;
 }
@@ -252,17 +269,16 @@ export function setCustomBranding(guildId, branding) {
  * @param {string} guildId - Discord guild ID
  * @returns {number} Embed color
  */
-export function getEmbedColor(guildId) {
-  const guild = loadGuild(guildId);
-  const premium = guild.premium || initializePremium(guildId);
-  const status = getPremiumStatus(guildId);
+import branding from "./branding.js";
 
-  // Return custom color if set and premium
-  if (premium.customization?.embedColor && status.isPremium) {
-    return parseInt(premium.customization.embedColor.replace("#", "0x"));
+export function getEmbedColor(guildId) {
+  const status = getPremiumStatus(guildId);
+  const custom = branding.getCustomization(guildId);
+
+  if (custom?.embedColor && status.isPremium) {
+    return parseInt(custom.embedColor.replace("#", "0x"));
   }
 
-  // Return plan default color
   return status.config.color;
 }
 
@@ -272,14 +288,13 @@ export function getEmbedColor(guildId) {
  * @returns {object} Footer config
  */
 export function getEmbedFooter(guildId) {
-  const guild = loadGuild(guildId);
-  const premium = guild.premium || initializePremium(guildId);
   const status = getPremiumStatus(guildId);
+  const custom = branding.getCustomization(guildId);
 
-  if (premium.customization?.footerText && status.isPremium) {
+  if (custom?.footerText && status.isPremium) {
     return {
-      text: premium.customization.footerText,
-      iconURL: premium.customization.bannerUrl || undefined
+      text: custom.footerText,
+      iconURL: custom.bannerUrl || custom.logoUrl || undefined
     };
   }
 

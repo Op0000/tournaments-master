@@ -308,7 +308,20 @@ export async function execute(interaction) {
 
       // optional premium fields
       tournamentData.publicListing = interaction.options.getBoolean("public_listing") || false;
-      tournamentData.bannerUrl = interaction.options.getString("banner_url") || null;
+      // bannerUrl only allowed for premium plans that support banners
+      const requestedBanner = interaction.options.getString("banner_url") || null;
+      try {
+        if (requestedBanner && hasFeature(interaction.guildId, "customBranding")) {
+          tournamentData.bannerUrl = requestedBanner;
+        } else if (requestedBanner) {
+          // ignore the field safely and inform user
+          return interaction.reply({ content: "❌ Setting a banner requires Pro or higher plan.", ephemeral: true });
+        } else {
+          tournamentData.bannerUrl = null;
+        }
+      } catch (e) {
+        tournamentData.bannerUrl = null;
+      }
 
       // Create private tournament channel
       try {
@@ -418,7 +431,7 @@ export async function execute(interaction) {
         });
       }
 
-      const embed = buildTournamentEmbed(t);
+      const embed = buildTournamentEmbed(t, interaction.guildId);
 
       if (t.channelId) {
         embed.addFields({
