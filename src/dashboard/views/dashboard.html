@@ -339,6 +339,9 @@
       <button class="sidebar-item" data-section="bot-status" onclick="switchSection('bot-status')">
         <span>🤖</span> Bot Status
       </button>
+      <button class="sidebar-item" data-section="premium" onclick="switchSection('premium')">
+        <span>💎</span> Premium Plans
+      </button>
     </div>
 
     <div class="sidebar-footer">
@@ -392,6 +395,22 @@
     <section id="bot-status" class="section">
       <h2 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 2rem;">System Health</h2>
       <div id="botStatusContainer" class="grid"></div>
+    </section>
+
+    <section id="premium" class="section">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h2 style="font-size: 1.5rem; font-weight: 800;">Premium Subscription</h2>
+        <div id="currentPlanBadge" class="beta" style="background: var(--primary); color: white; padding: 0.5rem 1.5rem; font-size: 1rem;">Free Tier</div>
+      </div>
+      
+      <div id="premiumStats" class="grid" style="margin-bottom: 3rem;">
+        <!-- Filled by JS -->
+      </div>
+
+      <h3 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 1.5rem;">Available Plans</h3>
+      <div id="plansGrid" class="grid">
+        <!-- Filled by JS -->
+      </div>
     </section>
 
     <footer style="margin-top: 6rem; padding-top: 2rem; border-top: 1px solid var(--border); text-align: center; color: var(--text-secondary);">
@@ -642,15 +661,143 @@
       }
     }
 
+    async function refreshPremium() {
+      if (!currentGuildId) return;
+      try {
+        const res = await fetch(`/api/premium/status?guild=${currentGuildId}`);
+        const data = await res.json();
+        const status = data.status;
+        const config = status.config;
+
+        const badge = document.getElementById('currentPlanBadge');
+        if (badge) {
+          badge.textContent = config.displayName;
+          badge.style.background = `#${config.color.toString(16).padStart(6, '0')}`;
+        }
+
+        const statsContainer = document.getElementById('premiumStats');
+        if (statsContainer) {
+          statsContainer.innerHTML = `
+            <div class="card">
+              <div class="stat-label">Tournaments</div>
+              <div class="stat-value">${config.limits.maxActiveTournaments === null ? 'Unlimited' : config.limits.maxActiveTournaments} Max</div>
+            </div>
+            <div class="card">
+              <div class="stat-label">Players / Tourney</div>
+              <div class="stat-value">${config.limits.maxPlayersPerTournament === null ? 'Unlimited' : config.limits.maxPlayersPerTournament}</div>
+            </div>
+            <div class="card">
+              <div class="stat-label">Analytics Retention</div>
+              <div class="stat-value">${config.limits.analyticsHistoryDays ? config.limits.analyticsHistoryDays + ' Days' : 'None'}</div>
+            </div>
+          `;
+        }
+
+        const plans = [
+          { id: 'free', name: 'Free Tier', price: 'Free', features: ['3 Active Tournaments', '50 Players Max', 'Basic Analytics'] },
+          { id: 'starter', name: 'Starter Plan', price: '₹100/mo', features: ['6 Active Tournaments', '100 Players Max', '30 Days Analytics', 'Custom Embed Color'] },
+          { id: 'pro', name: 'Pro Plan', price: '₹199/mo', features: ['15 Active Tournaments', '250 Players Max', '90 Days Analytics', 'Custom Branding', 'Auto Starts'] },
+          { id: 'elite', name: 'Elite Plan', price: '₹299/mo', features: ['Unlimited Tournaments', 'Unlimited Players', 'Unlimited Analytics', 'Public Listings', 'Early Access'] }
+        ];
+
+        const grid = document.getElementById('plansGrid');
+        if (grid) {
+          grid.innerHTML = plans.map(p => `
+            <div class="card" style="border-color: ${p.id === status.plan ? 'var(--primary)' : 'var(--border)'}">
+              <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1.5rem;">
+                <h4 style="font-size: 1.25rem; font-weight: 800;">${p.name}</h4>
+                <span style="font-weight: 800; color: var(--primary);">${p.price}</span>
+              </div>
+              <ul style="list-style: none; margin-bottom: 2rem;">
+                ${p.features.map(f => `<li style="margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--text-secondary);">✅ ${f}</li>`).join('')}
+              </ul>
+              ${p.id === status.plan ? 
+                `<button class="btn btn-secondary" style="width: 100%; cursor: default;">Current Plan</button>` : 
+                `<button class="btn btn-primary" style="width: 100%;" onclick="alert('Please use /premium upgrade in Discord to switch to this plan!')">Select Plan</button>`
+              }
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        console.error("Premium fetch error:", err);
+      }
+    }
+
+    async function refreshPremium() {
+      if (!currentGuildId) return;
+      try {
+        const res = await fetch(`/api/premium/status?guild=${currentGuildId}`);
+        const data = await res.json();
+        const status = data.status;
+        const config = status.config;
+
+        const badge = document.getElementById('currentPlanBadge');
+        if (badge) {
+          badge.textContent = config.displayName;
+          badge.style.background = `#${config.color.toString(16).padStart(6, '0')}`;
+        }
+
+        const statsContainer = document.getElementById('premiumStats');
+        if (statsContainer) {
+          statsContainer.innerHTML = `
+            <div class="card">
+              <div class="stat-label">Tournaments</div>
+              <div class="stat-value">${config.limits.maxActiveTournaments === null ? 'Unlimited' : config.limits.maxActiveTournaments} Max</div>
+            </div>
+            <div class="card">
+              <div class="stat-label">Players / Tourney</div>
+              <div class="stat-value">${config.limits.maxPlayersPerTournament === null ? 'Unlimited' : config.limits.maxPlayersPerTournament}</div>
+            </div>
+            <div class="card">
+              <div class="stat-label">Analytics Retention</div>
+              <div class="stat-value">${config.limits.analyticsHistoryDays ? config.limits.analyticsHistoryDays + ' Days' : 'None'}</div>
+            </div>
+          `;
+        }
+
+        const plans = [
+          { id: 'free', name: 'Free Tier', price: 'Free', features: ['3 Active Tournaments', '50 Players Max', 'Basic Analytics'] },
+          { id: 'starter', name: 'Starter Plan', price: '₹100/mo', features: ['6 Active Tournaments', '100 Players Max', '30 Days Analytics', 'Custom Embed Color'] },
+          { id: 'pro', name: 'Pro Plan', price: '₹199/mo', features: ['15 Active Tournaments', '250 Players Max', '90 Days Analytics', 'Custom Branding', 'Auto Starts'] },
+          { id: 'elite', name: 'Elite Plan', price: '₹299/mo', features: ['Unlimited Tournaments', 'Unlimited Players', 'Unlimited Analytics', 'Public Listings', 'Early Access'] }
+        ];
+
+        const grid = document.getElementById('plansGrid');
+        if (grid) {
+          grid.innerHTML = plans.map(p => `
+            <div class="card" style="border-color: ${p.id === status.plan ? 'var(--primary)' : 'var(--border)'}">
+              <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1.5rem;">
+                <h4 style="font-size: 1.25rem; font-weight: 800;">${p.name}</h4>
+                <span style="font-weight: 800; color: var(--primary);">${p.price}</span>
+              </div>
+              <ul style="list-style: none; margin-bottom: 2rem;">
+                ${p.features.map(f => `<li style="margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--text-secondary);">✅ ${f}</li>`).join('')}
+              </ul>
+              ${p.id === status.plan ? 
+                `<button class="btn btn-secondary" style="width: 100%; cursor: default;">Current Plan</button>` : 
+                `<button class="btn btn-primary" style="width: 100%;" onclick="alert('Please use /premium upgrade in Discord to switch to this plan!')">Select Plan</button>`
+              }
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        console.error("Premium fetch error:", err);
+      }
+    }
+
     function switchSection(sectionId) {
       document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
       document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
       
-      document.getElementById(sectionId).classList.add('active');
-      document.querySelector(`[data-section="${sectionId}"]`).classList.add('active');
+      const target = document.getElementById(sectionId);
+      if (target) target.classList.add('active');
+      
+      const item = document.querySelector(`[data-section="${sectionId}"]`);
+      if (item) item.classList.add('active');
       
       if (window.innerWidth <= 1024) toggleSidebar();
 
+      if (sectionId === 'premium') refreshPremium();
       if (sectionId === 'leaderboard') refreshLeaderboard();
       if (sectionId === 'bot-status') refreshBotStatus();
     }

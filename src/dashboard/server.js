@@ -232,12 +232,12 @@ import branding from '../premium/branding.js';
 
 app.use('/uploads', express.static(path.join(__dirname, '../../data/uploads')));
 
+// Premium: Get guild premium status
 app.get('/api/premium/status', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
     const status = getPremiumStatus(guildId);
-    const guildData = loadGuild(guildId);
-    res.json({ premium: guildData.premium || {}, status });
+    res.json({ status });
   } catch (err) {
     res.status(500).json({ error: 'Failed to get premium status' });
   }
