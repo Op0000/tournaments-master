@@ -7,6 +7,7 @@ import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, But
 import { generateKey } from "../storage/premiumKeys.js";
 import { PLAN_CONFIG } from "../premium/plans.js";
 
+export const ownerOnly = true;
 const OWNER_ID = process.env.OWNER_ID;
 
 /**

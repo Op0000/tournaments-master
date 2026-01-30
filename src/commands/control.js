@@ -1,6 +1,7 @@
 
 import { SlashCommandBuilder, EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder } from "discord.js";
 
+export const ownerOnly = true;
 export const data=new SlashCommandBuilder().setName("control").setDescription("Owner control");
 
 export async function execute(i){

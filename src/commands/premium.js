@@ -186,7 +186,7 @@ async function handlePlans(interaction, guildId) {
   return interaction.reply({ embeds, ephemeral: true });
 }
 
-async function handleUpgrade(interaction, guildId) {
+export async function handleUpgrade(interaction, guildId) {
   const planType = interaction.options.getString("plan");
   const currentStatus = getPremiumStatus(guildId);
 
@@ -253,7 +253,7 @@ async function handleUpgrade(interaction, guildId) {
   }
 }
 
-async function handleDowngrade(interaction, guildId) {
+export async function handleDowngrade(interaction, guildId) {
   const currentStatus = getPremiumStatus(guildId);
 
   if (currentStatus.plan === "free") {

@@ -131,6 +131,10 @@ const COMMAND_CATEGORIES = {
         desc: "Set custom server prefix",
       },
       {
+        name: "/reload",
+        desc: "Owner: Reload commands (owner-only)",
+      }
+      {
         name: "/admin settings",
         desc: "View server settings",
       },
@@ -197,6 +201,14 @@ const COMMAND_CATEGORIES = {
         desc: "Owner: Generate premium activation key for a user",
       },
       {
+        name: "/premium-admin upgrade",
+        desc: "Owner: Upgrade a guild (testing only)",
+      },
+      {
+        name: "/premium-admin downgrade",
+        desc: "Owner: Downgrade a guild (testing only)",
+      }
+      {
         name: "/activate-key",
         desc: "Activate your premium key in this server",
       },
@@ -232,10 +244,22 @@ export const data = new SlashCommandBuilder()
 
 export async function execute(interaction) {
   const selectedCategory = interaction.options.getString("category");
+  const OWNER_GUILD_ID = process.env.OWNER_GUILD_ID || "1455234458184712285";
+  const OWNER_ID = process.env.OWNER_ID;
+  const allowOwnerView = interaction.guildId === OWNER_GUILD_ID || interaction.user.id === OWNER_ID;
 
   // If category is specified, show that category
   if (selectedCategory) {
     const category = COMMAND_CATEGORIES[selectedCategory];
+
+    // filter out owner-only commands unless allowed
+    const cmds = category.commands.filter(cmd => {
+      if (typeof cmd.desc === "string" && cmd.desc.trim().startsWith("Owner:")) {
+        return allowOwnerView;
+      }
+      return true;
+    });
+
     const categoryEmbed = new EmbedBuilder()
       .setAuthor({ name: "📖 Help" })
       .setTitle(category.name)
@@ -243,7 +267,7 @@ export async function execute(interaction) {
       .setDescription(category.description)
       .addFields({
         name: "Commands",
-        value: category.commands.map(cmd => `**${cmd.name}**\n${cmd.desc}`).join("\n\n"),
+        value: cmds.length > 0 ? cmds.map(cmd => `**${cmd.name}**\n${cmd.desc}`).join("\n\n") : "No commands available",
       })
       .setFooter({ text: "Use /help with no category to see all categories" })
       .setTimestamp();

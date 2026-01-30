@@ -6,6 +6,7 @@
 import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
 import { getKeysByOwner, getKeysByUser, deleteKey } from "../storage/premiumKeys.js";
 
+export const ownerOnly = true;
 const OWNER_ID = process.env.OWNER_ID;
 
 export const data = new SlashCommandBuilder()
