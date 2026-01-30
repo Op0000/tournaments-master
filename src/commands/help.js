@@ -133,7 +133,7 @@ const COMMAND_CATEGORIES = {
       {
         name: "/reload",
         desc: "Owner: Reload commands (owner-only)",
-      }
+      },
       {
         name: "/admin settings",
         desc: "View server settings",
@@ -207,7 +207,7 @@ const COMMAND_CATEGORIES = {
       {
         name: "/premium-admin downgrade",
         desc: "Owner: Downgrade a guild (testing only)",
-      }
+      },
       {
         name: "/activate-key",
         desc: "Activate your premium key in this server",
