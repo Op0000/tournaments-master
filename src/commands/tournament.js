@@ -256,20 +256,13 @@ export async function execute(interaction) {
       }
 
       // 🔐 PREMIUM CHECK: Max tournaments limit
-      const activeCount = Object.values(guildData.tournaments || {})
-        .filter(t => t?.lifecycle === "open" || t?.lifecycle === "started").length;
-      
-      const limitCheck = checkLimitGate(interaction.guildId, "maxActiveTournaments", activeCount);
+      const limitCheck = checkLimitGate(interaction.guildId, "maxActiveTournaments");
       if (!limitCheck.allowed) {
         const embed = createLimitExceededEmbed("maxActiveTournaments", 
           limitCheck.limit, 
           getPremiumStatus(interaction.guildId));
         return interaction.reply({ embeds: [embed], ephemeral: true });
       }
-
-      // Update usage tracking
-      incrementUsage(interaction.guildId, "tournamentsActive", 1);
-      incrementUsage(interaction.guildId, "tournamentsCreated", 1);
 
       const id = interaction.options.getString("id").trim();
       const name = interaction.options.getString("name")?.trim() || id;

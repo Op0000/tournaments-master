@@ -125,19 +125,19 @@ export function checkLimit(guildId, limitName, currentUsage = null) {
   const limit = status.config.limits[limitName];
 
   if (limit === null || limit === undefined) {
-    return { allowed: true, limit: null, usage: currentUsage, message: "No limit" };
+    return { allowed: true, limit: null, usage: currentUsage || 0, message: "No limit" };
   }
 
   const usage = currentUsage !== null ? currentUsage : getActualUsage(guildId, limitName);
 
   return {
-    allowed: usage < limit,
+    allowed: limit === 0 ? false : usage < limit,
     limit,
     usage,
-    remaining: limit - usage,
+    remaining: Math.max(0, limit - usage),
     message: `${usage}/${limit}`,
-    isWarning: usage >= limit * 0.8, // 80% threshold
-    isSoftLimit: false // Soft limits are defined elsewhere
+    isWarning: limit > 0 && usage >= limit * 0.8,
+    isSoftLimit: false
   };
 }
 
@@ -149,12 +149,17 @@ export function checkLimit(guildId, limitName, currentUsage = null) {
  */
 export function getActualUsage(guildId, limitName) {
   const guild = loadGuild(guildId);
+  const tournaments = Object.values(guild.tournaments || {});
+  
+  if (limitName === "maxActiveTournaments") {
+    return tournaments.filter(t => t?.lifecycle === "open" || t?.lifecycle === "started").length;
+  }
+
   const premium = guild.premium || initializePremium(guildId);
   const usage = premium.usageTracking?.activeUsageData || {};
 
   // Map limit names to usage tracking keys
   const usageMap = {
-    maxActiveTournaments: "tournamentsActive",
     maxTournaments: "tournamentsCreated",
     maxPlayersPerTournament: null, 
     maxTournamentGroups: null, 
@@ -164,7 +169,10 @@ export function getActualUsage(guildId, limitName) {
     maxVerificationChannels: "verificationChannels"
   };
 
-  return usage[usageMap[limitName]] || 0;
+  const key = usageMap[limitName];
+  if (!key) return 0;
+
+  return usage[key] || 0;
 }
 
 /**
