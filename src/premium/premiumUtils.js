@@ -269,7 +269,6 @@ export function setCustomBranding(guildId, branding) {
  * @param {string} guildId - Discord guild ID
  * @returns {number} Embed color
  */
-import branding from "./branding.js";
 
 export function getEmbedColor(guildId) {
   const status = getPremiumStatus(guildId);
