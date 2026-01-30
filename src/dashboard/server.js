@@ -529,6 +529,10 @@ app.get('/verify/callback', async (req, res) => {
         } catch (err) {
           console.error('Failed to record verification analytics:', err);
         }
+      }
+    } catch (e) {
+      console.error('Failed to log verification event:', e);
+    }
     res.send(`
 <!DOCTYPE html>
 <html lang="en">
