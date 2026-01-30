@@ -25,6 +25,7 @@ import {
   checkLimitWithSoftFail
 } from "../premium/featureGates.js";
 import { getPremiumStatus, hasFeature, canUseAutomation, logPremiumEvent } from "../premium/premiumUtils.js";
+import analyticsUtil from "../utils/analytics.js";
 
 /* =======================
    COMMAND DEFINITION
@@ -342,6 +343,13 @@ export async function execute(interaction) {
       guildData.tournaments[id] = tournamentData;
       saveGuild(interaction.guildId, guildData);
 
+      // Best-effort analytics: record tournament creation for time-series analytics
+      try {
+        analyticsUtil.recordEvent(interaction.guildId, "tournament_created", { userId: interaction.user.id });
+      } catch (e) {
+        console.error("analytics.recordEvent failed (create command):", e);
+      }
+
       const embed = createEmbed()
         .setTitle("✅ Tournament Created")
         .setColor(0x57f287)
@@ -516,6 +524,13 @@ export async function execute(interaction) {
 
   saveGuild(interaction.guildId, guildData);
 
+  // Record player join in analytics (best-effort)
+  try {
+    analyticsUtil.recordEvent(interaction.guildId, "player_joined", { userId: interaction.user.id });
+  } catch (e) {
+    console.error("analytics.recordEvent failed (join command):", e);
+  }
+
   // Grant access to tournament channel
   if (t.channelId) {
     try {
@@ -609,8 +624,21 @@ export async function execute(interaction) {
 
       await interaction.deferReply();
 
-      t.players = t.players.filter(p => p !== interaction.user.id);
-      saveGuild(interaction.guildId, guildData);
+// Remove user entries (support both legacy string list and new object list)
+  t.players = t.players.filter(p => {
+    if (typeof p === 'string') return p !== interaction.user.id;
+    if (p && typeof p === 'object' && p.userId) return p.userId !== interaction.user.id;
+    return true;
+  });
+
+  saveGuild(interaction.guildId, guildData);
+
+  // Analytics: player left
+  try {
+    analyticsUtil.recordEvent(interaction.guildId, "player_left", { userId: interaction.user.id });
+  } catch (e) {
+    console.error("analytics.recordEvent failed (leave command):", e);
+  }
 
       // Revoke access to tournament channel
       if (t.channelId) {
@@ -809,6 +837,13 @@ export async function execute(interaction) {
         t.startedAt = new Date().toISOString();
         saveGuild(interaction.guildId, guildData);
 
+        // Analytics: tournament started
+        try {
+          analyticsUtil.recordEvent(interaction.guildId, "tournament_started", { tournamentId: t.id });
+        } catch (e) {
+          console.error("analytics.recordEvent failed (start command):", e);
+        }
+
         // Log premium event
         logPremiumEvent(interaction.guildId, "tournament_started", {
           id: t.id,
@@ -855,6 +890,13 @@ export async function execute(interaction) {
         t.lifecycle = "ended";
         t.endedAt = new Date().toISOString();
         saveGuild(interaction.guildId, guildData);
+
+        // Analytics: tournament ended
+        try {
+          analyticsUtil.recordEvent(interaction.guildId, "tournament_ended", { tournamentId: t.id });
+        } catch (e) {
+          console.error("analytics.recordEvent failed (end command):", e);
+        }
 
         // Log premium event
         logPremiumEvent(interaction.guildId, "tournament_ended", {

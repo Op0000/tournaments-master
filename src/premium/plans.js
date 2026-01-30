@@ -24,10 +24,11 @@ export const PLAN_CONFIG = {
       maxActiveTournaments: 3,
       maxPlayersPerTournament: 50,
       maxVerificationRoles: 1,
-      analyticsHistoryDays: null, // None
+      analyticsHistoryDays: 7, // Basic short-term history for Free tier
       maxCustomRoles: 0,
       storageGB: 0.5
     },
+
 
     features: {
       // Core features
@@ -51,7 +52,7 @@ export const PLAN_CONFIG = {
       advancedVerification: false, // Only 1 verification role
       
       // Analytics & Data
-      basicAnalytics: false,
+      basicAnalytics: true,
       detailedAnalytics: false,
       csvExport: false,
       dashboardAccess: true, // Basic dashboard only

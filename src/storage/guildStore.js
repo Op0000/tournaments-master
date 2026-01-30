@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import analyticsUtil from "../utils/analytics.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, "../../data");
@@ -145,6 +146,14 @@ export function createTournament(guildId, tournamentData) {
   data.tournaments[tournamentId].archived = false;
 
   saveGuild(guildId, data);
+
+  // Best-effort analytics: non-blocking and read-only to tournaments state
+  try {
+    analyticsUtil.recordEvent(guildId, "tournament_created", { userId: data.tournaments[tournamentId].organizerId });
+  } catch (e) {
+    console.error("analytics.recordEvent failed (createTournament):", e);
+  }
+
   return data.tournaments[tournamentId];
 }
 
@@ -161,6 +170,7 @@ export function updateTournament(guildId, tournamentId, updates) {
 
   if (!tournament) return null;
 
+  const prevLifecycle = tournament.lifecycle;
   Object.assign(tournament, updates);
 
   if (updates.lifecycle === "started" && !tournament.startedAt) {
@@ -171,6 +181,17 @@ export function updateTournament(guildId, tournamentId, updates) {
   }
 
   saveGuild(guildId, data);
+
+  // Emit analytics for lifecycle transitions (best-effort, non-blocking)
+  try {
+    if (prevLifecycle !== updates.lifecycle) {
+      if (updates.lifecycle === "started") analyticsUtil.recordEvent(guildId, "tournament_started", {});
+      if (updates.lifecycle === "ended") analyticsUtil.recordEvent(guildId, "tournament_ended", {});
+    }
+  } catch (e) {
+    console.error("analytics.recordEvent failed (updateTournament):", e);
+  }
+
   return tournament;
 }
 
@@ -210,6 +231,14 @@ export function addPlayerToTournament(guildId, tournamentId, userId) {
 
   tournament.players.push(userId);
   saveGuild(guildId, data);
+
+  // Record analytics (best-effort)
+  try {
+    analyticsUtil.recordEvent(guildId, "player_joined", { userId });
+  } catch (e) {
+    console.error("analytics.recordEvent failed (addPlayerToTournament):", e);
+  }
+
   return true;
 }
 
@@ -231,6 +260,14 @@ export function removePlayerFromTournament(guildId, tournamentId, userId) {
 
   if (tournament.players.length < initialLength) {
     saveGuild(guildId, data);
+
+    // Record analytics (best-effort)
+    try {
+      analyticsUtil.recordEvent(guildId, "player_left", { userId });
+    } catch (e) {
+      console.error("analytics.recordEvent failed (removePlayerFromTournament):", e);
+    }
+
     return true;
   }
 

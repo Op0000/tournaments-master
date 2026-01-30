@@ -13,6 +13,7 @@ import {
   updateTournamentInfo
 } from "../utils/tournamentChannel.js";
 import { markUserVerified, isUserVerified } from "../storage/verifiedUsers.js";
+import analyticsUtil from "../utils/analytics.js";
 
 const COMMAND_CATEGORIES = {
   tournament: {
@@ -171,6 +172,13 @@ export async function handleButtons(interaction) {
       .setTimestamp();
 
     await interaction.reply({ embeds: [embed], ephemeral: true });
+
+    // Analytics: record verification for guild (non-blocking)
+    try {
+      analyticsUtil.recordEvent(interaction.guildId, "verification", { userId: interaction.user.id });
+    } catch (e) {
+      console.error("analytics.recordEvent failed (verify_button):", e);
+    }
   }
 
   /* ===== HELP MENU INTERACTIONS ===== */

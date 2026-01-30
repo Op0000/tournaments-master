@@ -5,6 +5,7 @@
 
 import { loadGuild, saveGuild } from "../storage/guildStore.js";
 import { hasFeature, getPremiumStatus } from "./premiumUtils.js";
+import analyticsUtil from "../utils/analytics.js";
 
 /**
  * Log an analytics event
@@ -17,6 +18,18 @@ export function logAnalyticsEvent(guildId, eventType, data = {}) {
     return; // Analytics not enabled for this guild
   }
 
+  // Map direct events to aggregated time-series analytics
+  const mapping = new Set(["tournament_created", "player_joined", "player_left", "tournament_started", "tournament_ended", "verification"]);
+  try {
+    if (mapping.has(eventType)) {
+      // best-effort, non-blocking
+      analyticsUtil.recordEvent(guildId, eventType, { userId: data.userId });
+    }
+  } catch (e) {
+    console.error("Failed to record time-series analytics event:", e);
+  }
+
+  // Backward-compatible event log (premium event timeline) stored in guild file
   const guild = loadGuild(guildId);
   const premium = guild.premium || {};
 
@@ -29,6 +42,8 @@ export function logAnalyticsEvent(guildId, eventType, data = {}) {
   }
 
   if (!premium.analytics.enabled) {
+    // do not store event timeline if analytics isn't enabled
+    guild.premium = premium;
     return;
   }
 
@@ -61,36 +76,65 @@ export function logAnalyticsEvent(guildId, eventType, data = {}) {
  * @returns {object} Analytics report
  */
 export function getAnalyticsReport(guildId, period = "7d") {
-  const guild = loadGuild(guildId);
-  const premium = guild.premium || {};
-
   if (!hasFeature(guildId, "basicAnalytics")) {
     return { error: "Analytics not available on your plan" };
   }
 
-  const events = premium.analyticsEvents || [];
+  // Prefer the optimized time-series store (utils/analytics.js)
+  try {
+    const summary = analyticsUtil.getSummary(guildId);
 
-  // Filter by period
-  const periodMs = getPeriodMs(period);
-  const cutoffDate = new Date(Date.now() - periodMs);
-  const filteredEvents = events.filter(e => new Date(e.timestamp) > cutoffDate);
+    // Convert period into cutoff and filter series
+    const periodMs = getPeriodMs(period);
+    const cutoff = period === 'all' ? new Date(0) : new Date(Date.now() - periodMs);
 
-  // Generate report
-  const report = {
-    period,
-    startDate: cutoffDate.toISOString(),
-    endDate: new Date().toISOString(),
-    totalEvents: filteredEvents.length,
-    eventsByType: aggregateEventsByType(filteredEvents),
-    eventTimeline: createTimeline(filteredEvents, period),
-    summary: generateSummary(filteredEvents),
-    metadata: {
-      generatedAt: new Date().toISOString(),
-      plan: getPremiumStatus(guildId).plan
-    }
-  };
+    const series = (summary.series || []).filter(s => new Date(s.date) >= cutoff);
 
-  return report;
+    const totals = {
+      tournamentsCreated: series.reduce((s, x) => s + (x.tournamentsCreated || 0), 0),
+      playersJoined: series.reduce((s, x) => s + (x.playersJoined || 0), 0),
+      playersLeft: series.reduce((s, x) => s + (x.playersLeft || 0), 0),
+      verifications: series.reduce((s, x) => s + (x.verifications || 0), 0),
+      activeUsers: series.reduce((s, x) => s + (x.uniqueUsers || 0), 0)
+    };
+
+    return {
+      period,
+      startDate: series.length ? series[0].date : new Date().toISOString(),
+      endDate: series.length ? series[series.length - 1].date : new Date().toISOString(),
+      totals,
+      series,
+      metadata: {
+        generatedAt: new Date().toISOString(),
+        plan: getPremiumStatus(guildId).plan
+      }
+    };
+  } catch (e) {
+    console.error("Failed to generate analytics report using time-series store:", e);
+    // Fallback to historical premium events if available
+    const guild = loadGuild(guildId);
+    const events = guild.premium?.analyticsEvents || [];
+
+    const periodMs = getPeriodMs(period);
+    const cutoffDate = new Date(Date.now() - periodMs);
+    const filteredEvents = events.filter(e => new Date(e.timestamp) > cutoffDate);
+
+    const report = {
+      period,
+      startDate: cutoffDate.toISOString(),
+      endDate: new Date().toISOString(),
+      totalEvents: filteredEvents.length,
+      eventsByType: aggregateEventsByType(filteredEvents),
+      eventTimeline: createTimeline(filteredEvents, period),
+      summary: generateSummary(filteredEvents),
+      metadata: {
+        generatedAt: new Date().toISOString(),
+        plan: getPremiumStatus(guildId).plan
+      }
+    };
+
+    return report;
+  }
 }
 
 /**
@@ -241,7 +285,7 @@ export function getUsageAnalytics(guildId) {
 export function getAdvancedReport(guildId) {
   const status = getPremiumStatus(guildId);
 
-  if (!status.config.features.advancedReports) {
+  if (!status.config.features.detailedAnalytics) {
     return { error: "Advanced reports require Pro plan or higher" };
   }
 

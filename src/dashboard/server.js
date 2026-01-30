@@ -44,6 +44,7 @@ import {
 } from '../utils/tournamentChannel.js';
 import { getPremiumStatus } from '../premium/premiumUtils.js';
 import { getAnalyticsReport, exportAnalyticsCSV, exportAnalyticsJSON, getAdvancedReport } from '../premium/analytics.js';
+import analyticsUtil from '../utils/analytics.js';
 import { logPremiumEvent } from '../premium/premiumUtils.js';
 import { archiveTournament, getArchivedTournaments } from '../storage/guildStore.js';
 
@@ -521,11 +522,13 @@ app.get('/verify/callback', async (req, res) => {
           userId: userRes.data.id,
           username: userRes.data.username
         });
-      }
-    } catch (e) {
-      console.error('Failed to log verification event:', e);
-    }
 
+        // Also update analytics time-series store (non-blocking)
+        try {
+          analyticsUtil.recordEvent(tokenData.guildId, 'verification', { userId: userRes.data.id });
+        } catch (err) {
+          console.error('Failed to record verification analytics:', err);
+        }
     res.send(`
 <!DOCTYPE html>
 <html lang="en">
