@@ -154,10 +154,11 @@ export function getActualUsage(guildId, limitName) {
 
   // Map limit names to usage tracking keys
   const usageMap = {
+    maxActiveTournaments: "tournamentsActive",
     maxTournaments: "tournamentsCreated",
-    maxPlayersPerTournament: null, // Per-tournament, need to calculate
-    maxTournamentGroups: null, // Per-tournament
-    maxTournamentRules: null, // Per-tournament
+    maxPlayersPerTournament: null, 
+    maxTournamentGroups: null, 
+    maxTournamentRules: null, 
     maxScheduledTournaments: "scheduledCount",
     maxCustomRoles: "customRolesCount",
     maxVerificationChannels: "verificationChannels"

@@ -345,11 +345,7 @@ async function handleLimits(interaction, guildId) {
   const config = status.config;
 
   const limitNames = Object.keys(config.limits);
-  const limitChecks = limitNames.map(name => ({
-    name,
-    check: checkLimit(guildId, name)
-  }));
-
+  
   const embed = new EmbedBuilder()
     .setColor(status.config.color)
     .setTitle(`${status.config.displayName} - Limits & Usage`)
@@ -357,6 +353,7 @@ async function handleLimits(interaction, guildId) {
 
   const limitDisplay = limitNames
     .map(name => {
+      // Calculate usage inside the loop for accuracy
       const check = checkLimit(guildId, name);
       const statusIcon =
         check.allowed && !check.isWarning
@@ -371,10 +368,10 @@ async function handleLimits(interaction, guildId) {
         .trim();
 
       if (check.limit === null || check.limit === 999) {
-        return `${statusIcon} ${displayName}: Unlimited`;
+        return `${statusIcon} **${displayName}**: Unlimited`;
       }
 
-      return `${statusIcon} ${displayName}: ${check.message}`;
+      return `${statusIcon} **${displayName}**: ${check.usage}/${check.limit}`;
     })
     .join("\n");
 

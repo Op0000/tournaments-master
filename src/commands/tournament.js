@@ -267,12 +267,9 @@ export async function execute(interaction) {
         return interaction.reply({ embeds: [embed], ephemeral: true });
       }
 
-      // Soft limit warning
-      const softCheck = checkLimitWithSoftFail(interaction.guildId, "maxActiveTournaments", activeCount);
-      let softLimitWarning = null;
-      if (softCheck.warning) {
-        softLimitWarning = softCheck.warning;
-      }
+      // Update usage tracking
+      incrementUsage(interaction.guildId, "tournamentsActive", 1);
+      incrementUsage(interaction.guildId, "tournamentsCreated", 1);
 
       const id = interaction.options.getString("id").trim();
       const name = interaction.options.getString("name")?.trim() || id;
