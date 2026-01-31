@@ -380,11 +380,33 @@ app.post('/api/tournaments/:id/archive', requireAuth, requireGuildAccess, (req, 
   }
 });
 
-app.get('/api/tournaments/:id', requireAuth, requireGuildAccess, (req, res) => {
+app.get('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, res) => {
   const { guild: guildId } = req.query;
   const { id } = req.params;
   const t = getTournament(guildId, id);
   if (!t) return res.status(404).json({ error: "Tournament not found" });
+
+  // Enrich trigger info with display name when possible
+  try {
+    const client = app.get('discordClient');
+    const last = t.lastTriggeredBy;
+    if (last && last.id && client) {
+      const guild = client.guilds.cache.get(guildId);
+      if (guild) {
+        try {
+          const member = await guild.members.fetch(last.id).catch(() => null);
+          if (member) {
+            t.lastTriggeredBy.displayName = member.user.username || `${member.user.tag}`;
+          }
+        } catch (e) {
+          // ignore failures
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Failed to enrich trigger info:', err);
+  }
+
   res.json(t);
 });
 
@@ -395,11 +417,56 @@ app.post('/api/tournaments', requireAuth, requireGuildAccess, (req, res) => {
   res.json(t);
 });
 
-app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, (req, res) => {
+app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, res) => {
   const { guild: guildId } = req.query;
   const { id } = req.params;
+  const existing = getTournament(guildId, id);
+
+  // Handle automation scheduling quota and premium gates
+  try {
+    if (req.body?.automation) {
+      const { automation } = req.body;
+
+      // If attempting to set a startAt where none existed, check scheduled limits
+      if (automation.startAt && !(existing?.automation?.startAt)) {
+        const { checkLimitGate } = await import('../premium/featureGates.js');
+        const limitCheck = checkLimitGate(guildId, 'maxScheduledTournaments');
+        if (!limitCheck.allowed) {
+          return res.status(400).json({ error: limitCheck.message });
+        }
+      }
+
+      // If toggling automation enabled=true and guild lacks automation features, reject
+      if (automation.enabled) {
+        const { canUseAutomation, logPremiumEvent } = await import('../premium/premiumUtils.js');
+        if (!canUseAutomation(guildId, 'autoStartTournaments') && !canUseAutomation(guildId, 'autoEndTournaments')) {
+          return res.status(400).json({ error: 'Automation requires an eligible premium plan' });
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Automation validation error:', err);
+  }
+
   const t = updateTournament(guildId, id, req.body);
   if (!t) return res.status(404).json({ error: "Tournament not found" });
+
+  // Adjust scheduled usage tracking when startAt is added/removed by dashboard
+  try {
+    const prev = existing?.automation?.startAt;
+    const nowVal = t?.automation?.startAt;
+    if (!prev && nowVal) {
+      const { incrementUsage } = await import('../premium/premiumUtils.js');
+      incrementUsage(guildId, 'scheduledCount', 1);
+    }
+    if (prev && !nowVal) {
+      const { incrementUsage } = await import('../premium/premiumUtils.js');
+      incrementUsage(guildId, 'scheduledCount', -1);
+    }
+  } catch (err) {
+    console.error('Failed to update scheduledCount usage:', err);
+  }
+
   res.json(t);
 });
 

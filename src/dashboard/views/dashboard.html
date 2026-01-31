@@ -558,6 +558,11 @@
               <input type="number" id="editGroups" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
             </div>
           </div>
+
+          <div style="margin-bottom: 1.5rem;">
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Last Trigger</label>
+            <div id="lastTriggerInfo" style="padding: 0.75rem; background: rgba(255,255,255,0.02); border-radius: 0.75rem; color: var(--text-secondary);">No triggers yet</div>
+          </div>
           <div style="margin-bottom: 1.5rem;">
             <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Description</label>
             <textarea id="editDescription" rows="3" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem; font-family: inherit; resize: none;"></textarea>
@@ -938,6 +943,22 @@
         document.getElementById('editStatus').value = t.lifecycle || 'open';
         
         renderPlayersList(t.players);
+
+        // Render last trigger info
+        const last = t.lastTriggeredBy;
+        const triggerEl = document.getElementById('lastTriggerInfo');
+        if (last && triggerEl) {
+          const when = last.at ? ` • ${new Date(last.at).toLocaleString()}` : '';
+          if (last.type === 'admin') {
+            triggerEl.innerHTML = `${last.id ? `<span style="font-weight:800">Admin: <span style="font-family: monospace">${last.id}</span></span>` : 'Admin'} • ${last.reason || 'manual'}${when}`;
+          } else if (last.type === 'player') {
+            triggerEl.innerHTML = `${last.id ? `<span style="font-weight:800">Player: <span style="font-family: monospace">${last.id}</span></span>` : 'Player'} • ${last.reason || 'player action'}${when}`;
+          } else {
+            triggerEl.innerHTML = `Automation • ${last.reason || 'scheduled'}${when}`;
+          }
+        } else if (triggerEl) {
+          triggerEl.innerHTML = 'No triggers yet';
+        }
         
         document.getElementById('manageModal').classList.add('active');
         switchTab('manage-edit');

@@ -137,6 +137,28 @@ export function buildTournamentEmbed(tournament, guildId) {
     });
   }
 
+  // Show last triggerer information if available
+  if (tournament.lastTriggeredBy) {
+    const t = tournament.lastTriggeredBy;
+    let label = "Trigger";
+    let value = "Unknown";
+
+    if (t.type === "admin") {
+      value = `${t.id ? `<@${t.id}>` : 'Admin'} • ${t.reason || 'manual'}`;
+    } else if (t.type === "player") {
+      value = `${t.id ? `<@${t.id}>` : 'Player'} • ${t.reason || 'player action'}`;
+    } else {
+      value = `Automation • ${t.reason || 'scheduled'}`;
+    }
+
+    if (t.at) {
+      const ts = Math.floor(new Date(t.at).getTime() / 1000);
+      value += ` • <t:${ts}:R>`;
+    }
+
+    embed.addFields({ name: `🔔 Last Trigger`, value, inline: false });
+  }
+
   // images: tournament.bannerUrl (per tournament) falls back to guild banner/logo
   const custom = branding.getCustomization(guildId) || {};
   const imageUrl = tournament.bannerUrl || custom.bannerUrl || custom.logoUrl || null;

@@ -61,6 +61,14 @@ client.once("ready", async () => {
   setInterval(() => {
     cleanupExpiredTokens();
   }, 5 * 60 * 1000);
+
+  // Start tournament automation scheduler (non-blocking background job)
+  try {
+    const { startScheduler } = await import("./utils/tournamentScheduler.js");
+    startScheduler(client);
+  } catch (e) {
+    console.error("Failed to start tournament scheduler:", e);
+  }
 });
 
 client.on("guildCreate", async (guild) => {
@@ -105,6 +113,7 @@ client.on('messageCreate', async message => {
 
 process.on("SIGTERM", async () => {
   console.log("SIGTERM (host restart)");
+  try { const { stopScheduler } = await import("./utils/tournamentScheduler.js"); stopScheduler(); } catch (e) { }
   markRestart();
   await sendShutdownNotice(client, "Restarting", true);
   process.exit(0);
@@ -112,6 +121,7 @@ process.on("SIGTERM", async () => {
 
 process.on("SIGINT", async () => {
   console.log("SIGINT (manual restart)");
+  try { const { stopScheduler } = await import("./utils/tournamentScheduler.js"); stopScheduler(); } catch (e) { }
   markRestart();
   await sendShutdownNotice(client, "Restarting", true);
   process.exit(0);

@@ -137,7 +137,16 @@ export function createTournament(guildId, tournamentData) {
     createdAt: new Date().toISOString(),
     startedAt: null,
     endedAt: null,
-    prize: tournamentData.prize || ""
+    prize: tournamentData.prize || "",
+    // automation defaults
+    automation: {
+      enabled: tournamentData.automation?.enabled || false,
+      startAt: tournamentData.automation?.startAt || null,
+      startWhenPlayers: tournamentData.automation?.startWhenPlayers || null,
+      startWhenFull: tournamentData.automation?.startWhenFull || false,
+      endAt: tournamentData.automation?.endAt || null,
+      endAfterMinutes: tournamentData.automation?.endAfterMinutes || null
+    }
   };
 
   // optional fields for premium features
@@ -204,7 +213,20 @@ export function updateTournament(guildId, tournamentId, updates) {
 export function deleteTournament(guildId, tournamentId) {
   const data = loadGuild(guildId);
 
-  if (!data.tournaments?.[tournamentId]) return false;
+  const tournament = data.tournaments?.[tournamentId];
+  if (!tournament) return false;
+
+  // If it had a scheduled start, decrement scheduled usage tracking safely
+  try {
+    if (tournament.automation?.startAt) {
+      import("../premium/premiumUtils.js").then(m => m.incrementUsage(guildId, "scheduledCount", -1)).catch(e => {
+        console.error("Failed to decrement scheduledCount on delete:", e);
+      });
+    }
+  } catch (e) {
+    // Best-effort; don't fail delete on tracking error
+    console.error("Failed to update scheduledCount on delete:", e);
+  }
 
   delete data.tournaments[tournamentId];
   saveGuild(guildId, data);

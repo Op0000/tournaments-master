@@ -24,7 +24,7 @@ import {
   createLimitExceededEmbed,
   checkLimitWithSoftFail
 } from "../premium/featureGates.js";
-import { getPremiumStatus, hasFeature, canUseAutomation, logPremiumEvent } from "../premium/premiumUtils.js";
+import { getPremiumStatus, hasFeature, canUseAutomation, logPremiumEvent, incrementUsage } from "../premium/premiumUtils.js";
 import analyticsUtil from "../utils/analytics.js";
 
 /* =======================
@@ -72,6 +72,46 @@ export const data = new SlashCommandBuilder()
       .addStringOption(o =>
         o.setName("prize")
           .setDescription("Prize pool or rewards")
+      )
+      // Automation options (optional, premium features)
+      .addBooleanOption(o =>
+        o.setName("automation_enabled")
+          .setDescription("Enable automation for this tournament (requires premium)")
+      )
+      .addStringOption(o =>
+        o.setName("start_at")
+          .setDescription("ISO start time / timestamp (e.g., 2026-01-01T20:00:00Z)")
+      )
+      .addBooleanOption(o =>
+        o.setName("start_when_full")
+          .setDescription("Automatically start when tournament becomes full")
+      )
+      .addIntegerOption(o =>
+        o.setName("start_when_players")
+          .setDescription("Automatically start when player count reaches this number")
+          .setMinValue(0)
+      )
+      .addStringOption(o =>
+        o.setName("end_at")
+          .setDescription("ISO end time / timestamp")
+      )
+      .addIntegerOption(o =>
+        o.setName("end_after_minutes")
+          .setDescription("Automatically end X minutes after the tournament starts")
+          .setMinValue(0)
+      )
+  )
+  .addSubcommand(s =>
+    s.setName("list")
+      .setDescription("List all tournaments")
+      .addStringOption(o =>
+        o.setName("filter")
+          .setDescription("Filter by status")
+          .addChoices(
+            { name: "Open", value: "open" },
+            { name: "Started", value: "started" },
+            { name: "Ended", value: "ended" }
+          )
       )
   )
 
@@ -171,7 +211,8 @@ export const data = new SlashCommandBuilder()
             { name: "Set Max Slots", value: "slots" },
             { name: "Set Groups", value: "groups" },
             { name: "Start Tournament", value: "start" },
-            { name: "End Tournament", value: "end" }
+            { name: "End Tournament", value: "end" },
+            { name: "Show Triggerer", value: "triggerer" }
           )
       )
       .addUserOption(o =>
@@ -224,11 +265,47 @@ export const data = new SlashCommandBuilder()
             { name: "Reset to Default", value: "reset" }
           )
       )
+  )
+  .addSubcommand(s =>
+    s.setName("automation")
+      .setDescription("Configure tournament automation (admin only, premium)")
       .addStringOption(o =>
-        o.setName("rules")
-          .setDescription("Rules separated by | (e.g., Rule 1|Rule 2|Rule 3)")
+        o.setName("id")
+          .setDescription("Tournament ID")
+          .setRequired(true)
+      )
+      .addBooleanOption(o =>
+        o.setName("enabled")
+          .setDescription("Enable or disable automation for this tournament")
+      )
+      .addStringOption(o =>
+        o.setName("start_at")
+          .setDescription("ISO start time (e.g., 2026-01-01T20:00:00Z)")
+      )
+      .addBooleanOption(o =>
+        o.setName("start_when_full")
+          .setDescription("Start when max slots are filled")
+      )
+      .addIntegerOption(o =>
+        o.setName("start_when_players")
+          .setDescription("Start when player count reaches this number")
+      )
+      .addStringOption(o =>
+        o.setName("end_at")
+          .setDescription("ISO end time")
+      )
+      .addIntegerOption(o =>
+        o.setName("end_after_minutes")
+          .setDescription("Automatically end X minutes after start")
+      )
+      .addBooleanOption(o =>
+        o.setName("clear")
+          .setDescription("Clear automation settings for this tournament")
       )
   );
+
+// Automation command handler will be processed in the main execute flow
+
 
 /* =======================
    EXECUTION
@@ -304,11 +381,55 @@ export async function execute(interaction) {
         channelId: null,
         infoMessageId: null,
         rulesMessageId: null,
-        organizerId: interaction.user.id
+        organizerId: interaction.user.id,
+        automation: {
+          enabled: false,
+          startAt: null,
+          startWhenPlayers: null,
+          startWhenFull: false,
+          endAt: null,
+          endAfterMinutes: null
+        }
       };
 
       // optional premium fields
       tournamentData.publicListing = interaction.options.getBoolean("public_listing") || false;
+
+      // Automation options (premium gated)
+      const automationEnabled = interaction.options.getBoolean("automation_enabled");
+      const createStartAt = interaction.options.getString("start_at");
+      const createStartWhenFull = interaction.options.getBoolean("start_when_full");
+      const createStartWhenPlayers = interaction.options.getInteger("start_when_players");
+      const createEndAt = interaction.options.getString("end_at");
+      const createEndAfterMinutes = interaction.options.getInteger("end_after_minutes");
+
+      if (automationEnabled || createStartAt || createStartWhenFull || createStartWhenPlayers || createEndAt || createEndAfterMinutes) {
+        // Check automation permission
+        const automationGate = checkAutomationGate(interaction.guildId, "autoStartTournaments");
+        if (!automationGate.allowed) {
+          return interaction.reply({ content: automationGate.message, ephemeral: true });
+        }
+
+        // If scheduling a start time, check scheduled limits
+        if (createStartAt) {
+          const scheduleLimit = checkLimitGate(interaction.guildId, "maxScheduledTournaments");
+          if (!scheduleLimit.allowed) {
+            return interaction.reply({ content: scheduleLimit.message, ephemeral: true });
+          }
+          // increment scheduled usage tracking
+          try { incrementUsage(interaction.guildId, "scheduledCount", 1); } catch (e) {}
+        }
+
+        tournamentData.automation = {
+          enabled: !!automationEnabled,
+          startAt: createStartAt || null,
+          startWhenPlayers: createStartWhenPlayers || null,
+          startWhenFull: !!createStartWhenFull,
+          endAt: createEndAt || null,
+          endAfterMinutes: createEndAfterMinutes || null
+        };
+      }
+
       // bannerUrl only allowed for premium plans that support banners
       const requestedBanner = interaction.options.getString("banner_url") || null;
       try {
@@ -558,6 +679,18 @@ export async function execute(interaction) {
     }
   }
 
+  // Check automation triggers (start when full or threshold)
+  try {
+    if (t.automation && t.automation.enabled) {
+      // If start when full or player threshold configured, attempt immediate start
+      const sched = await import("../utils/tournamentScheduler.js");
+      // Attempt to start - scheduler will no-op if conditions not met
+      await sched.default._tryStart(interaction.guildId, t, interaction.client, "player_join", interaction.user.id);
+    }
+  } catch (e) {
+    console.error("Failed to trigger automation on join:", e);
+  }
+
   const embed = createEmbed()
     .setTitle("✅ Joined Tournament")
     .setColor(0x57f287)
@@ -717,6 +850,20 @@ export async function execute(interaction) {
         return interaction.reply({ embeds: [embed] });
       }
 
+      if (action === 'triggerer') {
+        const lt = t.lastTriggeredBy;
+        if (!lt) {
+          return interaction.reply({ content: `ℹ️ No trigger information available for **${t.name}**.`, ephemeral: true });
+        }
+
+        let msg = '';
+        if (lt.type === 'admin') msg = `🔧 **Last Trigger**: Admin ${lt.id ? `<@${lt.id}>` : ''} • ${lt.reason || 'manual'}${lt.at ? ` • <t:${Math.floor(new Date(lt.at).getTime()/1000)}:R>` : ''}`;
+        else if (lt.type === 'player') msg = `🎮 **Last Trigger**: Player ${lt.id ? `<@${lt.id}>` : ''} • ${lt.reason || 'player action'}${lt.at ? ` • <t:${Math.floor(new Date(lt.at).getTime()/1000)}:R>` : ''}`;
+        else msg = `🤖 **Last Trigger**: Automation • ${lt.reason || 'scheduled'}${lt.at ? ` • <t:${Math.floor(new Date(lt.at).getTime()/1000)}:R>` : ''}`;
+
+        return interaction.reply({ content: msg, ephemeral: true });
+      }
+
       /* ---- Kick Player ---- */
       if (action === "kick") {
         const user = interaction.options.getUser("user");
@@ -835,6 +982,12 @@ export async function execute(interaction) {
 
         t.lifecycle = "started";
         t.startedAt = new Date().toISOString();
+        t.lastTriggeredBy = {
+          type: "admin",
+          id: interaction.user.id,
+          reason: "manual_start",
+          at: t.startedAt
+        };
         saveGuild(interaction.guildId, guildData);
 
         // Analytics: tournament started
@@ -847,7 +1000,8 @@ export async function execute(interaction) {
         // Log premium event
         logPremiumEvent(interaction.guildId, "tournament_started", {
           id: t.id,
-          players: t.players.length
+          players: t.players.length,
+          by: interaction.user.id
         });
 
         // Update channel and send announcement
@@ -889,6 +1043,12 @@ export async function execute(interaction) {
 
         t.lifecycle = "ended";
         t.endedAt = new Date().toISOString();
+        t.lastTriggeredBy = {
+          type: "admin",
+          id: interaction.user.id,
+          reason: "manual_end",
+          at: t.endedAt
+        };
         saveGuild(interaction.guildId, guildData);
 
         // Analytics: tournament ended
@@ -902,7 +1062,8 @@ export async function execute(interaction) {
         logPremiumEvent(interaction.guildId, "tournament_ended", {
           id: t.id,
           players: t.players.length,
-          duration: t.startedAt ? Math.round((Date.now() - new Date(t.startedAt).getTime()) / 1000 / 60) : 0
+          duration: t.startedAt ? Math.round((Date.now() - new Date(t.startedAt).getTime()) / 1000 / 60) : 0,
+          by: interaction.user.id
         });
 
         // Update channel and send announcement
@@ -1091,6 +1252,92 @@ export async function execute(interaction) {
 
         return interaction.reply({ embeds: [embed] });
       }
+    }
+
+    /* ---------- AUTOMATION ---------- */
+    if (sub === "automation") {
+      if (!interaction.member?.permissions.has(PermissionFlagsBits.ManageGuild)) {
+        return interaction.reply({ content: "❌ Admin only. You need `Manage Guild` permission.", ephemeral: true });
+      }
+
+      const id = interaction.options.getString("id").trim();
+      const t = guildData.tournaments[id];
+      if (!t) {
+        return interaction.reply({ content: `❌ Tournament **${id}** not found.`, ephemeral: true });
+      }
+
+      const clear = interaction.options.getBoolean("clear");
+      const requestedEnabled = interaction.options.getBoolean("enabled");
+      const startAt = interaction.options.getString("start_at");
+      const startWhenFull = interaction.options.getBoolean("start_when_full");
+      const startWhenPlayers = interaction.options.getInteger("start_when_players");
+      const endAt = interaction.options.getString("end_at");
+      const endAfterMinutes = interaction.options.getInteger("end_after_minutes");
+
+      // Initialize automation object
+      t.automation = t.automation || { enabled: false };
+
+      // Clear automation settings
+      if (clear) {
+        const hadSchedule = !!t.automation.startAt;
+        if (hadSchedule) {
+          try { incrementUsage(interaction.guildId, "scheduledCount", -1); } catch (e) {}
+        }
+
+        t.automation = { enabled: false };
+        saveGuild(interaction.guildId, guildData);
+        logPremiumEvent(interaction.guildId, "automation_cleared", { id });
+        return interaction.reply({ content: `✅ Automation cleared for **${t.name}**.`, ephemeral: true });
+      }
+
+      // Handle enabling/disabling
+      if (requestedEnabled !== null) {
+        if (requestedEnabled && !canUseAutomation(interaction.guildId, "autoStartTournaments") && !canUseAutomation(interaction.guildId, "autoEndTournaments")) {
+          const gate = checkAutomationGate(interaction.guildId, "autoStartTournaments");
+          return interaction.reply({ content: gate.message, ephemeral: true });
+        }
+
+        // If enabling and scheduling a start_at, check scheduled limits
+        if (requestedEnabled && startAt) {
+          const limitCheck = checkLimitGate(interaction.guildId, "maxScheduledTournaments");
+          if (!limitCheck.allowed) {
+            return interaction.reply({ content: limitCheck.message, ephemeral: true });
+          }
+          // increment scheduled count only if previously not scheduled
+          if (!t.automation || !t.automation.startAt) {
+            try { incrementUsage(interaction.guildId, "scheduledCount", 1); } catch (e) {}
+          }
+        }
+
+        t.automation.enabled = requestedEnabled;
+      }
+
+      // Update times and thresholds (no validation beyond parseability)
+      if (startAt !== null && startAt !== undefined) t.automation.startAt = startAt || null;
+      if (startWhenFull !== null && startWhenFull !== undefined) t.automation.startWhenFull = !!startWhenFull;
+      if (startWhenPlayers !== null && startWhenPlayers !== undefined) t.automation.startWhenPlayers = startWhenPlayers || null;
+      if (endAt !== null && endAt !== undefined) t.automation.endAt = endAt || null;
+      if (endAfterMinutes !== null && endAfterMinutes !== undefined) t.automation.endAfterMinutes = endAfterMinutes || null;
+
+      saveGuild(interaction.guildId, guildData);
+      logPremiumEvent(interaction.guildId, "automation_updated", { id, automation: t.automation });
+
+      // If enabling and should start immediately (e.g., past startAt or full), attempt to trigger it now
+      try {
+        if (t.automation && t.automation.enabled) {
+          const sched = await import("../utils/tournamentScheduler.js");
+          await sched.default._tryStart(interaction.guildId, t, interaction.client, "admin_config");
+        }
+      } catch (e) {
+        console.error("Failed to trigger automation after update:", e);
+      }
+
+      if (t.automation.startWhenPlayers) embed.addFields({ name: "Start When Players", value: `${t.automation.startWhenPlayers}`, inline: true });
+      if (t.automation.startWhenFull) embed.addFields({ name: "Start When Full", value: `${t.automation.startWhenFull ? "Yes" : "No"}`, inline: true });
+      if (t.automation.endAt) embed.addFields({ name: "End At", value: t.automation.endAt, inline: true });
+      if (t.automation.endAfterMinutes) embed.addFields({ name: "End After (min)", value: `${t.automation.endAfterMinutes}`, inline: true });
+
+      return interaction.reply({ embeds: [embed], ephemeral: true });
     }
   } catch (error) {
     console.error("Tournament command error:", error);
