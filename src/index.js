@@ -41,7 +41,7 @@ client.on("interactionCreate", async (i) => {
     console.error("Interaction error:", e);
     try {
       if (!i.replied && !i.deferred) {
-        await i.reply({ content: "❌ Interaction failed.", ephemeral: true });
+        await i.reply({ content: "❌ Interaction failed.", flags: 1 << 6 });
       } else if (i.deferred && !i.replied) {
         await i.editReply({ content: "❌ Interaction failed." });
       }

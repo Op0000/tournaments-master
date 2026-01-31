@@ -46,7 +46,7 @@ export async function execute(interaction) {
     if (interaction.user.id !== OWNER_ID) {
       return interaction.reply({
         content: "❌ Only the bot owner can manage premium keys.",
-        ephemeral: true
+        flags: 1 << 6
       });
     }
 
@@ -60,7 +60,7 @@ export async function execute(interaction) {
       case "delete":
         return handleDelete(interaction);
       default:
-        return interaction.reply({ content: "Unknown subcommand.", ephemeral: true });
+        return interaction.reply({ content: "Unknown subcommand.", flags: 1 << 6 });
     }
   } catch (error) {
     console.error("Error in managekeys command:", error);

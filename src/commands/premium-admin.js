@@ -15,9 +15,9 @@ export async function execute(interaction) {
   try {
     if (sub === "upgrade") return handleUpgrade(interaction, guildId);
     if (sub === "downgrade") return handleDowngrade(interaction, guildId);
-    return interaction.reply({ content: "Unknown subcommand.", ephemeral: true });
+    return interaction.reply({ content: "Unknown subcommand.", flags: 1 << 6 });
   } catch (err) {
     console.error("Premium-admin error:", err);
-    return interaction.reply({ content: "❌ An error occurred.", ephemeral: true });
+    return interaction.reply({ content: "❌ An error occurred.", flags: 1 << 6 });
   }
 }

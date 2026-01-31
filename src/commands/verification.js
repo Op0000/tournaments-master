@@ -49,7 +49,7 @@ export async function execute(interaction) {
   /* VERIFY LINK (USER)        */
   /* ========================= */
   if (sub === 'link') {
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply({ flags: 1 << 6 });
 
     const userId = interaction.user.id;
     const username = interaction.user.username;

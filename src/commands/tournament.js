@@ -1242,13 +1242,13 @@ export async function execute(interaction) {
     /* ---------- AUTOMATION ---------- */
     if (sub === "automation") {
       if (!interaction.member?.permissions.has(PermissionFlagsBits.ManageGuild)) {
-        return interaction.reply({ content: "❌ Admin only. You need `Manage Guild` permission.", ephemeral: true });
+        return interaction.reply({ content: "❌ Admin only. You need `Manage Guild` permission.", flags: 1 << 6 });
       }
 
       const id = interaction.options.getString("id").trim();
       const t = guildData.tournaments[id];
       if (!t) {
-        return interaction.reply({ content: `❌ Tournament **${id}** not found.`, ephemeral: true });
+        return interaction.reply({ content: `❌ Tournament **${id}** not found.`, flags: 1 << 6 });
       }
 
       const clear = interaction.options.getBoolean("clear");
@@ -1262,6 +1262,11 @@ export async function execute(interaction) {
       // Initialize automation object
       t.automation = t.automation || { enabled: false };
 
+      // Prepare response embed
+      const embed = createEmbed()
+        .setTitle(`Automation - ${t.name}`)
+        .addFields({ name: "Enabled", value: t.automation.enabled ? "✅ Enabled" : "❌ Disabled", inline: true });
+
       // Clear automation settings
       if (clear) {
         const hadSchedule = !!t.automation.startAt;
@@ -1272,21 +1277,21 @@ export async function execute(interaction) {
         t.automation = { enabled: false };
         saveGuild(interaction.guildId, guildData);
         logPremiumEvent(interaction.guildId, "automation_cleared", { id });
-        return interaction.reply({ content: `✅ Automation cleared for **${t.name}**.`, ephemeral: true });
+        return interaction.reply({ content: `✅ Automation cleared for **${t.name}**.`, flags: 1 << 6 });
       }
 
       // Handle enabling/disabling
       if (requestedEnabled !== null) {
         if (requestedEnabled && !canUseAutomation(interaction.guildId, "autoStartTournaments") && !canUseAutomation(interaction.guildId, "autoEndTournaments")) {
           const gate = checkAutomationGate(interaction.guildId, "autoStartTournaments");
-          return interaction.reply({ content: gate.message, ephemeral: true });
+          return interaction.reply({ content: gate.message, flags: 1 << 6 });
         }
 
         // If enabling and scheduling a start_at, check scheduled limits
         if (requestedEnabled && startAt) {
           const limitCheck = checkLimitGate(interaction.guildId, "maxScheduledTournaments");
           if (!limitCheck.allowed) {
-            return interaction.reply({ content: limitCheck.message, ephemeral: true });
+            return interaction.reply({ content: limitCheck.message, flags: 1 << 6 });
           }
           // increment scheduled count only if previously not scheduled
           if (!t.automation || !t.automation.startAt) {
@@ -1317,12 +1322,13 @@ export async function execute(interaction) {
         console.error("Failed to trigger automation after update:", e);
       }
 
+      // Add runtime details to the embed
       if (t.automation.startWhenPlayers) embed.addFields({ name: "Start When Players", value: `${t.automation.startWhenPlayers}`, inline: true });
       if (t.automation.startWhenFull) embed.addFields({ name: "Start When Full", value: `${t.automation.startWhenFull ? "Yes" : "No"}`, inline: true });
       if (t.automation.endAt) embed.addFields({ name: "End At", value: t.automation.endAt, inline: true });
       if (t.automation.endAfterMinutes) embed.addFields({ name: "End After (min)", value: `${t.automation.endAfterMinutes}`, inline: true });
 
-      return interaction.reply({ embeds: [embed], ephemeral: true });
+      return interaction.reply({ embeds: [embed], flags: 1 << 6 });
     }
   } catch (error) {
     console.error("Tournament command error:", error);

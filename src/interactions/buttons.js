@@ -186,7 +186,7 @@ export async function handleButtons(interaction) {
     const category = interaction.values?.[0];
     if (!category || !COMMAND_CATEGORIES[category]) {
       if (!interaction.replied && !interaction.deferred) {
-        await interaction.reply({ content: "❌ Category not found.", ephemeral: true });
+        await interaction.reply({ content: "❌ Category not found.", flags: 1 << 6 });
       }
       return;
     }
@@ -466,7 +466,7 @@ export async function handleButtons(interaction) {
     }
 
     // Defer as channel operations may take time
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply({ flags: 1 << 6 });
 
     // Add player
     if (!t.players) t.players = [];
