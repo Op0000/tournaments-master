@@ -27,9 +27,20 @@ export async function handleModals(interaction) {
     const mode = interaction.fields.getTextInputValue("mode").trim().toLowerCase();
     const teammatesRaw = (interaction.fields.getTextInputValue("teammates") || "").trim();
 
+    // Password field may not exist in the modal if the tournament is not password-protected
+    let pass = null;
+    try { pass = interaction.fields.getTextInputValue("pass").trim(); } catch (e) { pass = null; }
+
     const teammates = teammatesRaw
       ? teammatesRaw.split(",").map(t => t.trim()).filter(Boolean)
       : [];
+
+    // If tournament has a password set, validate it
+    if (t && t.pass) {
+      if (!pass || pass !== t.pass) {
+        return interaction.reply({ content: "❌ Incorrect or missing tournament password.", ephemeral: true });
+      }
+    }
 
     // Check if already registered (support legacy string list and new object list)
     if (t.players && t.players.some(p => (typeof p === 'string' ? p === interaction.user.id : p && p.userId === interaction.user.id))) {

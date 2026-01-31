@@ -503,12 +503,25 @@ export async function handleButtons(interaction) {
         .setMaxLength(200)
         .setRequired(false);
 
+      const passInput = new TextInputBuilder()
+        .setCustomId('pass')
+        .setLabel('Tournament Password (if required)')
+        .setStyle(TextInputStyle.Short)
+        .setMaxLength(200)
+        .setRequired(false);
+
       const row1 = new ActionRowBuilder().addComponents(ingameInput);
       const row2 = new ActionRowBuilder().addComponents(rankInput);
       const row3 = new ActionRowBuilder().addComponents(modeInput);
       const row4 = new ActionRowBuilder().addComponents(teammatesInput);
 
-      await interaction.showModal(modal.addComponents(row1, row2, row3, row4));
+      // If tournament is password protected, include the password field in the modal
+      if (t.pass) {
+        const row5 = new ActionRowBuilder().addComponents(passInput);
+        await interaction.showModal(modal.addComponents(row1, row2, row3, row4, row5));
+      } else {
+        await interaction.showModal(modal.addComponents(row1, row2, row3, row4));
+      }
     } catch (err) {
       console.error('Failed to show join modal:', err);
       return interaction.reply({ content: '❌ Failed to open join form. Try again later.', ephemeral: true });

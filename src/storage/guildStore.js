@@ -138,6 +138,9 @@ export function createTournament(guildId, tournamentData) {
     startedAt: null,
     endedAt: null,
     prize: tournamentData.prize || "",
+    // Entry settings
+    isPaid: tournamentData.isPaid || false,
+    pass: tournamentData.pass || null,
     // automation defaults
     automation: {
       enabled: tournamentData.automation?.enabled || false,

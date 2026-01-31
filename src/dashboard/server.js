@@ -40,7 +40,8 @@ import {
   createTournamentChannel,
   grantPlayerAccess,
   revokePlayerAccess,
-  updateTournamentInfo
+  updateTournamentInfo,
+  sendTournamentAnnouncement
 } from '../utils/tournamentChannel.js';
 import { getPremiumStatus } from '../premium/premiumUtils.js';
 import { getAnalyticsReport, exportAnalyticsCSV, exportAnalyticsJSON, getAdvancedReport } from '../premium/analytics.js';
@@ -609,6 +610,45 @@ app.delete('/api/tournaments/:id/players/:userId', requireAuth, requireGuildAcce
   const success = removePlayerFromTournament(guildId, id, userId);
   if (!success) return res.status(400).json({ error: "Failed to remove player" });
   res.json(getTournament(guildId, id));
+});
+
+// Share tournament password with channel and players (admin action)
+app.post('/api/tournaments/:id/share-pass', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const t = getTournament(guildId, id);
+  if (!t) return res.status(404).json({ error: 'Tournament not found' });
+
+  if (!t.pass) return res.status(400).json({ error: 'No password set for this tournament' });
+
+  try {
+    const client = app.get('discordClient');
+    // Announce in tournament channel if available
+    if (t.channelId) {
+      await sendTournamentAnnouncement(client.guilds.cache.get(guildId), t.channelId, `🔐 **Tournament Password for ${t.name}:**\n\n**Password:** \`${t.pass}\``, 'info');
+    }
+
+    // Attempt DMs
+    if (t.players && t.players.length) {
+      for (const p of t.players) {
+        try {
+          const userId = typeof p === 'string' ? p : (p && p.userId) ? p.userId : null;
+          if (!userId) continue;
+          const user = await client.users.fetch(userId);
+          if (user) {
+            await user.send({ content: `🔐 **Password for ${t.name}:** \`${t.pass}\`\nJoin the tournament channel: ${t.channelId ? `<#${t.channelId}>` : 'N/A'}` });
+          }
+        } catch (err) {
+          // ignore errors (no DM permission etc.)
+        }
+      }
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Share password error:', err);
+    res.status(500).json({ error: 'Failed to share password' });
+  }
 });
 
 /* -------------------- */

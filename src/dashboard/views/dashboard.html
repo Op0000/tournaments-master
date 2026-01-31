@@ -530,6 +530,14 @@
           <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Description</label>
           <textarea id="description" rows="3" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem; font-family: inherit; resize: none;"></textarea>
         </div>
+        <div style="margin-bottom: 1.5rem; display: flex; gap: 1rem; align-items: center;">
+          <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Is Entry Paid?</label>
+          <input type="checkbox" id="isPaid" style="transform: scale(1.2); margin-left: 0.5rem;" />
+        </div>
+        <div style="margin-bottom: 1.5rem;">
+          <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Entry Password (optional)</label>
+          <input type="text" id="tournamentPass" placeholder="Optional password required for joins" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+        </div>
         <div style="margin-bottom: 2rem;">
           <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Rules (One per line)</label>
           <textarea id="rules" rows="4" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem; font-family: inherit; resize: none;"></textarea>
@@ -583,6 +591,18 @@
             <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Description</label>
             <textarea id="editDescription" rows="3" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem; font-family: inherit; resize: none;"></textarea>
           </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+            <div>
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Paid Entry</label>
+              <input type="checkbox" id="editIsPaid" style="transform: scale(1.2);" />
+            </div>
+            <div>
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Entry Password</label>
+              <input type="text" id="editPass" placeholder="Optional password" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+            </div>
+          </div>
+
           <div style="margin-bottom: 2rem;">
             <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Rules (One per line)</label>
             <textarea id="editRules" rows="4" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem; font-family: inherit; resize: none;"></textarea>
@@ -609,8 +629,12 @@
           </select>
           <button class="btn btn-secondary" onclick="updateStatus()" style="width: 100%; margin-top: 1rem;">Update Status</button>
         </div>
-        <div style="border-top: 1px solid var(--border); padding-top: 2rem;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem;">
+          <button class="btn btn-secondary" onclick="sharePassword()" style="width: 100%;">🔐 Share Password</button>
           <button class="btn" style="background: var(--danger); color: white; width: 100%;" onclick="confirmDelete()">Delete Tournament</button>
+        </div>
+        <div style="border-top: 1px solid var(--border); padding-top: 0.5rem;">
+          <div style="font-size: 0.9rem; color: var(--text-secondary);">Share Password will post the tournament password into the tournament channel (if available) and attempt to DM registered players.</div>
         </div>
       </div>
 
@@ -921,13 +945,15 @@
       const groups = parseInt(document.getElementById('groupsCount').value) || 0;
       const prize = document.getElementById('prize').value;
       const description = document.getElementById('description').value;
+      const isPaid = !!document.getElementById('isPaid').checked;
+      const pass = document.getElementById('tournamentPass').value || null;
       const rules = document.getElementById('rules').value.split('\n').filter(r => r.trim());
 
       try {
         const res = await fetch(`/api/tournaments?guild=${currentGuildId}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id, name, maxSlots, groups, prize, description, rules })
+          body: JSON.stringify({ id, name, maxSlots, groups, prize, description, rules, isPaid, pass })
         });
         if (!res.ok) throw new Error('Failed to create tournament');
         closeModal('tournamentModal');
@@ -958,6 +984,8 @@
         document.getElementById('editDescription').value = t.description || '';
         document.getElementById('editRules').value = (t.rules || []).join('\n');
         document.getElementById('editStatus').value = t.lifecycle || 'open';
+        document.getElementById('editIsPaid').checked = !!t.isPaid;
+        document.getElementById('editPass').value = t.pass || '';
         
         renderPlayersList(t.players);
 
@@ -984,6 +1012,17 @@
       }
     }
 
+    async function sharePassword() {
+      if (!currentTournament) return;
+      try {
+        const res = await fetch(`/api/tournaments/${currentTournament.id}/share-pass?guild=${currentGuildId}`, { method: 'POST' });
+        if (!res.ok) throw new Error('Failed to share password');
+        showAlert('Password shared successfully!', 'success');
+      } catch (err) {
+        showAlert(err.message || 'Failed to share password', 'error');
+      }
+    }
+
     function renderPlayersList(players) {
       const list = document.getElementById('playersList');
       if (players.length === 0) {
@@ -1006,7 +1045,9 @@
         groups: parseInt(document.getElementById('editGroups').value) || 0,
         prize: document.getElementById('editPrize').value,
         description: document.getElementById('editDescription').value,
-        rules: document.getElementById('editRules').value.split('\n').filter(r => r.trim())
+        rules: document.getElementById('editRules').value.split('\n').filter(r => r.trim()),
+        isPaid: !!document.getElementById('editIsPaid').checked,
+        pass: document.getElementById('editPass').value || null
       };
       
       try {
@@ -1146,7 +1187,7 @@
         container.innerHTML = list.map(t => `
           <div class="tournament-item">
             <div>
-              <div style="font-weight: 800; font-size: 1.1rem;">${t.name || t.id}</div>
+              <div style="font-weight: 800; font-size: 1.1rem;">${t.name || t.id} ${t.pass ? '🔒' : ''} ${t.isPaid ? '💰' : ''}</div>
               <div style="font-size: 0.875rem; color: var(--text-secondary);">${t.id} • ${t.players.length} Players</div>
             </div>
             <button class="btn btn-secondary btn-small" onclick="openManageModal('${t.id}')">Manage</button>
@@ -1268,7 +1309,13 @@
       } catch (err) {}
     }
 
-    function openCreateModal() { document.getElementById('tournamentModal').classList.add('active'); }
+    function openCreateModal() { 
+      // Reset form fields to defaults when opening create modal
+      document.getElementById('tournamentForm').reset();
+      document.getElementById('isPaid').checked = false;
+      document.getElementById('tournamentPass').value = '';
+      document.getElementById('tournamentModal').classList.add('active');
+    }
     function closeModal(id) { document.getElementById(id).classList.remove('active'); }
 
     function showAlert(msg, type) {

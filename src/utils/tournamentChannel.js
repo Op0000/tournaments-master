@@ -119,7 +119,9 @@ export function buildTournamentEmbed(tournament, guildId) {
       { name: "👥 Players", value: `${tournament.players?.length || 0}/${tournament.maxSlots === 0 ? "∞" : tournament.maxSlots}`, inline: true },
       { name: "🎯 Groups", value: `${tournament.groups || "N/A"}`, inline: true },
       { name: "🏅 Prize", value: tournament.prize || "TBA", inline: true },
-      { name: "📅 Created", value: tournament.createdAt ? `<t:${Math.floor(new Date(tournament.createdAt).getTime() / 1000)}:R>` : "Unknown", inline: true }
+      { name: "� Paid Entry", value: tournament.isPaid ? "Yes" : "No", inline: true },
+      { name: "🔒 Password Protected", value: tournament.pass ? "Yes" : "No", inline: true },
+      { name: "�📅 Created", value: tournament.createdAt ? `<t:${Math.floor(new Date(tournament.createdAt).getTime() / 1000)}:R>` : "Unknown", inline: true }
     )
     .setFooter(footer)
     .setTimestamp();

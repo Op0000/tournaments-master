@@ -166,6 +166,12 @@ export const data = new SlashCommandBuilder()
         .setDescription("Teammates (comma separated, if any)")
         .setRequired(false)
     )
+    .addStringOption(opt =>
+      opt
+        .setName("pass")
+        .setDescription("Tournament password (if required)")
+        .setRequired(false)
+    )
    )
   .addSubcommand(s =>
     s.setName("leave")
@@ -197,7 +203,8 @@ export const data = new SlashCommandBuilder()
             { name: "Set Groups", value: "groups" },
             { name: "Start Tournament", value: "start" },
             { name: "End Tournament", value: "end" },
-            { name: "Show Triggerer", value: "triggerer" }
+            { name: "Show Triggerer", value: "triggerer" },
+            { name: "Share Password", value: "sharepass" }
           )
       )
       .addUserOption(o =>
@@ -208,6 +215,17 @@ export const data = new SlashCommandBuilder()
         o.setName("number")
           .setDescription("Value for slots/groups")
           .setMinValue(0)
+      )
+      // Optional room info when starting a tournament
+      .addStringOption(o =>
+        o.setName("room_id")
+          .setDescription("Optional room/room ID to post when starting")
+          .setRequired(false)
+      )
+      .addStringOption(o =>
+        o.setName("room_pass")
+          .setDescription("Optional room password to post when starting")
+          .setRequired(false)
       )
   )
 
@@ -379,6 +397,10 @@ export async function execute(interaction) {
 
       // optional premium fields
       tournamentData.publicListing = interaction.options.getBoolean("public_listing") || false;
+
+      // Entry settings
+      tournamentData.isPaid = interaction.options.getBoolean("is_paid") || false;
+      tournamentData.pass = interaction.options.getString("pass") || null;
 
       // Automation options (premium gated)
       const automationEnabled = interaction.options.getBoolean("automation_enabled");
@@ -570,7 +592,16 @@ export async function execute(interaction) {
     ? teammatesRaw.split(",").map(t => t.trim()).filter(Boolean)
     : [];
 
+  const passProvided = interaction.options.getString("pass")?.trim();
+
   const t = guildData.tournaments[id];
+
+  // If tournament has a password set, validate it
+  if (t && t.pass) {
+    if (!passProvided || passProvided !== t.pass) {
+      return interaction.reply({ content: "❌ Incorrect or missing tournament password.", ephemeral: true });
+    }
+  }
 
   if (!t) {
     return interaction.reply({
@@ -856,6 +887,50 @@ export async function execute(interaction) {
         return interaction.reply({ content: msg, ephemeral: true });
       }
 
+      /* ---- Share Password ---- */
+      if (action === 'sharepass') {
+        if (!t.pass) {
+          return interaction.reply({ content: `❌ No password set for **${t.name}**.`, ephemeral: true });
+        }
+
+        await interaction.deferReply();
+
+        const passMsg = `🔐 **Tournament Password** for **${t.name}**:\n\n**Password:** \`${t.pass}\``;
+
+        // Send to tournament channel if available
+        if (t.channelId) {
+          try {
+            await sendTournamentAnnouncement(interaction.guild, t.channelId, passMsg, 'info');
+          } catch (err) {
+            console.error('Failed to announce password in channel:', err);
+          }
+        }
+
+        // Attempt to DM each registered player (best-effort)
+        if (t.players && t.players.length) {
+          for (const p of t.players) {
+            try {
+              const userId = typeof p === 'string' ? p : (p && p.userId) ? p.userId : null;
+              if (!userId) continue;
+              const user = await interaction.client.users.fetch(userId);
+              if (user) {
+                await user.send({ content: `🔐 **Password for ${t.name}:** \`${t.pass}\`\nJoin the tournament channel: ${t.channelId ? `<#${t.channelId}>` : 'N/A'}` });
+              }
+            } catch (err) {
+              // ignore DM errors
+            }
+          }
+        }
+
+        const confirm = createEmbed()
+          .setTitle('🔐 Password Shared')
+          .setColor(0x57f287)
+          .setDescription(`Password for **${t.name}** has been sent to the tournament channel and DM'd to registered players.`)
+          .setTimestamp();
+
+        return interaction.editReply({ embeds: [confirm] });
+      }
+
       /* ---- Kick Player ---- */
       if (action === "kick") {
         const user = interaction.options.getUser("user");
@@ -976,6 +1051,10 @@ export async function execute(interaction) {
         const canAutoStart = canUseAutomation(interaction.guildId, "autoStartTournaments");
         const automationNote = canAutoStart ? " (Automation available on premium)" : "";
 
+          // Optional room information supplied by organizer
+        const roomId = interaction.options.getString("room_id");
+        const roomPass = interaction.options.getString("room_pass");
+
         await interaction.deferReply();
 
         t.lifecycle = "started";
@@ -1007,10 +1086,16 @@ export async function execute(interaction) {
           if (t.infoMessageId) {
             await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
           }
+
+          // Build announcement message including optional room info
+          let annMsg = `🎮 **The tournament has officially started!**\n\nGood luck to all ${t.players?.length || 0} participants!`;
+          if (roomId) annMsg += `\n\n**Room ID:** \`${roomId}\``;
+          if (roomPass) annMsg += `\n**Password:** \`${roomPass}\``;
+
           await sendTournamentAnnouncement(
             interaction.guild,
             t.channelId,
-            `🎮 **The tournament has officially started!**\n\nGood luck to all ${t.players?.length || 0} participants!`,
+            annMsg,
             "success"
           );
         }
@@ -1024,6 +1109,10 @@ export async function execute(interaction) {
             { name: "Players", value: (t.players?.length || 0).toString(), inline: true }
           )
           .setTimestamp();
+
+        // Add room details to admin feedback embed when provided
+        if (roomId) embed.addFields({ name: "Room ID", value: roomId, inline: true });
+        if (roomPass) embed.addFields({ name: "Password", value: `\`${roomPass}\``, inline: true });
 
         return interaction.editReply({ embeds: [embed] });
       }
