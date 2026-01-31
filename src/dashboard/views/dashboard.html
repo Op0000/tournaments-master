@@ -336,6 +336,9 @@
       <button class="sidebar-item" data-section="leaderboard" onclick="switchSection('leaderboard')">
         <span>🏅</span> Leaderboard
       </button>
+      <button class="sidebar-item" data-section="analytics" onclick="switchSection('analytics')">
+        <span>📊</span> Analytics
+      </button>
       <button class="sidebar-item" data-section="bot-status" onclick="switchSection('bot-status')">
         <span>🤖</span> Bot Status
       </button>
@@ -390,6 +393,42 @@
     <section id="leaderboard" class="section">
       <h2 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 2rem;">Global Leaderboard</h2>
       <div id="leaderboardContainer" class="card"></div>
+    </section>
+
+    <section id="analytics" class="section">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h2 style="font-size: 1.5rem; font-weight: 800;">Analytics Dashboard</h2>
+        <div style="display: flex; gap: 0.75rem;">
+          <select id="analyticsPeriod" class="btn btn-secondary" onchange="refreshAnalytics()">
+            <option value="24h">Last 24 Hours</option>
+            <option value="7d" selected>Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+          </param>
+          <button class="btn btn-secondary" onclick="exportAnalytics('csv')">Export CSV</button>
+        </div>
+      </div>
+      
+      <div id="analyticsStats" class="grid" style="margin-bottom: 3rem;">
+        <div class="card">
+          <div class="stat-label">Tournaments</div>
+          <div id="stat-tournaments" class="stat-value">0</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Players Joined</div>
+          <div id="stat-players" class="stat-value">0</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Verifications</div>
+          <div id="stat-verifications" class="stat-value">0</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1.5rem;">Activity Overview</h3>
+        <div id="analyticsChart" style="height: 300px; display: flex; align-items: flex-end; gap: 10px; padding-bottom: 20px;">
+          <!-- Simple CSS bars for activity -->
+        </div>
+      </div>
     </section>
 
     <section id="bot-status" class="section">
@@ -785,6 +824,55 @@
       }
     }
 
+    async function refreshAnalytics() {
+      if (!currentGuildId) return;
+      const period = document.getElementById('analyticsPeriod').value;
+      const chart = document.getElementById('analyticsChart');
+      chart.innerHTML = '<p style="width: 100%; text-align: center; color: var(--text-secondary);">Loading analytics...</p>';
+      
+      try {
+        const res = await fetch(`/api/analytics/report?guild=${currentGuildId}&period=${period}`);
+        const data = await res.json();
+        
+        if (data.error) {
+          document.getElementById('analyticsStats').innerHTML = `<div class="card" style="grid-column: 1/-1; text-align: center; color: var(--danger); font-weight: 600;">${data.error}</div>`;
+          chart.innerHTML = '';
+          return;
+        }
+
+        document.getElementById('stat-tournaments').textContent = data.totals?.tournamentsCreated || 0;
+        document.getElementById('stat-players').textContent = data.totals?.playersJoined || 0;
+        document.getElementById('stat-verifications').textContent = data.totals?.verifications || 0;
+
+        if (data.series && data.series.length > 0) {
+          const max = Math.max(...data.series.map(s => 
+            (s.tournamentsCreated || 0) + (s.playersJoined || 0) + (s.verifications || 0)
+          ), 1);
+          
+          chart.innerHTML = data.series.map(s => {
+            const val = (s.tournamentsCreated || 0) + (s.playersJoined || 0) + (s.verifications || 0);
+            const height = (val / max) * 100;
+            const tooltip = `${s.date}\nTournaments: ${s.tournamentsCreated}\nPlayers: ${s.playersJoined}\nVerifications: ${s.verifications}`;
+            return `
+              <div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative;" title="${tooltip}">
+                <div style="background: linear-gradient(to top, var(--primary), var(--secondary)); height: ${Math.max(height, 2)}%; border-radius: 4px; transition: height 0.3s ease;"></div>
+                <div style="font-size: 0.6rem; color: var(--text-secondary); text-align: center; margin-top: 5px; transform: rotate(-45deg); white-space: nowrap;">${s.date.split('-').slice(1).join('/')}</div>
+              </div>`;
+          }).join('');
+        } else {
+          chart.innerHTML = '<p style="width: 100%; text-align: center; color: var(--text-secondary);">No activity recorded for this period</p>';
+        }
+      } catch (err) {
+        console.error("Analytics fetch error:", err);
+        chart.innerHTML = '<p style="width: 100%; text-align: center; color: var(--danger);">Failed to load analytics data</p>';
+      }
+    }
+
+    async function exportAnalytics(type) {
+      if (!currentGuildId) return;
+      window.open(`/api/premium/export?guild=${currentGuildId}&type=${type}`, '_blank');
+    }
+
     function switchSection(sectionId) {
       document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
       document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
@@ -798,6 +886,7 @@
       if (window.innerWidth <= 1024) toggleSidebar();
 
       if (sectionId === 'premium') refreshPremium();
+      if (sectionId === 'analytics') refreshAnalytics();
       if (sectionId === 'leaderboard') refreshLeaderboard();
       if (sectionId === 'bot-status') refreshBotStatus();
     }

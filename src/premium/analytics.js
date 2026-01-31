@@ -401,7 +401,7 @@ function getPeriodMs(period) {
     "24h": 24 * 60 * 60 * 1000,
     "7d": 7 * 24 * 60 * 60 * 1000,
     "30d": 30 * 24 * 60 * 60 * 1000,
-    all: Infinity
+    "all": Infinity
   };
   return periods[period] || periods["7d"];
 }

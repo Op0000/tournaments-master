@@ -650,9 +650,7 @@ app.get('/verify/callback', async (req, res) => {
   }
 });
 
-/* -------------------- */
-/* START DASHBOARD     */
-/* -------------------- */
+// Ready Notif
 export function startDashboard(client, port = 9016) {
   app.set('discordClient', client);
   app.listen(port, "0.0.0.0", () => {
