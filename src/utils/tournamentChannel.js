@@ -128,7 +128,12 @@ export function buildTournamentEmbed(tournament, guildId) {
   if (tournament.players && tournament.players.length > 0) {
     const playerList = tournament.players
       .slice(0, 15)
-      .map((id, i) => `${i + 1}. <@${id}>`)
+      .map((p, i) => {
+        if (!p) return `${i + 1}. Unknown`;
+        if (typeof p === 'string') return `${i + 1}. <@${p}>`;
+        const teammatesText = p.teammates && p.teammates.length ? ` • ${p.teammates.join(', ')}` : '';
+        return `${i + 1}. <@${p.userId}> — \`${p.ingameId || '—'}\` • ${p.rank || '—'} • ${p.mode ? p.mode.toUpperCase() : '—'}${teammatesText}`;
+      })
       .join("\n");
     
     embed.addFields({

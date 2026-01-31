@@ -5,6 +5,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { Client, Collection, GatewayIntentBits, EmbedBuilder } from "discord.js";
 import { handleButtons } from "./interactions/buttons.js";
+import { handleModals } from "./interactions/modals.js";
 import { startStatusSystem, sendShutdownNotice } from "./utils/statusNotifier.js";
 import { markRestart } from "./utils/statusNotifier.js";
 import { startDashboard } from "./dashboard/server.js";
@@ -36,6 +37,8 @@ client.on("interactionCreate", async (i) => {
       if (c) await c.execute(i);
     } else if (i.isButton() || i.isStringSelectMenu()) {
       await handleButtons(i);
+    } else if (i.isModalSubmit()) {
+      await handleModals(i);
     }
   } catch (e) {
     console.error("Interaction error:", e);

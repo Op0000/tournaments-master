@@ -245,12 +245,14 @@ export function addPlayerToTournament(guildId, tournamentId, userId) {
   const tournament = data.tournaments?.[tournamentId];
 
   if (!tournament) return false;
-  if (tournament.players.includes(userId)) return false;
+  // Support legacy string entries and new object entries
+  if (tournament.players.some(p => (typeof p === 'string' ? p === userId : p && p.userId === userId))) return false;
 
   if (tournament.maxSlots && tournament.players.length >= tournament.maxSlots) {
     return false; // Tournament full
   }
 
+  // Preserve legacy behaviour for this helper by adding a string ID if called
   tournament.players.push(userId);
   saveGuild(guildId, data);
 
@@ -278,7 +280,11 @@ export function removePlayerFromTournament(guildId, tournamentId, userId) {
   if (!tournament) return false;
 
   const initialLength = tournament.players.length;
-  tournament.players = tournament.players.filter(id => id !== userId);
+  tournament.players = tournament.players.filter(p => {
+    if (typeof p === 'string') return p !== userId;
+    if (p && typeof p === 'object' && p.userId) return p.userId !== userId;
+    return true;
+  });
 
   if (tournament.players.length < initialLength) {
     saveGuild(guildId, data);

@@ -733,7 +733,7 @@ export async function execute(interaction) {
         });
       }
 
-      if (!t.players || !t.players.includes(interaction.user.id)) {
+      if (!t.players || !t.players.some(p => (typeof p === 'string' ? p === interaction.user.id : p && p.userId === interaction.user.id))) {
         return interaction.reply({
           content: `❌ You are not registered for **${t.name}**.`,
           ephemeral: true,
@@ -821,7 +821,14 @@ export async function execute(interaction) {
 
         const playerList = t.players
           .slice(0, 25)
-          .map((id, i) => `${i + 1}. <@${id}>`)
+          .map((p, i) => {
+            // Support legacy string list and new object list
+            if (!p) return `${i + 1}. Unknown`;
+            if (typeof p === 'string') return `${i + 1}. <@${p}>`;
+
+            const teammatesText = p.teammates && p.teammates.length ? p.teammates.join(", ") : "—";
+            return `${i + 1}. <@${p.userId}> — \`${p.ingameId || '—'}\` • ${p.rank || '—'} • ${p.mode ? p.mode.toUpperCase() : '—'}${p.teammates && p.teammates.length ? ` • ${teammatesText}` : ''}`;
+          })
           .join("\n");
 
         embed
@@ -859,7 +866,8 @@ export async function execute(interaction) {
           });
         }
 
-        if (!t.players || !t.players.includes(user.id)) {
+        // Check membership supporting both legacy and new format
+        if (!t.players || !t.players.some(p => (typeof p === 'string' ? p === user.id : p && p.userId === user.id))) {
           return interaction.reply({
             content: `❌ **${user.tag}** is not registered for this tournament.`,
             ephemeral: true,
@@ -868,7 +876,12 @@ export async function execute(interaction) {
 
         await interaction.deferReply();
 
-        t.players = t.players.filter(p => p !== user.id);
+        // Remove the player whether they are stored as string or object
+        t.players = t.players.filter(p => {
+          if (typeof p === 'string') return p !== user.id;
+          if (p && typeof p === 'object' && p.userId) return p.userId !== user.id;
+          return true;
+        });
         saveGuild(interaction.guildId, guildData);
 
         // Revoke channel access
