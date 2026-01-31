@@ -1,103 +1,116 @@
-# Copilot Instructions for Tournaments Master Bot
+# GitHub Copilot Instructions – Tournaments Master
 
 ## Project Overview
-**Tournaments Master** is a Discord bot for managing competitive tournaments and player rankings. It combines:
-- **Discord.js v14** slash commands for tournament management
-- **Express.js** dashboard server for status monitoring  
-- **File-based storage** (guild-specific data persistence)
+Tournaments Master is a Discord bot + web dashboard designed to manage tournaments, verification, and competitive communities at scale.  
+The project is currently in **Public Beta 🧪**, and stability, backward compatibility, and non-breaking changes are critical.
 
-## Architecture
+The bot uses:
+- Discord.js v14
+- Node.js (ESM)
+- Slash commands + prefix commands
+- File-based or lightweight persistent storage
+- A web dashboard with Discord OAuth2
 
-### Core Bootstrap (`src/index.js`)
-- Loads all command modules from `src/commands/` dynamically
-- Initializes Discord client with `GatewayIntentBits.Guilds` only (minimal permissions)
-- Registers interaction handlers for slash commands and buttons
-- Starts status notification system and web dashboard on client ready
-- Handles graceful shutdown: SIGTERM/SIGINT mark restart flag, SIGKILL sends crash notice
+## Core Goals
+- Never break existing commands or stored data
+- Always prefer additive changes over refactors
+- Ensure features are safe for public servers
+- Maintain clean separation between bot logic, storage, and dashboard
+- All features must work without restarting the bot whenever possible
 
-### Command System
-All commands in `src/commands/` follow a pattern:
-```javascript
-export const data = new SlashCommandBuilder()...  // slash command definition
-export async function execute(interaction) {...}  // handler
-```
-Commands load via dynamic import with `mod.data` and `mod.execute` checks.
+---
 
-**Key Commands:**
-- **tournament.js** - Lifecycle (create/list/join/leave) + admin manage panel (kick/slots/groups/start/end) + announce
-- **points.js** - Add/remove/view points per user (admin-only mutations)
-- **leaderboard.js** - Top 10 by points
-- **control.js** - Owner-only restart/status buttons
-- **help.js, utility.js** - Informational
+## Architectural Rules (IMPORTANT)
+- Do NOT remove existing features unless explicitly instructed
+- Do NOT rename environment variables
+- Do NOT change command names or behaviors without backward compatibility
+- Always assume production usage with real guilds and users
+- Fail safely: errors must not crash the bot or block unrelated commands
 
-### Storage Pattern
-**⚠️ Missing Implementation:** Commands reference `../storage/guildStore.js` which doesn't exist yet.
-- Expected functions: `loadGuild(guildId)` → object with `{tournaments, points}`
-- Expected functions: `saveGuild(guildId, data)` → persist to file/DB
-- Data structure: Per-guild object with nested tournament/points objects
-- **TODO:** Implement `src/storage/guildStore.js` using file-based JSON or better persistence
+---
 
-### Dashboard (`src/dashboard/server.js`)
-- Runs on `DASHBOARD_PORT` (default 9016)
-- **GET `/`** - Serves static HTML from `src/dashboard/views/`
-- **GET `/api/status`** - Returns: online, bot tag, uptime, guilds, ping, memory (no auth)
-- **GET `/api/tournaments`** - Calls undefined `getGuildTournaments()` (**TODO: implement**)
+## Command Development Rules
+- Slash commands must be registered properly and respect Discord limits
+- Prefix commands are owner/developer-only where applicable
+- Permission checks are mandatory for admin actions
+- All replies should be ephemeral where appropriate
+- Commands must validate inputs and handle missing data gracefully
 
-### Utilities
+---
 
-#### Status Notifier (`src/utils/statusNotifier.js`)
-- **Restart Flag System:** `markRestart()` writes `.restart` file; `consumeRestartFlag()` checks/deletes it
-- **Status Channel Logging:** Sends embeds to `STATUS_GUILD_ID:STATUS_CHANNEL_ID` for:
-  - Bot online (cold start vs restart with 6s delay)
-  - Graceful shutdown vs crash
-- **Rotating Status:** Updates user presence every 30s with listening/playing/watching activities
+## Verification System Rules
+- Verification is global (user-based), not guild-specific
+- Once a user is verified, they should auto-receive verification roles in any configured guild
+- Guilds can configure their own verification role
+- Never force re-verification for already verified users
+- Verification data must persist across restarts
 
-#### Button Interactions (`src/interactions/buttons.js`)
-- `ctrl_restart` - Marks restart, exits process (graceful shutdown)
-- `ctrl_status` - Replies with current ping
+---
 
-## Development Patterns & Conventions
+## Premium & Feature Gating Rules
+- Premium features must be gated via a centralized plan-check system
+- Never delete data when a guild downgrades
+- Downgrades should disable access, not remove configurations
+- Free tier must remain fully usable
+- Premium checks must fail safely and default to free behavior
 
-### Environment Variables
-Required (in `.env`):
-- `DISCORD_TOKEN` - Bot token
-- `CLIENT_ID` - Discord app ID  
-- `OWNER_ID` - Owner user ID for control commands
-- `STATUS_GUILD_ID`, `STATUS_CHANNEL_ID` - For status logging
-- `DASHBOARD_PORT` (optional, default 9016)
-- `DASHBOARD_GUILD_ID` - For tournament API (optional)
-- Emoji variables: `EMOJI_ONLINE`, `EMOJI_RESTART`, `EMOJI_OFFLINE`, plus lifecycle emojis
+---
 
-### Error Handling
-- Commands wrapped in try/catch at index.js interaction level
-- Failed interactions reply with: `"❌ Interaction failed."`
-- Permission checks use `interaction.member.permissions.has(PermissionFlagsBits.ManageGuild)`
-- Graceful shutdown on uncaught exceptions (logs crash notice, exits)
+## Automation & Background Tasks
+- Automation must not block the main event loop
+- Avoid duplicate executions and race conditions
+- All scheduled or automated actions must recover after restart
+- Use guards to prevent double-processing
 
-### Embed Styling
-Use `EmbedBuilder` with:
-- `.setColor(0xHEXVALUE)` - Green (0x57f287), Yellow (0xfee75c), Red (0xed4245)
-- `.setTitle()` - With emoji prefix (🏆, 📢, ❌, ✅, etc.)
-- `.setAuthor({ name: 'Status Logging' })` - For system messages
-- `.setTimestamp()` - For status embeds
+---
 
-## Known TODOs / Missing Implementations
-1. **Storage Module** - `src/storage/guildStore.js` not implemented; commands will fail
-   - Decide: JSON files vs SQLite vs external DB
-   - Implement with `loadGuild(guildId)` and `saveGuild(guildId, data)`
-2. **Dashboard Tournament API** - `getGuildTournaments()` undefined in server.js
-3. **Dashboard Frontend** - `tournaments.html` referenced but doesn't exist
-4. **Bot Registration** - Commands not registered to Discord (missing registration script)
+## Analytics & Data Rules
+- Analytics are read-only and must never affect tournament state
+- Store historical data efficiently and per-guild
+- Handle missing or partial data gracefully
+- Advanced analytics should never slow down core bot functions
 
-## Running the Bot
-```bash
-npm start  # Runs: node src/index.js
-```
-Requires `.env` with `DISCORD_TOKEN` and status channel IDs.
+---
 
-## Key Files to Know
-- [src/index.js](src/index.js) - Entry point, initialization
-- [src/commands/tournament.js](src/commands/tournament.js) - Core tournament logic (largest file)
-- [src/utils/statusNotifier.js](src/utils/statusNotifier.js) - Status & restart handling
-- [src/dashboard/server.js](src/dashboard/server.js) - Web API
-- [.env](.env) - Configuration (emojis, IDs, tokens)
+## Dashboard Rules
+- OAuth2 must use existing environment variables
+- Never hardcode redirect URIs or client IDs
+- Dashboard errors must not affect the bot
+- UI should degrade gracefully if data is missing
+- Always validate guild access and permissions
+
+---
+
+## Coding Style Expectations
+- Use clear, readable, production-quality code
+- Prefer small, focused functions
+- Add comments only where logic is non-obvious
+- Avoid over-engineering
+- Optimize for maintainability, not cleverness
+
+---
+
+## Error Handling & Logging
+- Catch and log all external API failures
+- Never throw uncaught errors in commands
+- Log warnings instead of crashing
+- Always provide user-friendly error messages
+
+---
+
+## What NOT to Do
+- Do not introduce breaking changes
+- Do not change storage formats without migration
+- Do not assume single-guild usage
+- Do not hardcode IDs, tokens, or secrets
+- Do not remove beta warnings unless instructed
+
+---
+
+## Final Principle
+This project prioritizes:
+Stability > Features  
+User trust > Speed  
+Backward compatibility > Refactors  
+
+When in doubt, choose the safest and least disruptive approach.
