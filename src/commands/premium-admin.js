@@ -5,7 +5,7 @@ export const ownerOnly = true;
 export const data = new SlashCommandBuilder()
   .setName("premium-admin")
   .setDescription("Owner: Premium admin actions (owner-only)")
-  .addSubcommand(sub => sub.setName("upgrade").setDescription("Upgrade to a premium plan").addStringOption(opt => opt.setName("plan").setRequired(true)))
+  .addSubcommand(sub => sub.setName("upgrade").setDescription("Upgrade to a premium plan").addStringOption(opt => opt.setName("plan").setDescription("Plan to upgrade to (starter/pro/elite)").setRequired(true)))
   .addSubcommand(sub => sub.setName("downgrade").setDescription("Downgrade to free plan"));
 
 export async function execute(interaction) {

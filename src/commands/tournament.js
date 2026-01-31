@@ -115,21 +115,6 @@ export const data = new SlashCommandBuilder()
       )
   )
 
-  // LIST
-  .addSubcommand(s =>
-    s.setName("list")
-      .setDescription("List all tournaments")
-      .addStringOption(o =>
-        o.setName("filter")
-          .setDescription("Filter by status")
-          .addChoices(
-            { name: "Open", value: "open" },
-            { name: "Started", value: "started" },
-            { name: "Ended", value: "ended" }
-          )
-      )
-  )
-
   // VIEW
   .addSubcommand(s =>
     s.setName("view")
