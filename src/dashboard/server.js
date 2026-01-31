@@ -477,6 +477,94 @@ app.delete('/api/tournaments/:id', requireAuth, requireGuildAccess, (req, res) =
   res.json({ success });
 });
 
+/**
+ * Automations API (Premium/Admin only)
+ */
+app.get('/api/automations', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const tournaments = getTournaments(guildId).filter(t => t?.automation && (t.automation.enabled || t.automation.startAt));
+    res.json(tournaments);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch automations' });
+  }
+});
+
+app.post('/api/automations/:id/cancel', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  try {
+    const t = getTournament(guildId, id);
+    if (!t) return res.status(404).json({ error: 'Tournament not found' });
+
+    // Premium gate
+    const { checkAutomationGate } = await import('../premium/featureGates.js');
+    const gate = checkAutomationGate(guildId, 'autoStartTournaments');
+    if (!gate.allowed) return res.status(403).json({ error: gate.message });
+
+    // Clear schedule and disable automation
+    const hadStart = !!t.automation?.startAt;
+    t.automation.startAt = null;
+    t.automation.enabled = false;
+
+    const updated = updateTournament(guildId, id, { automation: t.automation });
+
+    // decrement scheduledCount if applicable
+    if (hadStart) {
+      try { const { incrementUsage } = await import('../premium/premiumUtils.js'); incrementUsage(guildId, 'scheduledCount', -1); } catch (e) { console.error('Failed to decrement scheduledCount', e); }
+    }
+
+    // Log
+    try { logPremiumEvent(guildId, 'automation_cancelled', { id, by: req.session.user.id }); } catch (e) {}
+
+    res.json(updated);
+  } catch (err) {
+    console.error('Cancel automation error:', err);
+    res.status(500).json({ error: 'Cancel failed' });
+  }
+});
+
+app.post('/api/automations/:id/trigger', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const { action } = req.body; // 'start' | 'end'
+
+  try {
+    const t = getTournament(guildId, id);
+    if (!t) return res.status(404).json({ error: 'Tournament not found' });
+
+    // Premium gate
+    const { checkAutomationGate } = await import('../premium/featureGates.js');
+    const gate = checkAutomationGate(guildId, 'autoStartTournaments');
+    if (!gate.allowed) return res.status(403).json({ error: gate.message });
+
+    // use scheduler to trigger safely
+    const sched = await import('../utils/tournamentScheduler.js');
+    const client = app.get('discordClient');
+
+    let ok = false;
+    if (action === 'start') {
+      ok = await sched.default._tryStart(guildId, t, client, 'manual_admin', req.session.user.id);
+    } else if (action === 'end') {
+      ok = await sched.default._tryEnd(guildId, t, client, 'manual_admin', req.session.user.id);
+    } else {
+      return res.status(400).json({ error: 'Invalid action' });
+    }
+
+    if (!ok) return res.status(400).json({ error: 'Action did not complete (state may not allow transition)' });
+
+    // Log
+    try { logPremiumEvent(guildId, 'automation_triggered', { id, action, by: req.session.user.id }); } catch (e) {}
+
+    // Return fresh tournament
+    const updated = getTournament(guildId, id);
+    res.json(updated);
+  } catch (err) {
+    console.error('Trigger automation error:', err);
+    res.status(500).json({ error: 'Trigger failed' });
+  }
+});
+
 app.get('/api/leaderboard', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   const points = getPointsLeaderboard(guildId);

@@ -333,6 +333,9 @@
       <button class="sidebar-item active" data-section="tournaments" onclick="switchSection('tournaments')">
         <span>⚔️</span> Tournaments
       </button>
+      <button class="sidebar-item" data-section="automations" onclick="switchSection('automations')">
+        <span>⚙️</span> Automations
+      </button>
       <button class="sidebar-item" data-section="leaderboard" onclick="switchSection('leaderboard')">
         <span>🏅</span> Leaderboard
       </button>
@@ -388,6 +391,19 @@
         </div>
       </div>
       <div id="tournamentsContainer"></div>
+    </section>
+
+    <section id="automations" class="section">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+        <h2 style="font-size: 1.5rem; font-weight: 800;">Automations & Triggers</h2>
+        <div style="display:flex; gap:0.5rem;">
+          <button class="btn btn-primary" onclick="refreshAutomations()">Refresh</button>
+        </div>
+      </div>
+
+      <div id="automationsContainer"></div>
+
+      <div style="margin-top: 1rem; color: var(--text-secondary);">Automations are a <strong>Premium</strong> feature and require appropriate plan privileges. Only server admins can manage automations.</div>
     </section>
 
     <section id="leaderboard" class="section">
@@ -635,6 +651,7 @@
     let currentGuildId = "";
     let guilds = [];
     let currentTournament = null;
+    let currentPremiumStatus = null;
 
     function toggleSidebar() {
       const sidebar = document.getElementById('sidebar');
@@ -1089,8 +1106,22 @@
         if (document.getElementById("guildNameHeader")) {
           document.getElementById("guildNameHeader").textContent = `Managing ${data.guildName || "Unknown"}`;
         }
+
+        // Fetch premium status for this guild (used to gate Automations UI)
+        try {
+          const p = await fetch(`/api/premium/status?guild=${currentGuildId}`);
+          if (p.ok) {
+            const pj = await p.json();
+            currentPremiumStatus = pj.status || null;
+          } else {
+            currentPremiumStatus = null;
+          }
+        } catch (err) {
+          currentPremiumStatus = null;
+        }
         
         refreshTournaments();
+        refreshAutomations();
       } catch (err) {
         console.error("Guild data error:", err);
         showAlert("Failed to load guild info", "error");
@@ -1123,6 +1154,104 @@
         `).join("");
       } catch (err) {
         container.innerHTML = "Error loading tournaments.";
+      }
+    }
+
+    // -------------------------
+    // Automations UI functions
+    // -------------------------
+    async function refreshAutomations() {
+      if (!currentGuildId) return;
+      const container = document.getElementById('automationsContainer');
+      container.innerHTML = '<div class="loader"></div>';
+
+      // Check premium availability first
+      const hasAuto = currentPremiumStatus && currentPremiumStatus.config && (currentPremiumStatus.config.automation?.autoStartTournaments || currentPremiumStatus.config.automation?.autoEndTournaments);
+      if (!hasAuto) {
+        container.innerHTML = `
+          <div style="padding:1.5rem; background: rgba(255,255,255,0.02); border-radius: 0.75rem; color: var(--text-secondary);">
+            <strong>Automations are a Premium feature.</strong> Upgrade your server to enable automations.
+          </div>`;
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/automations?guild=${currentGuildId}`);
+        if (!res.ok) throw new Error('Failed');
+        const list = await res.json();
+
+        if (!list.length) {
+          container.innerHTML = '<div style="text-align: center; padding: 3rem; color: var(--text-secondary);">No automations configured.</div>';
+          return;
+        }
+
+        container.innerHTML = list.map(t => {
+          const startAt = t.automation?.startAt ? `<div><strong>Start At:</strong> ${new Date(t.automation.startAt).toLocaleString()}</div>` : "";
+          const startWhenPlayers = t.automation?.startWhenPlayers ? `<div><strong>Start When Players >=</strong> ${t.automation.startWhenPlayers}</div>` : "";
+          const startWhenFull = t.automation?.startWhenFull ? `<div><strong>Start When Full:</strong> Yes</div>` : "";
+          const enabled = t.automation?.enabled ? '<span style="color:var(--success)">Enabled</span>' : '<span style="color:var(--text-secondary)">Disabled</span>';
+          const last = t.lastTriggeredBy ? `<div style="margin-top:0.5rem; color:var(--text-secondary)">Last: ${t.lastTriggeredBy.type} ${t.lastTriggeredBy.id ? '• '+t.lastTriggeredBy.id : ''} ${t.lastTriggeredBy.at ? '• '+new Date(t.lastTriggeredBy.at).toLocaleString() : ''}</div>` : '';
+
+          return `
+            <div class="tournament-item">
+              <div style="min-width:0;">
+                <div style="font-weight:800; font-size:1.05rem;">${t.name || t.id} <span style="font-weight:600; font-size:0.85rem; color:var(--text-secondary)">${t.id}</span></div>
+                <div style="font-size:0.85rem; color:var(--text-secondary); margin-top:0.35rem;">Status: ${t.lifecycle || 'open'} • Automation: ${enabled}</div>
+                <div style="margin-top:0.6rem; color:var(--text-secondary);">${startAt}${startWhenPlayers}${startWhenFull}</div>
+                ${last}
+              </div>
+              <div style="display:flex; gap:0.5rem; align-items:center;">
+                <button class="btn btn-secondary" onclick="confirmCancelAutomation('${t.id}')">Cancel</button>
+                <button class="btn btn-secondary" onclick="confirmTriggerAutomation('${t.id}','start')">Start Now</button>
+                <button class="btn btn-secondary" onclick="confirmTriggerAutomation('${t.id}','end')">End Now</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      } catch (err) {
+        container.innerHTML = '<div style="text-align:center; padding:2rem; color:var(--danger);">Failed to load automations.</div>';
+      }
+    }
+
+    function confirmCancelAutomation(id) {
+      if (!confirm('Cancel automation and disable it for this tournament?')) return;
+      cancelAutomation(id);
+    }
+
+    async function cancelAutomation(id) {
+      try {
+        const res = await fetch(`/api/automations/${id}/cancel?guild=${currentGuildId}`, { method: 'POST' });
+        if (!res.ok) throw new Error('Cancel failed');
+        showAlert('Automation cancelled', 'success');
+        refreshAutomations();
+        refreshTournaments();
+      } catch (err) {
+        showAlert(err.message || 'Cancel failed', 'error');
+      }
+    }
+
+    function confirmTriggerAutomation(id, action) {
+      if (!confirm(`Are you sure you want to ${action} the tournament now? This will attempt an immediate lifecycle transition.`)) return;
+      triggerAutomation(id, action);
+    }
+
+    async function triggerAutomation(id, action) {
+      try {
+        const res = await fetch(`/api/automations/${id}/trigger?guild=${currentGuildId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action })
+        });
+        if (!res.ok) {
+          const j = await res.json().catch(() => ({}));
+          throw new Error(j.error || 'Trigger failed');
+        }
+        showAlert('Triggered successfully', 'success');
+        refreshAutomations();
+        refreshTournaments();
+      } catch (err) {
+        showAlert(err.message || 'Trigger failed', 'error');
       }
     }
 
