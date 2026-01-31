@@ -290,51 +290,81 @@ export async function handleDowngrade(interaction, guildId) {
 
 async function handleFeatures(interaction, guildId) {
   const status = getPremiumStatus(guildId);
-  const config = status.config;
+  const config = status.config || {};
 
-  const featureCategories = {
-    "Core Features": [
-      "basicTournaments",
-      "pointsTracking",
-      "leaderboards",
-      "roleAssignment"
-    ],
-    "Customization": [
-      "customEmoji",
-      "bannersAndLogos",
-      "basicEmbed"
-    ],
-    "Analytics & Tracking": [
-      "basicAnalytics",
-      "tournamantHistory",
-      "advancedReports",
-      "apiAccess"
-    ],
-    "Automation": [
-      "scheduledTournaments",
-      "autoRoleAssignment",
-      "advancedFilters"
-    ],
-    "Data & Integration": [
-      "webhookIntegrations",
-      "exportData"
-    ]
-  };
+  // Map of feature keys to user-friendly labels and where to read them
+  const categories = [
+    {
+      name: "Core Features",
+      items: [
+        { key: "basicTournaments", label: "Basic Tournaments" },
+        { key: "pointsTracking", label: "Points & Scoring" },
+        { key: "basicLeaderboard", label: "Leaderboards" },
+        { key: "roleAssignment", label: "Role Assignment" },
+        { key: "channelCreation", label: "Auto Channel Creation" },
+        { key: "verificationSystem", label: "Verification System" }
+      ]
+    },
+    {
+      name: "Branding & Customization",
+      items: [
+        { key: "defaultBranding", label: "Default Branding" },
+        { key: "customEmbedColor", label: "Custom Embed Color" },
+        { key: "customBranding", label: "Custom Branding (banners & footer)" }
+      ]
+    },
+    {
+      name: "Automation",
+      items: [
+        { key: "autoRegistrationClose", label: "Auto Registration Close" },
+        { key: "autoStartTournaments", label: "Auto Start (scheduled & triggers)" },
+        { key: "autoEndTournaments", label: "Auto End (duration/finish)" },
+        { key: "autoAnnouncements", label: "Auto Announcements" },
+        { key: "autoRoleManagement", label: "Auto Role Management" },
+        { key: "fullAutomation", label: "Full Lifecycle Automation" },
+        { key: "customNotifications", label: "Custom Notifications / Webhooks" }
+      ]
+    },
+    {
+      name: "Analytics & Data",
+      items: [
+        { key: "basicAnalytics", label: "Basic Analytics" },
+        { key: "detailedAnalytics", label: "Detailed Analytics" },
+        { key: "csvExport", label: "CSV Export" },
+        { key: "dashboardAccess", label: "Dashboard Access" },
+        { key: "advancedDashboard", label: "Advanced Dashboard Controls" },
+        { key: "publicListings", label: "Public Tournament Listings" }
+      ]
+    },
+    {
+      name: "Support & Integrations",
+      items: [
+        { key: "prioritySupport", label: "Priority Support" },
+        { key: "email", label: "Email Support" }
+      ]
+    }
+  ];
 
   const embed = new EmbedBuilder()
     .setColor(status.config.color)
     .setTitle(`${status.config.displayName} - Features`)
-    .setDescription(`Available on your ${status.config.name} plan`);
+    .setDescription(`Available on your **${status.config.name}** plan`);
 
-  for (const [category, features] of Object.entries(featureCategories)) {
-    const featureList = features
-      .map(feat => {
-        const hasIt = config.features[feat];
-        return `${hasIt ? "✅" : "❌"} ${feat.replace(/([A-Z])/g, " $1").trim()}`;
-      })
-      .join("\n");
+  for (const cat of categories) {
+    const lines = cat.items.map(item => {
+      // Read feature from features block first, then automation block, then support block
+      const hasFeatureFlag = (config.features && config.features[item.key]) !== undefined
+        ? config.features[item.key]
+        : (config.automation && config.automation[item.key]) !== undefined
+          ? config.automation[item.key]
+          : (config.support && config.support[item.key]) !== undefined
+            ? config.support[item.key]
+            : false;
 
-    embed.addFields({ name: category, value: featureList, inline: true });
+      return `${hasFeatureFlag ? "✅" : "❌"} ${item.label}`;
+    });
+
+    embed.addFields({ name: cat.name, value: lines.join("\n"), inline: true });
   }
 
   return interaction.reply({ embeds: [embed], ephemeral: true });
