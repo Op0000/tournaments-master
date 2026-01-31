@@ -3,22 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tournaments Master - Home</title>
+  <title>Tournaments Master - Professional Discord Tournament Management</title>
+  <meta name="description" content="Enterprise-grade tournament management for Discord. Track rankings, automate workflows, and scale your competitive community with confidence.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
   <style>
     :root {
-      --primary: #6366f1;
-      --secondary: #ec4899;
-      --accent: #8b5cf6;
-      --dark-bg: #030712;
-      --card-bg: rgba(17, 24, 39, 0.7);
-      --border: rgba(255, 255, 255, 0.1);
-      --text-primary: #f3f4f6;
-      --text-secondary: #9ca3af;
-      --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      /* Core Brand Colors - Navy Blue & Purple Palette */
+      --primary-navy: #1e3a8a;
+      --primary-blue: #3b82f6;
+      --primary-purple: #8b5cf6;
+      --accent-cyan: #06b6d4;
+      --accent-violet: #a78bfa;
+      
+      /* Backgrounds */
+      --bg-primary: #0a0e1a;
+      --bg-secondary: #0f1419;
+      --bg-tertiary: #151c2c;
+      --card-bg: rgba(21, 28, 44, 0.6);
+      --card-hover: rgba(30, 58, 138, 0.15);
+      
+      /* Borders & Dividers */
+      --border-subtle: rgba(59, 130, 246, 0.1);
+      --border-medium: rgba(59, 130, 246, 0.2);
+      --border-strong: rgba(59, 130, 246, 0.3);
+      
+      /* Text Colors */
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-tertiary: #94a3b8;
+      --text-muted: #64748b;
+      
+      /* Shadows */
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
+      --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.6);
+      --shadow-glow: 0 0 24px rgba(59, 130, 246, 0.3);
+      
+      /* Transitions */
+      --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     * {
@@ -27,327 +54,1313 @@
       box-sizing: border-box;
     }
 
+    html {
+      scroll-behavior: smooth;
+    }
+
     body {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      background: var(--dark-bg);
-      background-image: 
-        radial-gradient(circle at 20% 35%, rgba(99, 102, 241, 0.15) 0%, transparent 40%),
-        radial-gradient(circle at 80% 65%, rgba(236, 72, 153, 0.15) 0%, transparent 40%);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg-primary);
       color: var(--text-primary);
       line-height: 1.6;
       min-height: 100vh;
-      display: flex;
-      flex-direction: column;
       overflow-x: hidden;
+      position: relative;
     }
 
-    .nav-bar {
+    /* Subtle Background Gradient */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: 
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(30, 58, 138, 0.15), transparent),
+        radial-gradient(ellipse 60% 40% at 80% 50%, rgba(139, 92, 246, 0.08), transparent),
+        radial-gradient(ellipse 60% 40% at 20% 80%, rgba(59, 130, 246, 0.08), transparent);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Navigation */
+    .navbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      background: rgba(10, 14, 26, 0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-subtle);
+      transition: var(--transition-base);
+    }
+
+    .navbar.scrolled {
+      background: rgba(10, 14, 26, 0.95);
+      border-bottom-color: var(--border-medium);
+      box-shadow: var(--shadow-md);
+    }
+
+    .nav-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 1rem 2rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 1.5rem 2rem;
-      backdrop-filter: blur(12px);
-      background: rgba(3, 7, 18, 0.8);
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 100;
     }
 
-    .logo {
-      font-size: 1.5rem;
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 1.25rem;
       font-weight: 800;
-      background: linear-gradient(135deg, var(--primary), var(--secondary));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      letter-spacing: -1px;
+      letter-spacing: -0.5px;
+      color: var(--text-primary);
+      text-decoration: none;
+      transition: var(--transition-fast);
     }
 
-    .main-content {
-      flex: 1;
+    .nav-logo:hover {
+      transform: translateY(-1px);
+    }
+
+    .nav-logo-icon {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, var(--primary-blue), var(--primary-purple));
+      border-radius: 8px;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 4rem 1rem;
+      font-weight: 800;
+      font-size: 1.125rem;
     }
 
-    .hero-section {
-      max-width: 1000px;
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+    }
+
+    .nav-link {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      transition: var(--transition-fast);
+      position: relative;
+    }
+
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      bottom: -4px;
+      left: 0;
+      width: 0;
+      height: 2px;
+      background: var(--primary-blue);
+      transition: var(--transition-base);
+    }
+
+    .nav-link:hover {
+      color: var(--text-primary);
+    }
+
+    .nav-link:hover::after {
+      width: 100%;
+    }
+
+    .nav-cta {
+      background: linear-gradient(135deg, var(--primary-blue), var(--primary-purple));
+      color: white;
+      padding: 0.625rem 1.5rem;
+      border-radius: 10px;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: var(--transition-base);
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+    }
+
+    .nav-cta:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      background: none;
+      border: none;
+      color: var(--text-primary);
+      font-size: 1.5rem;
+      cursor: pointer;
+      padding: 0.5rem;
+      z-index: 1001;
+    }
+
+    .mobile-menu {
+      position: fixed;
+      top: 0;
+      right: -100%;
+      width: 260px;
+      max-width: 85vw;
+      height: 100vh;
+      background: var(--bg-secondary);
+      backdrop-filter: blur(16px);
+      border-left: 1px solid var(--border-subtle);
+      padding: 1.5rem;
+      transition: right 0.3s ease;
+      z-index: 1001;
+      box-shadow: -4px 0 24px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mobile-menu.active {
+      right: 0;
+    }
+
+    .mobile-menu-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.7);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+      z-index: 999;
+    }
+
+    .mobile-menu-overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .mobile-menu-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .mobile-menu-title {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .mobile-close-btn {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 2rem;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+      transition: var(--transition-fast);
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+    }
+
+    .mobile-close-btn:hover {
+      background: rgba(239, 68, 68, 0.1);
+      color: #ef4444;
+    }
+
+    .mobile-nav-links {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      flex: 1;
+    }
+
+    .mobile-nav-link {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      transition: var(--transition-base);
+    }
+
+    .mobile-nav-link:hover {
+      background: rgba(59, 130, 246, 0.1);
+      color: var(--text-primary);
+    }
+
+    .mobile-nav-cta {
+      background: linear-gradient(135deg, var(--primary-blue), var(--primary-purple));
+      color: white !important;
+      padding: 0.875rem 1rem;
+      border-radius: 10px;
+      font-weight: 600;
+      margin-top: auto;
+      text-align: center;
+      text-decoration: none;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+      transition: var(--transition-base);
+    }
+
+    .mobile-nav-cta:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+    }
+
+    /* Hero Section */
+    .hero {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8rem 2rem 4rem;
+      overflow: hidden;
+    }
+
+    .hero-container {
+      max-width: 1200px;
       width: 100%;
       text-align: center;
+      position: relative;
+      z-index: 1;
     }
 
-    .beta-badge {
-      display: inline-block;
-      background: rgba(99, 102, 241, 0.1);
-      border: 1px solid rgba(99, 102, 241, 0.2);
-      color: var(--primary);
-      padding: 0.5rem 1rem;
-      border-radius: 999px;
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--card-bg);
+      border: 1px solid var(--border-medium);
+      padding: 0.5rem 1.25rem;
+      border-radius: 50px;
       font-size: 0.875rem;
       font-weight: 600;
-      margin-bottom: 1.5rem;
-      backdrop-filter: blur(4px);
+      color: var(--primary-blue);
+      margin-bottom: 2rem;
+      backdrop-filter: blur(8px);
     }
 
-    h1 {
-      font-size: clamp(2.5rem, 8vw, 4.5rem);
+    .hero-badge-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--primary-blue);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .hero-title {
+      font-size: clamp(2.5rem, 6vw, 4.5rem);
       font-weight: 800;
       line-height: 1.1;
-      margin-bottom: 1.5rem;
       letter-spacing: -2px;
+      margin-bottom: 1.5rem;
+      color: var(--text-primary);
     }
 
-    .gradient-text {
-      background: linear-gradient(135deg, var(--primary), var(--accent), var(--secondary));
+    .hero-title-gradient {
+      background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-purple) 50%, var(--accent-cyan) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
+      background-clip: text;
+      display: inline-block;
     }
 
-    .hero-p {
-      font-size: 1.25rem;
+    .hero-subtitle {
+      font-size: clamp(1.125rem, 2vw, 1.375rem);
       color: var(--text-secondary);
-      max-width: 600px;
+      max-width: 700px;
       margin: 0 auto 3rem;
+      line-height: 1.7;
     }
 
-    .status-grid {
+    .hero-cta-group {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      margin-bottom: 4rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 1rem 2rem;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: var(--transition-base);
+      cursor: pointer;
+      border: none;
+      outline: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary-blue), var(--primary-purple));
+      color: white;
+      box-shadow: 0 4px 16px rgba(59, 130, 246, 0.3);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(59, 130, 246, 0.5);
+    }
+
+    .btn-secondary {
+      background: var(--card-bg);
+      color: var(--text-primary);
+      border: 1px solid var(--border-medium);
+      backdrop-filter: blur(8px);
+    }
+
+    .btn-secondary:hover {
+      background: var(--card-hover);
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+
+    .hero-stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 1.5rem;
-      margin-top: 4rem;
+      max-width: 900px;
+      margin: 0 auto;
     }
 
     .stat-card {
       background: var(--card-bg);
-      border: 1px solid var(--border);
-      padding: 2rem;
-      border-radius: 1.5rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 1.75rem;
       backdrop-filter: blur(8px);
-      transition: var(--transition);
-      text-align: left;
+      transition: var(--transition-base);
     }
 
     .stat-card:hover {
-      transform: translateY(-5px);
-      border-color: var(--primary);
-      background: rgba(17, 24, 39, 0.9);
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      border-color: var(--border-medium);
+      background: var(--card-hover);
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 0.25rem;
+      font-family: 'JetBrains Mono', monospace;
     }
 
     .stat-label {
-      display: block;
-      color: var(--text-secondary);
       font-size: 0.875rem;
+      color: var(--text-tertiary);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Features Section */
+    .section {
+      position: relative;
+      padding: 6rem 2rem;
+      z-index: 1;
+    }
+
+    .section-container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .section-header {
+      text-align: center;
+      margin-bottom: 3rem;
+    }
+
+    .section-subtitle {
+      font-size: 0.9375rem;
       font-weight: 600;
+      color: var(--primary-blue);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 1rem;
+    }
+
+    .section-title {
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 800;
+      letter-spacing: -1px;
+      color: var(--text-primary);
+      margin-bottom: 1rem;
+    }
+
+    .section-description {
+      font-size: 1.125rem;
+      color: var(--text-secondary);
+      max-width: 700px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 2rem;
+    }
+
+    .feature-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 2.5rem;
+      transition: var(--transition-base);
+      backdrop-filter: blur(8px);
+    }
+
+    .feature-card:hover {
+      border-color: var(--border-medium);
+      background: var(--card-hover);
+      transform: translateY(-6px);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .feature-icon {
+      width: 56px;
+      height: 56px;
+      background: linear-gradient(135deg, var(--primary-blue), var(--primary-purple));
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.75rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .feature-title {
+      font-size: 1.375rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 0.75rem;
+    }
+
+    .feature-description {
+      font-size: 1rem;
+      color: var(--text-secondary);
+      line-height: 1.7;
+    }
+
+    /* Pricing Preview Section */
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .pricing-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 2.5rem;
+      transition: var(--transition-base);
+      backdrop-filter: blur(8px);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pricing-card.featured {
+      border-color: var(--primary-blue);
+      background: var(--card-hover);
+      transform: scale(1.05);
+      box-shadow: var(--shadow-glow);
+    }
+
+    .pricing-badge {
+      position: absolute;
+      top: -12px;
+      right: 24px;
+      background: linear-gradient(135deg, var(--primary-blue), var(--primary-purple));
+      color: white;
+      padding: 0.375rem 1rem;
+      border-radius: 50px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .pricing-card:hover {
+      border-color: var(--border-medium);
+      transform: translateY(-6px) scale(1.02);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .pricing-card.featured:hover {
+      transform: translateY(-6px) scale(1.05);
+      box-shadow: var(--shadow-glow);
+    }
+
+    .pricing-plan {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--primary-blue);
       text-transform: uppercase;
       letter-spacing: 1px;
       margin-bottom: 0.5rem;
     }
 
-    .stat-value {
-      font-size: 1.5rem;
+    .pricing-price {
+      font-size: 3rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: 0.5rem;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .pricing-period {
+      font-size: 1rem;
+      color: var(--text-tertiary);
+      margin-bottom: 1.5rem;
+    }
+
+    .pricing-card > .pricing-period:first-of-type {
+      order: -1;
+      margin-bottom: 0.25rem;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .pricing-features {
+      list-style: none;
+      margin-bottom: 2rem;
+      min-height: 280px;
+    }
+
+    .pricing-features li {
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+      padding: 0.625rem 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      line-height: 1.5;
+    }
+
+    .pricing-features li strong {
+      color: var(--text-primary);
+      font-weight: 600;
+      display: block;
+      margin-bottom: 0.5rem;
+    }
+
+    /* Footer */
+    footer {
+      position: relative;
+      background: var(--bg-secondary);
+      border-top: 1px solid var(--border-subtle);
+      padding: 4rem 2rem 2rem;
+      z-index: 1;
+    }
+
+    .footer-container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 2fr repeat(3, 1fr);
+      gap: 3rem;
+      margin-bottom: 3rem;
+    }
+
+    .footer-brand {
+      max-width: 380px;
+    }
+
+    .footer-logo {
+      font-size: 1.375rem;
+      font-weight: 800;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, var(--primary-blue), var(--primary-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .footer-tagline {
+      font-size: 0.9375rem;
+      color: var(--text-tertiary);
+      line-height: 1.7;
+      margin-bottom: 1.25rem;
+    }
+
+    .footer-social {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1.5rem;
+    }
+
+    .footer-social-link {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      transition: var(--transition-base);
+      font-size: 1.125rem;
+    }
+
+    .footer-social-link:hover {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: var(--primary-blue);
+      color: var(--primary-blue);
+      transform: translateY(-2px);
+    }
+
+    .footer-section-title {
+      font-size: 0.875rem;
       font-weight: 700;
       color: var(--text-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 1.25rem;
     }
 
-    .btn-container {
-      display: flex;
-      gap: 1rem;
-      justify-content: center;
-      margin-bottom: 2rem;
+    .footer-links {
+      list-style: none;
     }
 
-    .btn {
-      padding: 1rem 2.5rem;
-      border-radius: 1rem;
-      font-size: 1.125rem;
-      font-weight: 700;
-      cursor: pointer;
+    .footer-links li {
+      margin-bottom: 0.75rem;
+    }
+
+    .footer-link {
+      color: var(--text-tertiary);
       text-decoration: none;
-      transition: var(--transition);
+      font-size: 0.9375rem;
+      transition: var(--transition-fast);
       display: inline-flex;
       align-items: center;
       gap: 0.5rem;
     }
 
-    .btn-primary {
-      background: var(--primary);
-      color: white;
-      box-shadow: 0 10px 20px rgba(99, 102, 241, 0.2);
-    }
-
-    .btn-primary:hover {
-      background: var(--primary-dark);
-      transform: scale(1.05);
-      box-shadow: 0 15px 30px rgba(99, 102, 241, 0.3);
-    }
-
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.05);
-      color: white;
-      border: 1px solid var(--border);
-    }
-
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.1);
-      transform: scale(1.05);
-    }
-
-    footer {
-      padding: 4rem 2rem;
-      background: rgba(3, 7, 18, 0.9);
-      border-top: 1px solid var(--border);
-      text-align: center;
-    }
-
-    .footer-links {
-      display: flex;
-      justify-content: center;
-      gap: 2rem;
-      margin-bottom: 2rem;
-      flex-wrap: wrap;
-    }
-
-    .footer-link {
-      color: var(--text-secondary);
-      text-decoration: none;
-      font-weight: 600;
-      transition: var(--transition);
-    }
-
     .footer-link:hover {
-      color: var(--primary);
+      color: var(--primary-blue);
+      transform: translateX(2px);
     }
 
-    .copyright {
-      color: var(--text-secondary);
+    .footer-bottom {
+      padding-top: 2rem;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .footer-copyright {
+      color: var(--text-tertiary);
       font-size: 0.875rem;
+    }
+
+    .footer-legal-links {
+      display: flex;
+      gap: 1.5rem;
+      list-style: none;
+    }
+
+    .footer-legal-links a {
+      color: var(--text-tertiary);
+      text-decoration: none;
+      font-size: 0.875rem;
+      transition: var(--transition-fast);
+    }
+
+    .footer-legal-links a:hover {
+      color: var(--primary-blue);
+    }
+
+    .footer-copyright {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    /* Loader */
+    .loader {
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--border-subtle);
+      border-top-color: var(--primary-blue);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 2rem auto;
     }
 
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
 
-    .loader {
-      width: 40px;
-      height: 40px;
-      border: 4px solid rgba(99, 102, 241, 0.1);
-      border-top: 4px solid var(--primary);
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-      margin: 2rem auto;
+    /* Responsive Design */
+    @media (max-width: 1280px) {
+      .nav-container { padding: 1rem 1.5rem; }
+      .section { padding: 5rem 1.5rem; }
     }
 
     @media (max-width: 768px) {
-      .btn-container { flex-direction: column; }
-      .nav-bar { padding: 1rem; }
-      .hero-section { padding-top: 2rem; }
+      .nav-container {
+        padding: 0.75rem 1rem;
+        min-height: 60px;
+      }
+      
+      .nav-links { display: none; }
+      .mobile-menu-btn { display: block; }
+      
+      .hero { 
+        min-height: auto;
+        padding: 6rem 1.5rem 3rem; 
+      }
+      
+      .hero-title {
+        font-size: 2.25rem;
+      }
+      
+      .hero-cta-group {
+        flex-direction: column;
+        width: 100%;
+      }
+      
+      .hero-cta-group .btn {
+        width: 100%;
+      }
+      
+      .hero-stats {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+      
+      .features-grid {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+      
+      .pricing-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .pricing-card.featured {
+        transform: scale(1);
+      }
+      
+      .footer-grid {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+      }
+      
+      .footer-bottom {
+        flex-direction: column;
+        text-align: center;
+      }
+      
+      .footer-legal-links {
+        justify-content: center;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .nav-container { 
+        padding: 0.625rem 1rem;
+        min-height: 56px;
+      }
+      
+      .section { padding: 4rem 1rem; }
+      
+      .hero-title {
+        font-size: 1.875rem;
+      }
+      .hero { padding: 5rem 1rem 2rem; }
+      
+      .hero-title {
+        font-size: 2rem;
+        letter-spacing: -1px;
+      }
+      
+      .feature-card,
+      .pricing-card {
+        padding: 2rem;
+      }
+    }
+
+    /* Hide on specific breakpoints if needed */
+    @media (min-width: 380px) and (max-width: 479px) {
+      .hero-badge { font-size: 0.75rem; }
     }
   </style>
   <script src="https://pl28562151.effectivegatecpm.com/48/0f/6e/480f6eadf416bca9b939827cb4cdceda.js"></script>
 </head>
 <body>
-  <nav class="nav-bar">
-    <div class="logo">TOURNAMENTS MASTER</div>
-    <div>
-      <a href="/changelog" class="footer-link">Changelog</a>
+  <!-- Navigation -->
+  <nav class="navbar" id="navbar">
+    <div class="nav-container">
+      <a href="/" class="nav-logo">
+        <div class="nav-logo-icon">TM</div>
+        <span>Tournaments Master</span>
+      </a>
+      
+      <div class="nav-links" id="navLinks">
+        <a href="#features" class="nav-link">Features</a>
+        <a href="#pricing" class="nav-link">Pricing</a>
+        <a href="/changelog" class="nav-link">Changelog</a>
+        <a href="#" id="loginBtn" class="nav-cta">
+          Get Started
+        </a>
+      </div>
+      
+      <button class="mobile-menu-btn" id="mobileMenuBtn">
+        ☰
+      </button>
     </div>
   </nav>
 
-  <main class="main-content">
-    <div class="hero-section">
-      <div class="beta-badge">Public Beta is Live</div>
-      <h1>The Ultimate <span class="gradient-text">Tournament</span> Engine for Discord</h1>
-      <p class="hero-p">Manage leagues, track points, and grow your competitive community with professional tools designed for Discord.</p>
-      
-      <div class="btn-container">
-        <a href="#" id="loginBtn" class="btn btn-primary">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1971.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189z"/></svg>
-          Dashboard Login
-        </a>
-        <button class="btn btn-secondary" onclick="location.reload()">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-          Live Status
-        </button>
-      </div>
+  <!-- Mobile Menu Overlay -->
+  <div class="mobile-menu-overlay" id="mobileMenuOverlay"></div>
 
-      <div id="content" class="status-grid">
+  <!-- Mobile Menu -->
+  <div class="mobile-menu" id="mobileMenu">
+    <div class="mobile-menu-header">
+      <span class="mobile-menu-title">Menu</span>
+      <button class="mobile-close-btn" id="mobileMenuClose">&times;</button>
+    </div>
+    <nav class="mobile-nav-links">
+      <a href="#features" class="mobile-nav-link">Features</a>
+      <a href="#pricing" class="mobile-nav-link">Pricing</a>
+      <a href="/privacy-policy" class="mobile-nav-link">Privacy</a>
+      <a href="/terms-conditions" class="mobile-nav-link">Terms</a>
+      <a href="#" id="mobileLoginBtn" class="mobile-nav-cta">Get Started &rarr;</a>
+    </nav>
+  </div>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-container">
+      <div class="hero-badge">
+        <span class="hero-badge-dot"></span>
+        Public Beta is Live
+      </div>
+      
+      <h1 class="hero-title">
+        The Ultimate<br>
+        <span class="hero-title-gradient">Tournament Engine</span><br>
+        for Discord
+      </h1>
+      
+      <p class="hero-subtitle">
+        Enterprise-grade tournament management built for Discord. Track rankings, automate workflows, and scale your competitive community with confidence.
+      </p>
+      
+      <div class="hero-cta-group">
+        <a href="#" id="heroLoginBtn" class="btn btn-primary">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1971.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189z"/>
+          </svg>
+          Start for Free
+        </a>
+        <a href="#features" class="btn btn-secondary">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <polygon points="10 8 16 12 10 16 10 8"/>
+          </svg>
+          Watch Demo
+        </a>
+      </div>
+      
+      <div class="hero-stats" id="heroStats">
         <div class="loader"></div>
       </div>
     </div>
-  </main>
+  </section>
 
-  <footer>
-    <div class="footer-links">
-      <a href="/changelog" class="footer-link">Changelog</a>
-      <a href="/terms-conditions" class="footer-link">Terms of Service</a>
-      <a href="/privacy-policy" class="footer-link">Privacy Policy</a>
+  <!-- Features Section -->
+  <section class="section" id="features">
+    <div class="section-container">
+      <div class="section-header">
+        <div class="section-subtitle">Features</div>
+        <h2 class="section-title">Everything You Need to Run<br>Professional Tournaments</h2>
+        <p class="section-description">
+          Purpose-built tools that eliminate manual work and let you focus on building your competitive community.
+        </p>
+      </div>
+      
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">🏆</div>
+          <h3 class="feature-title">Tournament Management</h3>
+          <p class="feature-description">
+            Create and manage unlimited tournaments with automated bracket generation, match scheduling, and real-time updates.
+          </p>
+        </div>
+        
+        <div class="feature-card">
+          <div class="feature-icon">📊</div>
+          <h3 class="feature-title">Advanced Analytics</h3>
+          <p class="feature-description">
+            Track player performance, tournament engagement, and community growth with comprehensive analytics and reporting.
+          </p>
+        </div>
+        
+        <div class="feature-card">
+          <div class="feature-icon">✅</div>
+          <h3 class="feature-title">Player Verification</h3>
+          <p class="feature-description">
+            Secure OAuth2-based verification system ensures legitimate participants and prevents duplicate accounts.
+          </p>
+        </div>
+        
+        <div class="feature-card">
+          <div class="feature-icon">⚡</div>
+          <h3 class="feature-title">Automated Workflows</h3>
+          <p class="feature-description">
+            Schedule automated announcements, role assignments, and tournament updates without manual intervention.
+          </p>
+        </div>
+        
+        <div class="feature-card">
+          <div class="feature-icon">🎨</div>
+          <h3 class="feature-title">Custom Branding</h3>
+          <p class="feature-description">
+            Personalize your tournament experience with custom colors, logos, and messages to match your brand.
+          </p>
+        </div>
+        
+        <div class="feature-card">
+          <div class="feature-icon">🔔</div>
+          <h3 class="feature-title">Smart Notifications</h3>
+          <p class="feature-description">
+            Keep participants informed with intelligent notifications for match starts, results, and important updates.
+          </p>
+        </div>
+      </div>
     </div>
-    <p class="copyright">© 2026 Tournaments Master • Built for competitive excellence</p>
+  </section>
+
+  <!-- Pricing Section -->
+  <section class="section" id="pricing">
+    <div class="section-container">
+      <div class="section-header">
+        <div class="section-subtitle">Pricing</div>
+        <h2 class="section-title">Choose Your Plan</h2>
+        <p class="section-description">
+          Start free and scale as you grow. Flexible weekly and monthly billing for every community size.
+        </p>
+      </div>
+      
+      <div class="pricing-grid">
+        <!-- Free Plan -->
+        <div class="pricing-card">
+          <div class="pricing-plan">💎 Free Tier</div>
+          <div class="pricing-price">₹0</div>
+          <div class="pricing-period">Forever free</div>
+          
+          <ul class="pricing-features">
+            <li>✅ Basic Tournaments</li>
+            <li>✅ Points & Scoring</li>
+            <li>✅ Leaderboards</li>
+            <li>✅ Role Assignment</li>
+            <li>✅ Auto Channel Creation</li>
+            <li>✅ Verification System</li>
+            <li>✅ Default Branding</li>
+            <li>✅ Dashboard Access</li>
+            <li>✅ 99% Uptime Guarantee</li>
+          </ul>
+          
+          <a href="#" class="btn btn-secondary" style="width: 100%;">
+            Get Started Free
+          </a>
+        </div>
+        
+        <!-- Starter Plan -->
+        <div class="pricing-card">
+          <div class="pricing-plan">⭐ Starter Plan</div>
+          <div class="pricing-period">₹99/month</div>
+          <div class="pricing-price">₹29</div>
+          <div class="pricing-period">per week</div>
+          
+          <ul class="pricing-features">
+            <li><strong>Everything in Free, plus:</strong></li>
+            <li>✅ Customisation Options</li>
+            <li>✅ Auto Registration Close</li>
+            <li>✅ Auto Announcements</li>
+            <li>✅ Custom Notifications / Webhooks</li>
+            <li>✅ Priority Support</li>
+            <li>✅ Email Support</li>
+          </ul>
+          
+          <a href="#" class="btn btn-secondary" style="width: 100%;">
+            Upgrade to Starter
+          </a>
+        </div>
+        
+        <!-- Pro Plan -->
+        <div class="pricing-card featured">
+          <div class="pricing-badge">Most Popular</div>
+          <div class="pricing-plan">🚀 Pro Plan</div>
+          <div class="pricing-period">₹199/month</div>
+          <div class="pricing-price">₹59</div>
+          <div class="pricing-period">per week</div>
+          
+          <ul class="pricing-features">
+            <li><strong>Everything in Starter, plus:</strong></li>
+            <li>✅ Custom Branding (banners & footer)</li>
+            <li>✅ Auto Start (scheduled & triggers)</li>
+            <li>✅ Auto End (duration/finish)</li>
+            <li>✅ Auto Role Management</li>
+            <li>✅ Full Lifecycle Automation</li>
+            <li>✅ Detailed Analytics</li>
+            <li>✅ CSV Export</li>
+          </ul>
+          
+          <a href="#" class="btn btn-primary" style="width: 100%;">
+            Upgrade to Pro
+          </a>
+        </div>
+        
+        <!-- Elite Plan -->
+        <div class="pricing-card">
+          <div class="pricing-plan">👑 Elite Plan</div>
+          <div class="pricing-period">₹299/month</div>
+          <div class="pricing-price">₹99</div>
+          <div class="pricing-period">per week</div>
+          
+          <ul class="pricing-features">
+            <li><strong>Everything in Pro, plus:</strong></li>
+            <li>✅ Advanced Dashboard Controls</li>
+            <li>✅ Public Tournament Listings</li>
+            <li>✅ Priority Support</li>
+            <li>✅ Email Support</li>
+            <li>✅ Custom Feature Requests</li>
+            <li>✅ Early Access to New Features</li>
+            <li>✅ Multi-Server Support</li>
+          </ul>
+          
+          <a href="#" class="btn btn-primary" style="width: 100%;">
+            Upgrade to Elite
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <div class="footer-logo">Tournaments Master</div>
+          <p class="footer-tagline">
+            Professional tournament management for Discord. Empower your community with automated brackets, real-time leaderboards, and seamless competition management.
+          </p>
+          <div class="footer-social">
+            <a href="#" class="footer-social-link" title="Discord">&clubs;</a>
+            <a href="#" class="footer-social-link" title="Twitter">&star;</a>
+            <a href="#" class="footer-social-link" title="GitHub">&diams;</a>
+          </div>
+        </div>
+        
+        <div>
+          <h4 class="footer-section-title">Product</h4>
+          <ul class="footer-links">
+            <li><a href="#features" class="footer-link">&rarr; Features</a></li>
+            <li><a href="#pricing" class="footer-link">&rarr; Pricing</a></li>
+            <li><a href="/changelog" class="footer-link">&rarr; Changelog</a></li>
+            <li><a href="/dashboard" class="footer-link">&rarr; Dashboard</a></li>
+          </ul>
+        </div>
+        
+        <div>
+          <h4 class="footer-section-title">Resources</h4>
+          <ul class="footer-links">
+            <li><a href="#" class="footer-link">&rarr; Documentation</a></li>
+            <li><a href="#" class="footer-link">&rarr; API Reference</a></li>
+            <li><a href="#" class="footer-link">&rarr; Support Center</a></li>
+            <li><a href="#" class="footer-link">&rarr; Community</a></li>
+          </ul>
+        </div>
+        
+        <div>
+          <h4 class="footer-section-title">Company</h4>
+          <ul class="footer-links">
+            <li><a href="#" class="footer-link">&rarr; About Us</a></li>
+            <li><a href="#" class="footer-link">&rarr; Contact</a></li>
+            <li><a href="/privacy-policy" class="footer-link">&rarr; Privacy</a></li>
+            <li><a href="/terms-conditions" class="footer-link">&rarr; Terms</a></li>
+          </ul>
+        </div>
+      </div>
+      
+      <div class="footer-bottom">
+        <p class="footer-copyright">
+          &copy; 2026 Tournaments Master &bull; Built for competitive gaming communities
+        </p>
+        <ul class="footer-legal-links">
+          <li><a href="/privacy-policy">Privacy</a></li>
+          <li><a href="/terms-conditions">Terms</a></li>
+          <li><a href="#">Cookies</a></li>
+        </ul>
+      </div>
+    </div>
   </footer>
 
   <script>
+    // Navbar scroll effect
+    window.addEventListener('scroll', () => {
+      const navbar = document.getElementById('navbar');
+      if (window.scrollY > 20) {
+        navbar.classList.add('scrolled');
+      } else {
+        navbar.classList.remove('scrolled');
+      }
+    });
+
+    // Load status data
     async function loadStatus() {
       try {
         const response = await fetch("/api/status");
         const data = await response.json();
 
-        document.getElementById("content").innerHTML = `
+        document.getElementById("heroStats").innerHTML = `
           <div class="stat-card">
-            <span class="stat-label">System Status</span>
-            <span class="stat-value" style="color: ${data.online ? '#10b981' : '#ef4444'}">${data.online ? "🟢 Operational" : "🔴 Offline"}</span>
+            <div class="stat-value" style="color: ${data.online ? '#10b981' : '#ef4444'}">
+              ${data.online ? '🟢' : '🔴'}
+            </div>
+            <div class="stat-label">System Status</div>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Active Guilds</span>
-            <span class="stat-value">${data.guilds} Servers</span>
+            <div class="stat-value">${data.guilds.toLocaleString()}</div>
+            <div class="stat-label">Active Servers</div>
           </div>
           <div class="stat-card">
-            <span class="stat-label">System Ping</span>
-            <span class="stat-value">${data.ping}ms</span>
+            <div class="stat-value">${data.ping}ms</div>
+            <div class="stat-label">Response Time</div>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Up Since</span>
-            <span class="stat-value">${Math.floor(data.uptime / 3600)}h ${Math.floor((data.uptime % 3600) / 60)}m</span>
+            <div class="stat-value">${Math.floor(data.uptime / 3600)}h</div>
+            <div class="stat-label">Uptime</div>
           </div>
         `;
 
+        // Animate stats
         anime({
           targets: '.stat-card',
-          translateY: [20, 0],
+          translateY: [30, 0],
           opacity: [0, 1],
           delay: anime.stagger(100),
-          easing: 'easeOutExpo'
+          duration: 800,
+          easing: 'easeOutCubic'
         });
       } catch (err) {
-        document.getElementById("content").innerHTML = `
-          <div style="color: #ef4444; text-align: center; grid-column: 1/-1; padding: 2rem; background: rgba(239, 68, 68, 0.1); border-radius: 1rem;">
-            ❌ Connection error. Please try again later.
+        document.getElementById("heroStats").innerHTML = `
+          <div class="stat-card" style="grid-column: 1/-1; text-align: center; color: #ef4444;">
+            <div class="stat-value">⚠️</div>
+            <div class="stat-label">Connection Error</div>
           </div>
         `;
       }
     }
 
-    document.getElementById("loginBtn").addEventListener("click", async (e) => {
+    // Login handler
+    async function handleLogin(e) {
       e.preventDefault();
       try {
         const response = await fetch("/api/auth/login");
         const data = await response.json();
         window.location.href = data.url;
       } catch (err) {
-        alert("Failed to initiate login: " + err.message);
+        alert("Failed to initiate login. Please try again.");
       }
+    }
+
+    document.getElementById("loginBtn").addEventListener("click", handleLogin);
+    document.getElementById("heroLoginBtn").addEventListener("click", handleLogin);
+    document.getElementById("mobileLoginBtn").addEventListener("click", handleLogin);
+
+    // Mobile menu toggle
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const mobileMenu = document.getElementById('mobileMenu');
+    const mobileMenuOverlay = document.getElementById('mobileMenuOverlay');
+    const mobileMenuClose = document.getElementById('mobileMenuClose');
+
+    function toggleMobileMenu() {
+      mobileMenu.classList.toggle('active');
+      mobileMenuOverlay.classList.toggle('active');
+      document.body.style.overflow = mobileMenu.classList.contains('active') ? 'hidden' : '';
+    }
+
+    mobileMenuBtn.addEventListener('click', toggleMobileMenu);
+    mobileMenuOverlay.addEventListener('click', toggleMobileMenu);
+    mobileMenuClose.addEventListener('click', toggleMobileMenu);
+
+    // Close mobile menu when clicking a link
+    document.querySelectorAll('.mobile-nav-link').forEach(link => {
+      link.addEventListener('click', () => {
+        if (mobileMenu.classList.contains('active')) {
+          toggleMobileMenu();
+        }
+      });
     });
 
+    // Load status and refresh periodically
     loadStatus();
     setInterval(loadStatus, 30000);
 
-    anime({
-      targets: 'h1, .hero-p, .btn-container, .beta-badge',
-      translateY: [30, 0],
-      opacity: [0, 1],
-      delay: anime.stagger(150),
-      easing: 'easeOutExpo'
+    // Simple fade-in on load (no animations)
+    window.addEventListener('load', () => {
+      document.querySelectorAll('.hero-badge, .hero-title, .hero-subtitle, .hero-cta-group').forEach(el => {
+        el.style.opacity = '1';
+      });
+    });
+
+    // Smooth scroll for anchor links
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function (e) {
+        const href = this.getAttribute('href');
+        if (href !== '#' && href.startsWith('#')) {
+          e.preventDefault();
+          const target = document.querySelector(href);
+          if (target) {
+            target.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start'
+            });
+          }
+        }
+      });
     });
   </script>
 </body>
