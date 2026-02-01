@@ -150,6 +150,10 @@ app.get('/changelog', (_, res) => {
   res.sendFile(path.join(__dirname, 'views', 'changelog.html'));
 });
 
+app.get('/pricing', (_, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'pricing.html'));
+});
+
 app.get('/api/changelog', async (_, res) => {
   try {
     // Note: Replace with your actual repo details if different
@@ -254,6 +258,31 @@ app.get('/api/premium/status', requireAuth, requireGuildAccess, (req, res) => {
     res.status(500).json({ error: 'Failed to get premium status' });
   }
 });
+
+// Premium: Get current plan info with features
+app.get('/api/premium/plan', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const status = getPremiumStatus(guildId);
+    const { PLAN_CONFIG } = require('../premium/plans.js');
+    
+    const planConfig = PLAN_CONFIG[status.plan] || PLAN_CONFIG.free;
+    
+    res.json({
+      plan: status.plan,
+      displayName: planConfig.displayName,
+      color: planConfig.color,
+      isActive: status.isActive,
+      expiresAt: status.expiresAt,
+      features: planConfig.features || {},
+      limits: planConfig.limits || {}
+    });
+  } catch (err) {
+    console.error('Premium plan fetch error:', err);
+    res.status(500).json({ error: 'Failed to get plan info' });
+  }
+});
+
 
 const upload = multer({ limits: { fileSize: 2 * 1024 * 1024 } }); // 2MB general limit
 

@@ -280,6 +280,11 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
     @keyframes fadeInDown {
       from { opacity: 0; transform: translateY(-20px); }
       to { opacity: 1; transform: translateY(0); }
@@ -354,6 +359,10 @@
     </div>
 
     <div class="sidebar-footer">
+      <div id="planBadge" style="background: rgba(99, 102, 241, 0.1); border: 1px solid var(--border); padding: 0.75rem; border-radius: 0.75rem; margin-bottom: 1rem; text-align: center; font-size: 0.85rem; font-weight: 600; display: none;">
+        <div style="color: var(--primary);" id="planName">Free Plan</div>
+        <a href="/pricing" target="_blank" style="color: var(--text-secondary); text-decoration: none; font-size: 0.75rem;">View Plans →</a>
+      </div>
       <div class="user-profile" id="userProfile" style="display: none;">
         <img id="userAvatar" src="" alt="">
         <div style="flex: 1; min-width: 0;">
@@ -860,6 +869,37 @@
     let guilds = [];
     let currentTournament = null;
     let currentPremiumStatus = null;
+    let currentPlan = null;
+
+    function showFeatureLocked(featureName, requiredPlan) {
+      const message = `<strong>🔒 ${featureName} is locked</strong><br>Upgrade to <strong>${requiredPlan} Plan</strong> to unlock this feature.`;
+      const alertDiv = document.createElement("div");
+      alertDiv.style.cssText = `
+        position: fixed;
+        top: 2rem;
+        right: 2rem;
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(167, 139, 250, 0.1));
+        border: 2px solid var(--primary);
+        border-radius: 1rem;
+        padding: 1.5rem;
+        color: white;
+        max-width: 400px;
+        z-index: 3000;
+        font-size: 0.9rem;
+        line-height: 1.5;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        animation: slideInRight 0.3s ease-out;
+      `;
+      alertDiv.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;">
+          <div>${message}</div>
+          <button onclick="this.parentElement.parentElement.remove()" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 1.25rem;">✕</button>
+        </div>
+        <button onclick="window.open('/pricing', '_blank'); this.parentElement.remove();" style="width: 100%; margin-top: 1rem; padding: 0.75rem; background: var(--primary); color: white; border: none; border-radius: 0.5rem; font-weight: 600; cursor: pointer;">View Plans</button>
+      `;
+      document.body.appendChild(alertDiv);
+      setTimeout(() => alertDiv.remove(), 8000);
+    }
 
     function toggleSidebar() {
       const sidebar = document.getElementById('sidebar');
@@ -1344,6 +1384,25 @@
           }
         } catch (err) {
           currentPremiumStatus = null;
+        }
+
+        // Fetch and display current plan
+        try {
+          const planRes = await fetch(`/api/premium/plan?guild=${currentGuildId}`);
+          if (planRes.ok) {
+            const planData = await planRes.json();
+            const planBadge = document.getElementById("planBadge");
+            const planName = document.getElementById("planName");
+            if (planBadge && planName) {
+              planBadge.style.display = 'block';
+              const planDisplay = planData.plan.charAt(0).toUpperCase() + planData.plan.slice(1);
+              planName.innerHTML = `💎 ${planDisplay} Plan${!planData.isActive ? ' (Expired)' : ''}`;
+              planName.style.color = planData.color || 'var(--primary)';
+            }
+            currentPlan = planData;
+          }
+        } catch (err) {
+          console.error("Plan fetch error:", err);
         }
         
         refreshTournaments();

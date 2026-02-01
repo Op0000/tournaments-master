@@ -59,6 +59,16 @@ export const data = new SlashCommandBuilder()
     sub
       .setName("limits")
       .setDescription("Check your server's usage limits and remaining quota")
+  )
+  .addSubcommand(sub =>
+    sub
+      .setName("view")
+      .setDescription("View your current plan details and usage")
+  )
+  .addSubcommand(sub =>
+    sub
+      .setName("list")
+      .setDescription("View all available premium plans and pricing")
   );
 
 export async function execute(interaction) {
@@ -79,6 +89,10 @@ export async function execute(interaction) {
         return handleFeatures(interaction, guildId);
       case "limits":
         return handleLimits(interaction, guildId);
+      case "view":
+        return handleView(interaction, guildId);
+      case "list":
+        return handleList(interaction, guildId);
       default:
         return interaction.reply({ content: "Unknown subcommand.", ephemeral: true });
     }
@@ -448,3 +462,124 @@ function getFeaturesList(config) {
 
   return featuresArray.slice(0, 5).join(" • ");
 }
+
+/**
+ * Enhanced /premium view - Show current plan details with full info
+ */
+async function handleView(interaction, guildId) {
+  const status = getPremiumStatus(guildId);
+  const config = status.config;
+
+  const embed = new EmbedBuilder()
+    .setColor(config.color)
+    .setTitle(`📊 ${config.displayName} - Plan Overview`)
+    .setDescription(config.description)
+    .addFields(
+      {
+        name: "Current Status",
+        value: status.isActive ? `✅ Active - Expires ${new Date(status.expiresAt).toLocaleDateString()}` : "⏰ Expired / Free Tier",
+        inline: false
+      },
+      {
+        name: "Tournaments Limit",
+        value: `${status.currentTournaments}/${config.limits.tournaments} tournaments`,
+        inline: true
+      },
+      {
+        name: "Players Limit",
+        value: `${status.currentPlayers}/${config.limits.maxPlayers} players`,
+        inline: true
+      },
+      {
+        name: "Storage",
+        value: `${config.limits.storageGB}GB available`,
+        inline: true
+      },
+      {
+        name: "Analytics Retention",
+        value: config.limits.analyticsHistoryDays === null ? "Unlimited" : `${config.limits.analyticsHistoryDays} days`,
+        inline: true
+      },
+      {
+        name: "Key Features",
+        value: getFeaturesList(config) || "All basic features",
+        inline: false
+      }
+    );
+
+  if (!status.isActive && status.plan !== "free") {
+    embed.addFields({
+      name: "Action Required",
+      value: "Your premium plan has expired. Use `/premium upgrade` to renew.",
+      inline: false
+    });
+  }
+
+  embed.setFooter({ text: "💡 Tip: Use /premium list to compare all plans" });
+
+  return interaction.reply({ embeds: [embed], ephemeral: true });
+}
+
+/**
+ * Enhanced /premium list - Show all plans with comparison
+ */
+async function handleList(interaction, guildId) {
+  const currentStatus = getPremiumStatus(guildId);
+  const plans = getAllPlans();
+
+  const embeds = plans.map(planType => {
+    const config = PLAN_CONFIG[planType];
+    const isCurrent = currentStatus.plan === planType;
+
+    return new EmbedBuilder()
+      .setColor(config.color)
+      .setTitle(`${config.displayName}${isCurrent ? " (Current)" : ""} ${config.displayName === "Elite" ? "👑" : ""}`)
+      .setDescription(config.description)
+      .addFields(
+        {
+          name: "Price",
+          value: `₹${config.price}${config.billingCycle ? `/${config.billingCycle}` : ""}`,
+          inline: true
+        },
+        {
+          name: "Tournaments",
+          value: config.limits.tournaments === Infinity ? "Unlimited" : config.limits.tournaments.toString(),
+          inline: true
+        },
+        {
+          name: "Players",
+          value: config.limits.maxPlayers === Infinity ? "Unlimited" : config.limits.maxPlayers.toString(),
+          inline: true
+        },
+        {
+          name: "Key Benefits",
+          value: getFeaturesList(config) || "All basic features",
+          inline: false
+        },
+        {
+          name: "Best For",
+          value: planType === "free" ? "Learning & Small servers" : 
+                 planType === "starter" ? "Growing communities" :
+                 planType === "pro" ? "Professional organizers" :
+                 "Large-scale tournaments",
+          inline: false
+        }
+      );
+  });
+
+  const row = new ActionRowBuilder()
+    .addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId('plan_select')
+        .setPlaceholder('Select a plan to learn more')
+        .addOptions(
+          { label: 'Free', value: 'free', description: 'No cost, all core features' },
+          { label: 'Starter', value: 'starter', description: '₹100/month, advanced features' },
+          { label: 'Pro', value: 'pro', description: '₹199/month, professional tools' },
+          { label: 'Elite', value: 'elite', description: '₹299/month, unlimited everything' }
+        )
+    );
+
+  return interaction.reply({ embeds, components: [row], ephemeral: true });
+}
+
