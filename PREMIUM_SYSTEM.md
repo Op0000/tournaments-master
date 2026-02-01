@@ -471,6 +471,8 @@ The system automatically tracks these events:
 ## Future Enhancements
 
 1. **Webhook Integrations** - Send tournament events to external services
+
+   See `src/premium/WEBHOOKS.md` for payload structure, signing headers, and delivery guarantees.
 2. **API Rate Limiting** - Per-guild API rate limits based on plan
 3. **Advanced Scheduling** - Cron-based tournament scheduling
 4. **Custom Webhooks** - User-defined webhook workflows

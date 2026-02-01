@@ -26,6 +26,7 @@ import {
 } from "../premium/featureGates.js";
 import { getPremiumStatus, hasFeature, canUseAutomation, logPremiumEvent, incrementUsage } from "../premium/premiumUtils.js";
 import analyticsUtil from "../utils/analytics.js";
+import { triggerWebhooks } from "../premium/webhooks.js";
 
 /* =======================
    COMMAND DEFINITION
@@ -475,7 +476,14 @@ export async function execute(interaction) {
       try {
         analyticsUtil.recordEvent(interaction.guildId, "tournament_created", { userId: interaction.user.id });
       } catch (e) {
-        console.error("analytics.recordEvent failed (create command):", e);
+       
+
+      // Fire webhooks (non-blocking)
+      try {
+        triggerWebhooks(interaction.guildId, "tournament.created", { tournament: tournamentData }).catch(e => console.error("Webhook trigger failed (create):", e));
+      } catch (e) {
+        console.error("Failed to dispatch tournament.created webhook:", e);
+      } console.error("analytics.recordEvent failed (create command):", e);
       }
 
       const embed = createEmbed()
@@ -749,6 +757,23 @@ export async function execute(interaction) {
     totalPlayers: t.players.length
   });
 
+  // Fire webhooks (non-blocking)
+  try {
+    triggerWebhooks(interaction.guildId, "tournament.player_joined", {
+      tournamentId: id,
+      player: {
+        userId: interaction.user.id,
+        ingameId,
+        rank,
+        mode,
+        teammates
+      },
+      totalPlayers: t.players.length
+    }).catch(e => console.error("Webhook trigger failed (player_joined):", e));
+  } catch (e) {
+    console.error("Failed to dispatch tournament.player_joined webhook:", e);
+  }
+
   return interaction.editReply({ embeds: [embed] });
 }
 
@@ -994,6 +1019,13 @@ export async function execute(interaction) {
         t.maxSlots = slots;
         saveGuild(interaction.guildId, guildData);
 
+        // Fire webhook: tournament.updated (slots)
+        try {
+          triggerWebhooks(interaction.guildId, "tournament.updated", { tournamentId: t.id, change: "slots", maxSlots: slots }).catch(e => console.error("Webhook trigger failed (slots):", e));
+        } catch (e) {
+          console.error("Failed to dispatch tournament.updated webhook (slots):", e);
+        }
+
         // Update channel info
         if (t.channelId && t.infoMessageId) {
           await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
@@ -1023,6 +1055,13 @@ export async function execute(interaction) {
 
         t.groups = groups;
         saveGuild(interaction.guildId, guildData);
+
+        // Fire webhook: tournament.updated (groups)
+        try {
+          triggerWebhooks(interaction.guildId, "tournament.updated", { tournamentId: t.id, change: "groups", groups }).catch(e => console.error("Webhook trigger failed (groups):", e));
+        } catch (e) {
+          console.error("Failed to dispatch tournament.updated webhook (groups):", e);
+        }
 
         // Update channel info
         if (t.channelId && t.infoMessageId) {
@@ -1065,6 +1104,13 @@ export async function execute(interaction) {
           reason: "manual_start",
           at: t.startedAt
         };
+        try {
+          triggerWebhooks(interaction.guildId, "tournament.started", { tournamentId: t.id, players: t.players.map(p => (typeof p === 'string' ? p : p.userId)), startedAt: t.startedAt }).catch(e => console.error("Webhook trigger failed (started):", e));
+        } catch (e) {
+          console.error("Failed to dispatch tournament.started webhook:", e);
+        }
+
+        // 
         saveGuild(interaction.guildId, guildData);
 
         // Analytics: tournament started
@@ -1152,6 +1198,13 @@ export async function execute(interaction) {
           duration: t.startedAt ? Math.round((Date.now() - new Date(t.startedAt).getTime()) / 1000 / 60) : 0,
           by: interaction.user.id
         });
+
+        // Fire webhook: tournament.ended
+        try {
+          triggerWebhooks(interaction.guildId, "tournament.ended", { tournamentId: t.id, finalPlayers: t.players.map(p => (typeof p === 'string' ? p : p.userId)), endedAt: t.endedAt }).catch(e => console.error("Webhook trigger failed (ended):", e));
+        } catch (e) {
+          console.error("Failed to dispatch tournament.ended webhook:", e);
+        }
 
         // Update channel and send announcement
         if (t.channelId) {
@@ -1306,6 +1359,13 @@ export async function execute(interaction) {
         t.rules = newRules;
         saveGuild(interaction.guildId, guildData);
 
+        // Fire webhook: tournament.updated (rules)
+        try {
+          triggerWebhooks(interaction.guildId, "tournament.updated", { tournamentId: t.id, change: "rules", rules: newRules }).catch(e => console.error("Webhook trigger failed (rules):", e));
+        } catch (e) {
+          console.error("Failed to dispatch tournament.updated webhook (rules):", e);
+        }
+
         const embed = createEmbed()
           .setTitle("✅ Rules Updated")
           .setColor(0x57f287)
@@ -1379,6 +1439,14 @@ export async function execute(interaction) {
         t.automation = { enabled: false };
         saveGuild(interaction.guildId, guildData);
         logPremiumEvent(interaction.guildId, "automation_cleared", { id });
+
+        // Webhook: automation cleared (tournament.updated)
+        try {
+          triggerWebhooks(interaction.guildId, "tournament.updated", { tournamentId: t.id, change: "automation_cleared" }).catch(e => console.error("Webhook trigger failed (automation_cleared):", e));
+        } catch (e) {
+          console.error("Failed to dispatch tournament.updated webhook (automation_cleared):", e);
+        }
+
         return interaction.reply({ content: `✅ Automation cleared for **${t.name}**.`, flags: 1 << 6 });
       }
 
@@ -1402,6 +1470,13 @@ export async function execute(interaction) {
         }
 
         t.automation.enabled = requestedEnabled;
+
+        // Webhook: automation toggled
+        try {
+          triggerWebhooks(interaction.guildId, "tournament.updated", { tournamentId: t.id, change: "automation_toggled", enabled: requestedEnabled }).catch(e => console.error("Webhook trigger failed (automation_toggled):", e));
+        } catch (e) {
+          console.error("Failed to dispatch tournament.updated webhook (automation_toggled):", e);
+        }
       }
 
       // Update times and thresholds (no validation beyond parseability)

@@ -14,6 +14,7 @@ import {
 } from "../utils/tournamentChannel.js";
 import { markUserVerified, isUserVerified } from "../storage/verifiedUsers.js";
 import analyticsUtil from "../utils/analytics.js";
+import { triggerWebhooks } from "../premium/webhooks.js";
 
 const COMMAND_CATEGORIES = {
   tournament: {
@@ -178,6 +179,13 @@ export async function handleButtons(interaction) {
       analyticsUtil.recordEvent(interaction.guildId, "verification", { userId: interaction.user.id });
     } catch (e) {
       console.error("analytics.recordEvent failed (verify_button):", e);
+    }
+
+    // Fire webhook: verification.success (non-blocking)
+    try {
+      triggerWebhooks(interaction.guildId, "verification.verified", { userId: interaction.user.id, username }).catch(e => console.error("Webhook trigger failed (verification.verified):", e));
+    } catch (e) {
+      console.error("Failed to dispatch verification.verified webhook:", e);
     }
   }
 

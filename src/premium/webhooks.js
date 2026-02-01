@@ -14,6 +14,46 @@ import { hasFeature } from "./premiumUtils.js";
  * @param {object} options - Additional options
  * @returns {object} Webhook config
  */
+import crypto from "crypto";
+
+// Runtime rate-limit state per webhook (non-persistent)
+const rateLimitStates = new Map();
+
+function generateSecret() {
+  return crypto.randomBytes(20).toString("hex");
+}
+
+function buildEventPayload(event, guildId, data) {
+  return {
+    version: "1.0",
+    event,
+    eventId: `evt_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
+    guildId,
+    timestamp: new Date().toISOString(),
+    data
+  };
+}
+
+function checkRateLimit(webhook) {
+  const state = rateLimitStates.get(webhook.id) || { windowStart: Date.now(), count: 0 };
+  const limit = webhook.rateLimit || { max: 60, windowMs: 60000 };
+  const now = Date.now();
+
+  if (now - state.windowStart > limit.windowMs) {
+    state.windowStart = now;
+    state.count = 0;
+  }
+
+  if (state.count >= limit.max) {
+    rateLimitStates.set(webhook.id, state);
+    return false;
+  }
+
+  state.count += 1;
+  rateLimitStates.set(webhook.id, state);
+  return true;
+}
+
 export function addWebhook(guildId, webhookUrl, events = [], options = {}) {
   if (!hasFeature(guildId, "webhookIntegrations")) {
     throw new Error("Webhooks require a Pro or Elite plan");
@@ -37,7 +77,9 @@ export function addWebhook(guildId, webhookUrl, events = [], options = {}) {
     successCount: 0,
     customHeaders: options.customHeaders || {},
     retryCount: options.retryCount || 3,
-    retryDelay: options.retryDelay || 5000 // 5 seconds
+    retryDelay: options.retryDelay || 5000, // 5 seconds
+    secret: options.secret || generateSecret(),
+    rateLimit: options.rateLimit || { max: 60, windowMs: 60000 }
   };
 
   premium.webhooks.push(webhook);
@@ -136,14 +178,12 @@ export function getWebhooksForEvent(guildId, eventName) {
 export async function triggerWebhooks(guildId, eventName, payload) {
   const webhooks = getWebhooksForEvent(guildId, eventName);
 
-  const promises = webhooks.map(webhook =>
-    sendWebhookWithRetry(webhook, {
-      event: eventName,
-      guildId,
-      timestamp: new Date().toISOString(),
-      data: payload
-    })
-  );
+  const eventPayload = buildEventPayload(eventName, guildId, payload);
+
+  // Fire all webhooks but do not let failures block the caller
+  const promises = webhooks.map(async (webhook) => {
+    return sendWebhookWithRetry(guildId, webhook, eventPayload);
+  });
 
   const results = await Promise.allSettled(promises);
 
@@ -159,40 +199,65 @@ export async function triggerWebhooks(guildId, eventName, payload) {
  * @param {object} payload - Payload to send
  * @returns {Promise}
  */
-async function sendWebhookWithRetry(webhook, payload, attempt = 1) {
+async function sendWebhookWithRetry(guildId, webhook, payload, attempt = 1) {
+  // Enforce rate-limiting per webhook (best-effort)
+  if (!checkRateLimit(webhook)) {
+    const msg = `Rate limit exceeded for webhook ${webhook.id}`;
+    console.warn(msg);
+    logWebhookEvent(guildId, webhook.id, "failed", { reason: "rate_limited", attempt, payloadPreview: payload && payload.event });
+    // Do not retry here - drop or schedule; we choose to drop this event to not block the system
+    return { success: false, error: "rate_limited" };
+  }
+
   try {
+    const body = JSON.stringify(payload);
+    const timestamp = new Date().toISOString();
+    const signature = crypto.createHmac("sha256", webhook.secret || "").update(timestamp + "." + body).digest("hex");
+
+    const headers = {
+      "Content-Type": "application/json",
+      "X-TM-Signature": `sha256=${signature}`,
+      "X-TM-Timestamp": timestamp,
+      "X-TM-Payload-Version": payload.version || "1.0",
+      "User-Agent": "TournamentsMasterWebhook/1.0",
+      ...webhook.customHeaders
+    };
+
     const response = await fetch(webhook.url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...webhook.customHeaders
-      },
-      body: JSON.stringify(payload)
+      headers,
+      body
     });
 
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
 
-    // Success
+    // Success: persist success counts safely
     webhook.lastTriggered = new Date().toISOString();
-    webhook.successCount += 1;
-    webhook.failureCount = 0; // Reset failure count on success
+    webhook.successCount = (webhook.successCount || 0) + 1;
+    webhook.failureCount = 0;
+
+    try { updateWebhook(guildId, webhook.id, { lastTriggered: webhook.lastTriggered, successCount: webhook.successCount, failureCount: webhook.failureCount }); } catch (e) {}
+    logWebhookEvent(guildId, webhook.id, "success", { status: response.status });
 
     return { success: true };
   } catch (error) {
-    webhook.failureCount += 1;
+    webhook.failureCount = (webhook.failureCount || 0) + 1;
 
-    if (attempt < webhook.retryCount) {
-      // Retry
-      await new Promise(resolve =>
-        setTimeout(resolve, webhook.retryDelay)
-      );
-      return sendWebhookWithRetry(webhook, payload, attempt + 1);
+    try { updateWebhook(guildId, webhook.id, { failureCount: webhook.failureCount }); } catch (e) {}
+
+    if (attempt < (webhook.retryCount || 3)) {
+      // Exponential backoff with base retryDelay
+      const delay = (webhook.retryDelay || 5000) * Math.pow(2, attempt - 1);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      return sendWebhookWithRetry(guildId, webhook, payload, attempt + 1);
     }
 
     // Failed after all retries
-    console.error(`Webhook ${webhook.id} failed: ${error.message}`);
+    console.error(`Webhook ${webhook.id} failed after ${attempt} attempts: ${error.message}`);
+    logWebhookEvent(guildId, webhook.id, "failed", { error: error.message, attempts: attempt });
+
     return { success: false, error: error.message };
   }
 }
@@ -252,7 +317,7 @@ export function getWebhookStats(guildId) {
       lastTriggered: w.lastTriggered
     }))
   };
-}
+}guildId, 
 
 /**
  * Test a webhook
