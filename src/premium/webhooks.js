@@ -317,7 +317,7 @@ export function getWebhookStats(guildId) {
       lastTriggered: w.lastTriggered
     }))
   };
-}guildId, 
+}
 
 /**
  * Test a webhook
