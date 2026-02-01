@@ -1122,9 +1122,9 @@
             <li>✅ Email Support</li>
           </ul>
           
-          <a href="#" class="btn btn-secondary" style="width: 100%;">
+          <button class="btn btn-secondary" style="width: 100%;" onclick="openUpgradeFromCard(this)">
             Upgrade to Starter
-          </a>
+          </button>
         </div>
         
         <!-- Pro Plan -->
@@ -1146,9 +1146,9 @@
             <li>✅ CSV Export</li>
           </ul>
           
-          <a href="#" class="btn btn-primary" style="width: 100%;">
+          <button class="btn btn-primary" style="width: 100%;" onclick="openUpgradeFromCard(this)">
             Upgrade to Pro
-          </a>
+          </button>
         </div>
         
         <!-- Elite Plan -->
@@ -1169,13 +1169,23 @@
             <li>✅ Multi-Server Support</li>
           </ul>
           
-          <a href="#" class="btn btn-primary" style="width: 100%;">
+          <button class="btn btn-primary" style="width: 100%;" onclick="openUpgradeFromCard(this)">
             Upgrade to Elite
-          </a>
+          </button>
         </div>
       </div>
     </div>
   </section>
+
+  <!-- Upgrade Modal -->
+  <div id="upgradeModal" class="modal">
+    <div class="modal-content" style="max-width:720px;">
+      <button onclick="closeUpgradeModal()" style="position:absolute; right:1rem; top:1rem; background:none; border:none; color:var(--text-secondary); font-size:1.25rem;">✕</button>
+      <div id="upgradeModalBody">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
 
   <!-- Footer -->
   <footer>
@@ -1444,6 +1454,60 @@
         }
       });
     });
+
+    // --------- Upgrade modal behavior (Landing page) ---------
+    function openUpgradeFromCard(button) {
+      const card = button.closest('.pricing-card');
+      if (!card) return;
+      const title = card.querySelector('.pricing-plan')?.textContent?.trim() || 'Plan';
+      const price = card.querySelector('.pricing-price')?.textContent?.trim() || '';
+      const features = Array.from(card.querySelectorAll('.pricing-features li')).map(li => li.textContent.trim());
+      openUpgradeModal({ id: title.toLowerCase().split(' ')[0], name: title, price, features });
+    }
+
+    function openUpgradeModal(plan) {
+      const body = document.getElementById('upgradeModalBody');
+      body.innerHTML = `
+        <h2 style="margin-bottom:0.5rem;">Upgrade — ${escapeHtml(plan.name)} <span style="font-weight:600; color:var(--primary);">${escapeHtml(plan.price)}</span></h2>
+        <p style="color:var(--text-secondary); margin-bottom:1rem;">Included with this plan:</p>
+        <ul style="margin-bottom:1.25rem;">
+          ${plan.features.map(f => `<li style="margin-bottom:0.5rem;color:var(--text-secondary);">${escapeHtml(f)}</li>`).join('')}
+        </ul>
+        <div style="display:flex; gap:0.5rem; justify-content:flex-end;">
+          <button class="btn btn-secondary" onclick="closeUpgradeModal()">Cancel</button>
+          <button class="btn btn-primary" onclick="proceedUpgrade('${escapeAttr(plan.name)}')">Proceed</button>
+        </div>
+      `;
+      document.getElementById('upgradeModal').classList.add('active');
+      anime({ targets: '#upgradeModal .modal-content', scale: [0.95,1], opacity: [0,1], duration: 360, easing: 'easeOutBack' });
+    }
+
+    function proceedUpgrade(planName) {
+      const body = document.getElementById('upgradeModalBody');
+      body.innerHTML = `
+        <h2 style="margin-bottom:0.5rem;">How to upgrade to ${escapeHtml(planName)}</h2>
+        <ol style="color:var(--text-secondary); margin-bottom:1rem;">
+          <li>Go to our <a href="https://discord.gg/CWmgS6fzZd" target="_blank" rel="noopener" style="color:var(--primary);">Support Server</a>.</li>
+          <li>Open a <strong>service</strong> ticket.</li>
+          <li>Ping <code>ung</code> and request upgrade to <strong>${escapeHtml(planName)}</strong>.</li>
+          <li>Pay through your preferred payment method and enjoy the upgraded plan.</li>
+        </ol>
+        <div style="display:flex; gap:0.5rem; justify-content:space-between; align-items:center;">
+          <a href="https://discord.gg/CWmgS6fzZd" target="_blank" rel="noopener" class="btn btn-secondary">Open Support Server</a>
+          <button class="btn btn-primary" onclick="closeUpgradeModal()">Done</button>
+        </div>
+      `;
+    }
+
+    function closeUpgradeModal() {
+      const modal = document.getElementById('upgradeModal');
+      const content = modal.querySelector('.modal-content');
+      anime({ targets: content, scale: [1,0.98], opacity: [1,0], duration: 220, easing: 'easeInCubic', complete: () => modal.classList.remove('active') });
+    }
+
+    // Utility escaping helpers
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
+    function escapeAttr(s){ return escapeHtml(s).replace(/"/g, '&quot;'); }
   </script>
 </body>
 </html>

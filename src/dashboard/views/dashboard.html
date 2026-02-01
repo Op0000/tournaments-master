@@ -515,7 +515,16 @@
             <input type="text" id="tournamentId" required style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
           </div>
           <div>
-            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Display Name</label>
+
+  <!-- Upgrade Modal (Dashboard) -->
+  <div id="upgradeModal" class="modal">
+    <div class="modal-content">
+      <button onclick="closeUpgradeModal()" style="position:absolute; right:1rem; top:1rem; background:none; border:none; color:var(--text-secondary); font-size:1.25rem;">✕</button>
+      <div id="upgradeModalBody">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Display Name</label>
             <input type="text" id="tournamentName" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
           </div>
         </div>
@@ -1352,6 +1361,58 @@
       anime({ targets: content, scale: [1,0.98], opacity: [1,0], duration: 220, easing: 'easeInCubic', complete: () => modal.classList.remove('active') });
     }
 
+    // --------- Upgrade modal behavior (Dashboard) ---------
+    function openUpgradeFromPlan(planId) {
+      const plans = window.premiumPlans || [];
+      const plan = plans.find(p => p.id === planId);
+      if (!plan) return alert('Plan not found');
+      openUpgradeModal(plan);
+    }
+
+    function openUpgradeModal(plan) {
+      const body = document.getElementById('upgradeModalBody');
+      body.innerHTML = `
+        <h2 style="margin-bottom:0.5rem;">Upgrade — ${escapeHtml(plan.name)} <span style="font-weight:600; color:var(--primary);">${escapeHtml(plan.price)}</span></h2>
+        <p style="color:var(--text-secondary); margin-bottom:1rem;">Included with this plan:</p>
+        <ul style="margin-bottom:1.25rem;">
+          ${plan.features.map(f => `<li style="margin-bottom:0.5rem;color:var(--text-secondary);">${escapeHtml(f)}</li>`).join('')}
+        </ul>
+        <div style="display:flex; gap:0.5rem; justify-content:flex-end;">
+          <button class="btn btn-secondary" onclick="closeUpgradeModal()">Cancel</button>
+          <button class="btn btn-primary" onclick="proceedUpgrade('${escapeAttr(plan.name)}')">Proceed</button>
+        </div>
+      `;
+      document.getElementById('upgradeModal').classList.add('active');
+      anime({ targets: '#upgradeModal .modal-content', scale: [0.95,1], opacity: [0,1], duration: 360, easing: 'easeOutBack' });
+    }
+
+    function proceedUpgrade(planName) {
+      const body = document.getElementById('upgradeModalBody');
+      body.innerHTML = `
+        <h2 style="margin-bottom:0.5rem;">How to upgrade to ${escapeHtml(planName)}</h2>
+        <ol style="color:var(--text-secondary); margin-bottom:1rem;">
+          <li>Go to our <a href="https://discord.gg/CWmgS6fzZd" target="_blank" rel="noopener" style="color:var(--primary);">Support Server</a>.</li>
+          <li>Open a <strong>service</strong> ticket.</li>
+          <li>Ping <code>ung</code> and request upgrade to <strong>${escapeHtml(planName)}</strong>.</li>
+          <li>Pay through your preferred payment method and enjoy the upgraded plan.</li>
+        </ol>
+        <div style="display:flex; gap:0.5rem; justify-content:space-between; align-items:center;">
+          <a href="https://discord.gg/CWmgS6fzZd" target="_blank" rel="noopener" class="btn btn-secondary">Open Support Server</a>
+          <button class="btn btn-primary" onclick="closeUpgradeModal()">Done</button>
+        </div>
+      `;
+    }
+
+    function closeUpgradeModal() {
+      const modal = document.getElementById('upgradeModal');
+      const content = modal.querySelector('.modal-content');
+      anime({ targets: content, scale: [1,0.98], opacity: [1,0], duration: 220, easing: 'easeInCubic', complete: () => modal.classList.remove('active') });
+    }
+
+    // helper escape utils (dashboard scope)
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
+    function escapeAttr(s){ return escapeHtml(s).replace(/"/g, '&quot;'); }
+
     function showAlert(msg, type) {
       const alert = document.createElement('div');
       alert.style.padding = "1rem 2rem";
@@ -1413,6 +1474,32 @@
         .add({ targets: '.sidebar-item', translateX: [-12, 0], opacity: [0,1], delay: anime.stagger(50) })
         .add({ targets: 'header h1, header p', translateY: [-10, 0], opacity: [0,1], duration: 480 }, '-=360')
         .add({ targets: '.card', translateY: [20, 0], opacity: [0,1], delay: anime.stagger(80), duration: 420 }, '-=360');
+
+      // auto-wire upgrade buttons when plans update
+      const plansGridEl = document.getElementById('plansGrid');
+      if (plansGridEl) {
+        const mo = new MutationObserver(() => {
+          document.querySelectorAll('#plansGrid .card').forEach(card => {
+            const btn = card.querySelector('button');
+            if (btn && btn.textContent && btn.textContent.trim().toLowerCase().includes('select')) {
+              const title = card.querySelector('h4')?.textContent?.trim() || '';
+              const planId = title.toLowerCase().split(' ')[0];
+              btn.onclick = () => openUpgradeFromPlan(planId);
+            }
+          });
+        });
+        mo.observe(plansGridEl, { childList: true, subtree: true });
+      }
+
+      // default plans fallback for modal lookups (in case dynamic assignment didn't occur)
+      if (!window.premiumPlans) {
+        window.premiumPlans = [
+          { id: 'free', name: 'Free Tier', price: 'Free', features: ['3 Active Tournaments', '50 Players Max', 'Basic Analytics'] },
+          { id: 'starter', name: 'Starter Plan', price: '₹100/mo', features: ['6 Active Tournaments', '100 Players Max', '30 Days Analytics', 'Custom Embed Color'] },
+          { id: 'pro', name: 'Pro Plan', price: '₹199/mo', features: ['15 Active Tournaments', '250 Players Max', '90 Days Analytics', 'Custom Branding', 'Auto Starts'] },
+          { id: 'elite', name: 'Elite Plan', price: '₹299/mo', features: ['Unlimited Tournaments', 'Unlimited Players', 'Unlimited Analytics', 'Public Listings', 'Early Access'] }
+        ];
+      }
     });
   </script>
     <!-- Ad Script Footer -->
