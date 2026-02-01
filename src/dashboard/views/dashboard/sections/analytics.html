@@ -1,0 +1,35 @@
+<section id="analytics" class="section">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 0.75rem;">
+    <h2 style="font-size: 1.5rem; font-weight: 800;">Analytics Dashboard</h2>
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+      <select id="analyticsPeriod" class="btn btn-secondary" onchange="refreshAnalytics()">
+        <option value="24h">Last 24 Hours</option>
+        <option value="7d" selected>Last 7 Days</option>
+        <option value="30d">Last 30 Days</option>
+      </select>
+      <button class="btn btn-secondary" onclick="exportAnalytics('csv')">Export CSV</button>
+    </div>
+  </div>
+  
+  <div id="analyticsStats" class="grid" style="margin-bottom: 3rem;">
+    <div class="card">
+      <div class="stat-label">Tournaments</div>
+      <div id="stat-tournaments" class="stat-value">0</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Players Joined</div>
+      <div id="stat-players" class="stat-value">0</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Verifications</div>
+      <div id="stat-verifications" class="stat-value">0</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 2rem;">
+    <h3 style="margin-bottom: 1.5rem;">Activity Overview</h3>
+    <div id="analyticsChart" style="height: 300px; display: flex; align-items: flex-end; gap: 10px; padding-bottom: 20px;">
+      <!-- Simple CSS bars for activity -->
+    </div>
+  </div>
+</section>

@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tournaments Master Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <style>
+    :root {
+      --primary: #6366f1;
+      --primary-dark: #4f46e5;
+      --secondary: #ec4899;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --dark-bg: #030712;
+      --card-bg: #111827;
+      --sidebar-bg: #0b0f1a;
+      --border: #1f2937;
+      --text-primary: #f3f4f6;
+      --text-secondary: #9ca3af;
+      --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--dark-bg);
+      color: var(--text-primary);
+      display: flex;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ===== SIDEBAR ===== */
+    .sidebar {
+      width: 280px;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 200;
+      transition: transform 0.3s ease;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 2rem;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .sidebar-logo {
+      font-weight: 800;
+      font-size: 1.25rem;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -1px;
+    }
+
+    .sidebar-nav {
+      padding: 1.5rem 1rem;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .sidebar-item {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.875rem 1rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      border-radius: 0.75rem;
+      font-weight: 600;
+      transition: var(--transition);
+      margin-bottom: 0.5rem;
+      cursor: pointer;
+      border: none;
+      background: none;
+      width: 100%;
+      text-align: left;
+    }
+
+    .sidebar-item:hover {
+      background: rgba(99, 102, 241, 0.1);
+      color: var(--primary);
+    }
+
+    .sidebar-item.active {
+      background: var(--primary);
+      color: white;
+    }
+
+    .sidebar-footer {
+      padding: 1.5rem;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 0.75rem;
+      border-radius: 1rem;
+      border: 1px solid var(--border);
+    }
+
+    #userAvatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #333;
+    }
+
+    /* ===== SIDEBAR BACKDROP ===== */
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.6);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+      z-index: 150;
+      display: none;
+    }
+
+    .sidebar-backdrop.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    /* ===== MAIN CONTENT ===== */
+    .main-wrapper {
+      margin-left: 280px;
+      flex: 1;
+      padding: 2rem;
+      width: 100%;
+      overflow-y: auto;
+      max-width: 1400px;
+      margin-right: auto;
+    }
+
+    header {
+      margin-bottom: 3rem;
+      animation: fadeInDown 0.8s ease-out;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      margin-bottom: 0.5rem;
+    }
+
+    /* ===== CARDS & GRID ===== */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      padding: 2rem;
+      border-radius: 1.5rem;
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card:hover {
+      border-color: var(--primary);
+      transform: translateY(-4px);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+    }
+
+    .stat-label {
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-top: 0.5rem;
+    }
+
+    /* ===== BUTTONS ===== */
+    .btn {
+      padding: 0.75rem 1.5rem;
+      border-radius: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      border: none;
+      font-family: inherit;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+      transform: scale(1.02);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      color: white;
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    /* ===== SECTIONS ===== */
+    .section {
+      display: none;
+      animation: fadeIn 0.4s ease-out;
+    }
+
+    .section.active {
+      display: block;
+    }
+
+    /* ===== TABLE/LISTS ===== */
+    .tournament-item {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+      border-radius: 1.25rem;
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: var(--transition);
+    }
+
+    .tournament-item:hover {
+      border-color: var(--primary);
+    }
+
+    /* ===== MODAL ===== */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.85);
+      backdrop-filter: blur(8px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .modal.active {
+      display: flex;
+    }
+
+    .modal-content {
+      background: var(--sidebar-bg);
+      width: 100%;
+      max-width: 600px;
+      padding: 2.5rem;
+      border-radius: 2rem;
+      border: 1px solid var(--border);
+      position: relative;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    /* ===== MENU TRIGGER ===== */
+    .menu-trigger {
+      display: none;
+      position: fixed;
+      top: 1rem;
+      left: 1rem;
+      z-index: 201;
+      padding: 0.5rem;
+      background: var(--primary);
+      border-radius: 0.5rem;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-size: 1.5rem;
+      width: 44px;
+      height: 44px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ===== UTILS ===== */
+    .hidden { display: none !important; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ===== MOBILE RESPONSIVE ===== */
+    @media (max-width: 1024px) {
+      .sidebar {
+        transform: translateX(-100%);
+        width: 75vw;
+        max-width: 320px;
+      }
+      .sidebar.open {
+        transform: translateX(0);
+        box-shadow: 10px 0 50px rgba(0,0,0,0.5);
+      }
+      .main-wrapper {
+        margin-left: 0;
+        padding-top: 5rem;
+      }
+      .menu-trigger {
+        display: flex;
+      }
+      .sidebar-backdrop {
+        display: block;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .main-wrapper {
+        padding: 1.25rem;
+        padding-top: 5rem;
+      }
+
+      header {
+        margin-bottom: 1.5rem;
+      }
+
+      h1 {
+        font-size: 2rem;
+      }
+
+      .card {
+        padding: 1.25rem;
+        border-radius: 1rem;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+
+      .tournament-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+      }
+
+      .guild-select-row {
+        flex-direction: column;
+      }
+
+      .guild-select-row select,
+      .guild-select-row button {
+        width: 100%;
+      }
+
+      .btn {
+        padding: 0.625rem 1rem;
+        font-size: 0.875rem;
+      }
+
+      #alertContainer {
+        right: 1rem !important;
+        left: 1rem !important;
+        top: 5rem !important;
+      }
+    }
+
+    @media (max-width: 480px) {
+      h1 {
+        font-size: 1.5rem;
+      }
+
+      .card {
+        padding: 1rem;
+      }
+
+      .stat-value {
+        font-size: 1.5rem;
+      }
+
+      .modal-content {
+        padding: 1.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">TOURNAMENTS MASTER</div>
+    </div>
+    
+    <div class="sidebar-nav">
+      <button class="sidebar-item active" data-section="tournaments" onclick="navigateToSection('tournaments')">
+        <span>⚔️</span> Tournaments
+      </button>
+      <button class="sidebar-item" data-section="automations" onclick="navigateToSection('automations')">
+        <span>⚙️</span> Automations
+      </button>
+      <button class="sidebar-item" data-section="leaderboard" onclick="navigateToSection('leaderboard')">
+        <span>🏅</span> Leaderboard
+      </button>
+      <button class="sidebar-item" data-section="analytics" onclick="navigateToSection('analytics')">
+        <span>📊</span> Analytics
+      </button>
+      <button class="sidebar-item" data-section="bot-status" onclick="navigateToSection('bot-status')">
+        <span>🤖</span> Bot Status
+      </button>
+      <button class="sidebar-item" data-section="premium" onclick="navigateToSection('premium')">
+        <span>💎</span> Premium Plans
+      </button>
+      <button class="sidebar-item" data-section="webhooks" onclick="navigateToSection('webhooks')">
+        <span>🪝</span> Webhooks
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div id="planBadge" style="background: rgba(99, 102, 241, 0.1); border: 1px solid var(--border); padding: 0.75rem; border-radius: 0.75rem; margin-bottom: 1rem; text-align: center; font-size: 0.85rem; font-weight: 600; display: none;">
+        <div style="color: var(--primary);" id="planName">Free Plan</div>
+        <a href="/pricing" target="_blank" style="color: var(--text-secondary); text-decoration: none; font-size: 0.75rem;">View Plans →</a>
+      </div>
+      <div class="user-profile" id="userProfile" style="display: none;">
+        <img id="userAvatar" src="" alt="">
+        <div style="flex: 1; min-width: 0;">
+          <div id="userName" style="font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">User</div>
+          <a href="#" onclick="logout()" style="font-size: 0.75rem; color: var(--danger); text-decoration: none;">Logout</a>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Sidebar Backdrop (Mobile) -->
+  <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="closeSidebar()"></div>
+
+  <!-- Menu Trigger (Mobile) -->
+  <button class="menu-trigger" id="sidebarToggle" aria-label="Toggle sidebar">☰</button>
+
+  <!-- Main Content -->
+  <main class="main-wrapper">
+    <header>
+      <h1>Control Center</h1>
+      <p id="guildNameHeader" style="color: var(--text-secondary); font-weight: 600;">Loading server data...</p>
+    </header>
+
+    <div class="card" style="margin-bottom: 3rem;">
+      <div class="form-group">
+        <label style="margin-bottom: 1rem; display: block; font-weight: 700;">Select Server to Manage</label>
+        <div class="guild-select-row" style="display: flex; gap: 1rem;">
+          <select id="guildSelect" style="flex: 1; padding: 1rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 1rem; outline: none;">
+            <option value="">Fetching servers...</option>
+          </select>
+          <button class="btn btn-primary" onclick="switchGuild()">Sync</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="alertContainer" style="position: fixed; top: 2rem; right: 2rem; z-index: 2000;"></div>
+
+    <!-- Sections Container -->
+    <div id="sections-container"></div>
+
+    <footer style="margin-top: 6rem; padding-top: 2rem; border-top: 1px solid var(--border); text-align: center; color: var(--text-secondary);">
+      <div style="display: flex; justify-content: center; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+        <a href="/changelog" style="color: inherit; text-decoration: none;">Changelog</a>
+        <a href="/privacy-policy" style="color: inherit; text-decoration: none;">Privacy</a>
+      </div>
+      <p>© 2026 Tournaments Master Dashboard</p>
+    </footer>
+  </main>
+
+  <script>
+    // Global state
+    let currentGuildId = null;
+    let guilds = [];
+    let currentTournament = null;
+    let currentPremiumStatus = null;
+    let currentPlan = null;
+    let currentWebhookId = null;
+
+    // Navigation Functions
+    function navigateToSection(sectionId) {
+      // Hide all sections
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+      
+      // Show target section
+      const target = document.getElementById(sectionId);
+      if (target) target.classList.add('active');
+      
+      const item = document.querySelector(`[data-section="${sectionId}"]`);
+      if (item) item.classList.add('active');
+      
+      // Close sidebar on mobile
+      closeSidebar();
+
+      // Trigger refresh functions
+      if (sectionId === 'premium') refreshPremium();
+      if (sectionId === 'analytics') refreshAnalytics();
+      if (sectionId === 'leaderboard') refreshLeaderboard();
+      if (sectionId === 'bot-status') refreshBotStatus();
+      if (sectionId === 'webhooks') loadWebhooks();
+    }
+
+    function closeSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (sidebar) sidebar.classList.remove('open');
+      if (backdrop) backdrop.classList.remove('active');
+    }
+
+    // Setup sidebar toggle
+    document.addEventListener('DOMContentLoaded', () => {
+      const sidebarToggle = document.getElementById('sidebarToggle');
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+
+      if (sidebarToggle) {
+        sidebarToggle.addEventListener('click', (e) => {
+          e.stopPropagation();
+          sidebar.classList.toggle('open');
+          backdrop.classList.toggle('active');
+        });
+      }
+
+      // Close sidebar when clicking outside
+      document.addEventListener('click', (e) => {
+        if (sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== sidebarToggle) {
+          closeSidebar();
+        }
+      });
+
+      // Load sections dynamically
+      loadSections();
+      initializeDashboard();
+    });
+
+    // Load sections from separate files
+    async function loadSections() {
+      const sections = ['tournaments', 'automations', 'leaderboard', 'analytics', 'bot-status', 'premium', 'webhooks'];
+      const container = document.getElementById('sections-container');
+
+      for (const section of sections) {
+        try {
+          const response = await fetch(`/dashboard/sections/${section}.html`);
+          if (response.ok) {
+            const html = await response.text();
+            container.insertAdjacentHTML('beforeend', html);
+          }
+        } catch (err) {
+          console.error(`Failed to load section: ${section}`, err);
+        }
+      }
+
+      // Set first section as active
+      const firstSection = document.querySelector('.section');
+      if (firstSection) firstSection.classList.add('active');
+    }
+
+    // Placeholder functions (will be implemented in full)
+    function showAlert(msg, type) {
+      const alert = document.createElement('div');
+      alert.style.cssText = `
+        padding: 1rem 2rem;
+        background: ${type === 'error' ? 'var(--danger)' : 'var(--success)'};
+        color: white;
+        border-radius: 1rem;
+        margin-bottom: 1rem;
+        box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+      `;
+      alert.textContent = msg;
+      const container = document.getElementById('alertContainer');
+      container.appendChild(alert);
+      setTimeout(() => alert.remove(), 3000);
+    }
+
+    async function initializeDashboard() {
+      try {
+        const authResponse = await fetch("/api/auth/me");
+        if (!authResponse.ok) {
+          window.location.href = "/";
+          return;
+        }
+        const authData = await authResponse.json();
+        
+        document.getElementById("userProfile").style.display = "flex";
+        document.getElementById("userName").textContent = authData.user.username;
+        if (authData.user.avatar) {
+          document.getElementById("userAvatar").src = `https://cdn.discordapp.com/avatars/${authData.user.id}/${authData.user.avatar}.png`;
+        }
+
+        guilds = (authData.guilds || []).filter(g => {
+          const perms = BigInt(g.permissions || 0);
+          const ADMINISTRATOR = 0x8n;
+          const MANAGE_GUILD = 0x20n;
+          return g.owner === true || (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
+        });
+
+        const guildSelect = document.getElementById("guildSelect");
+        if (guilds.length === 0) {
+          guildSelect.innerHTML = '<option value="">No manageable servers found</option>';
+        } else {
+          guildSelect.innerHTML = guilds.map(g => `<option value="${g.id}">${g.name}</option>`).join("");
+          currentGuildId = localStorage.getItem("last_guild_id") || guilds[0].id;
+          guildSelect.value = currentGuildId;
+          loadGuildData();
+        }
+      } catch (err) {
+        console.error("Init error:", err);
+        showAlert("Failed to connect to Discord session", "error");
+      }
+    }
+
+    async function switchGuild() {
+      currentGuildId = document.getElementById("guildSelect").value;
+      localStorage.setItem("last_guild_id", currentGuildId);
+      loadGuildData();
+    }
+
+    async function loadGuildData() {
+      if (!currentGuildId) return;
+      try {
+        const res = await fetch(`/api/guild?guild=${currentGuildId}`);
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        const data = await res.json();
+        
+        document.getElementById("guildNameHeader").textContent = `Managing ${data.guildName || "Unknown"}`;
+        
+        // Load initial data
+        await refreshTournaments();
+      } catch (err) {
+        console.error("Guild data error:", err);
+        showAlert("Failed to load guild info", "error");
+      }
+    }
+
+    async function logout() {
+      await fetch("/api/auth/logout");
+      window.location.href = "/";
+    }
+
+    // Placeholder for section refresh functions
+    async function refreshTournaments() {}
+    async function refreshAutomations() {}
+    async function refreshLeaderboard() {}
+    async function refreshAnalytics() {}
+    async function refreshBotStatus() {}
+    async function refreshPremium() {}
+    async function loadWebhooks() {}
+
+    function openCreateModal() {}
+    function closeModal(id) {}
+    function openManageModal(id) {}
+    function exportAnalytics(type) {}
+  </script>
+</body>
+</html>

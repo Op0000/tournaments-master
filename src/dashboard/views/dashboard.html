@@ -303,9 +303,54 @@
       color: white;
     }
 
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.6);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+      z-index: 150;
+      display: none;
+    }
+
+    .sidebar-backdrop.active {
+      opacity: 1;
+      visibility: visible;
+    }
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.6);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+      z-index: 150;
+    }
+
+    .sidebar-backdrop.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      width: 100%;
+    }
+
+    .guild-select-row {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
     @media (max-width: 1024px) {
       .sidebar {
         transform: translateX(-100%);
+        width: 75vw;
+        max-width: 320px;
       }
       .sidebar.open {
         transform: translateX(0);
@@ -323,37 +368,160 @@
         height: 44px;
         font-size: 1.5rem;
       }
+      .sidebar-backdrop {
+        display: block;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .main-wrapper {
+        padding: 1.25rem;
+        padding-top: 5rem;
+      }
+      h1 {
+        font-size: 2rem;
+      }
+      .card {
+        padding: 1.25rem;
+        border-radius: 1rem;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .tournament-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+      }
+      .btn {
+        padding: 0.625rem 1rem;
+        font-size: 0.875rem;
+      }
+      #alertContainer {
+        right: 1rem !important;
+        left: 1rem !important;
+        top: 5rem !important;
+      }
+    }
+
+    @media (max-width: 480px) {
+      h1 {
+        font-size: 1.5rem;
+      }
+      .card {
+        padding: 1rem;
+      }
+      .stat-value {
+        font-size: 1.5rem;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .main-wrapper {
+        padding: 1.25rem;
+        padding-top: 5rem;
+      }
+      .header-row {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      h1 {
+        font-size: 2rem;
+      }
+      .card {
+        padding: 1.25rem;
+        border-radius: 1rem;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .tournament-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+      }
+      .guild-select-row {
+        flex-direction: column;
+      }
+      .guild-select-row select,
+      .guild-select-row button {
+        width: 100%;
+      }
+      #alertContainer {
+        right: 1rem !important;
+        left: 1rem !important;
+        top: 5rem !important;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .main-wrapper {
+        padding: 1.25rem;
+        padding-top: 5rem;
+      }
+      h1 {
+        font-size: 2rem;
+      }
+      .card {
+        padding: 1.25rem;
+        border-radius: 1rem;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .tournament-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+      }
+      .btn {
+        padding: 0.625rem 1rem;
+        font-size: 0.875rem;
+      }
+    }
+
+    @media (max-width: 480px) {
+      h1 {
+        font-size: 1.5rem;
+      }
+      .card {
+        padding: 1rem;
+      }
+      .stat-value {
+        font-size: 1.5rem;
+      }
+      .modal-content {
+        padding: 1.5rem;
+      }
     }
   </style>
 </head>
 <body>
-  <button class="menu-trigger" onclick="toggleSidebar()">☰</button>
-
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <div class="sidebar-logo">TOURNAMENTS MASTER</div>
     </div>
     
     <div class="sidebar-nav">
-      <button class="sidebar-item active" data-section="tournaments" onclick="switchSection('tournaments')">
+      <button class="sidebar-item active" data-section="tournaments" onclick="navigateToSection('tournaments')">
         <span>⚔️</span> Tournaments
       </button>
-      <button class="sidebar-item" data-section="automations" onclick="switchSection('automations')">
+      <button class="sidebar-item" data-section="automations" onclick="navigateToSection('automations')">
         <span>⚙️</span> Automations
       </button>
-      <button class="sidebar-item" data-section="leaderboard" onclick="switchSection('leaderboard')">
+      <button class="sidebar-item" data-section="leaderboard" onclick="navigateToSection('leaderboard')">
         <span>🏅</span> Leaderboard
       </button>
-      <button class="sidebar-item" data-section="analytics" onclick="switchSection('analytics')">
+      <button class="sidebar-item" data-section="analytics" onclick="navigateToSection('analytics')">
         <span>📊</span> Analytics
       </button>
-      <button class="sidebar-item" data-section="bot-status" onclick="switchSection('bot-status')">
+      <button class="sidebar-item" data-section="bot-status" onclick="navigateToSection('bot-status')">
         <span>🤖</span> Bot Status
       </button>
-      <button class="sidebar-item" data-section="premium" onclick="switchSection('premium')">
+      <button class="sidebar-item" data-section="premium" onclick="navigateToSection('premium')">
         <span>💎</span> Premium Plans
       </button>
-      <button class="sidebar-item" data-section="webhooks" onclick="switchSection('webhooks')">
+      <button class="sidebar-item" data-section="webhooks" onclick="navigateToSection('webhooks')">
         <span>🪝</span> Webhooks
       </button>
     </div>
@@ -373,9 +541,11 @@
     </div>
   </aside>
 
+  <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="closeSidebar()"></div>
+
   <main class="main-wrapper">
     <header>
-      <div style="display:flex; justify-content:space-between; align-items:center; width: 100%;">
+      <div class="header-row">
         <div>
           <h1>Control Center</h1>
           <p id="guildNameHeader" style="color: var(--text-secondary); font-weight: 600;">Loading server data...</p>
@@ -389,7 +559,7 @@
     <div class="card" style="margin-bottom: 3rem;">
       <div class="form-group">
         <label style="margin-bottom: 1rem; display: block; font-weight: 700;">Select Server to Manage</label>
-        <div style="display: flex; gap: 1rem;">
+        <div class="guild-select-row">
           <select id="guildSelect" style="flex: 1; padding: 1rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 1rem; outline: none;">
             <option value="">Fetching servers...</option>
           </select>
@@ -402,9 +572,9 @@
 
     <!-- SECTIONS -->
     <section id="tournaments" class="section active">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 0.75rem;">
         <h2 style="font-size: 1.5rem; font-weight: 800;">Tournaments</h2>
-        <div style="display: flex; gap: 0.75rem;">
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
           <button class="btn btn-primary" onclick="openCreateModal()">+ Create New</button>
           <button class="btn btn-secondary" onclick="refreshTournaments()">Refresh</button>
         </div>
@@ -903,9 +1073,24 @@
 
     function toggleSidebar() {
       const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
       if (!sidebar) return;
-      sidebar.classList.toggle('open');
-      console.log('Sidebar toggle clicked. Current classes:', sidebar.className);
+      
+      const isOpen = sidebar.classList.contains('open');
+      if (!isOpen) {
+        sidebar.classList.add('open');
+        if (backdrop) backdrop.classList.add('active');
+      } else {
+        sidebar.classList.remove('open');
+        if (backdrop) backdrop.classList.remove('active');
+      }
+    }
+
+    function closeSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (sidebar) sidebar.classList.remove('open');
+      if (backdrop) backdrop.classList.remove('active');
     }
 
     async function initializeDashboard() {
@@ -1153,13 +1338,19 @@
       const item = document.querySelector(`[data-section="${sectionId}"]`);
       if (item) item.classList.add('active');
       
-      if (window.innerWidth <= 1024) toggleSidebar();
+      // Close sidebar on mobile after navigation
+      closeSidebar();
 
       if (sectionId === 'premium') refreshPremium();
       if (sectionId === 'analytics') refreshAnalytics();
       if (sectionId === 'leaderboard') refreshLeaderboard();
       if (sectionId === 'bot-status') refreshBotStatus();
       if (sectionId === 'webhooks') loadWebhooks();
+    }
+    
+    // Alias for compatibility
+    function navigateToSection(sectionId) {
+      switchSection(sectionId);
     }
 
     async function saveTournament(event) {
@@ -1670,23 +1861,24 @@
       // Small sidebar toggle for mobile
       const sidebar = document.querySelector('.sidebar');
       const sidebarToggle = document.getElementById('sidebarToggle');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      
       if (sidebarToggle) {
         sidebarToggle.addEventListener('click', () => {
-          const isOpen = sidebar.classList.contains('open');
-          if (!isOpen) {
-            sidebar.classList.add('open');
-            anime({ targets: '.sidebar', translateX: ['-100%','0%'], duration: 320, easing: 'easeOutCubic' });
-          } else {
-            anime({ targets: '.sidebar', translateX: ['0%','-100%'], duration: 260, easing: 'easeInCubic', complete: () => { sidebar.classList.remove('open'); } });
-          }
+          toggleSidebar();
         });
 
         // Close sidebar when clicking outside
         document.addEventListener('click', (e) => {
-          if (sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== sidebarToggle) {
-            anime({ targets: '.sidebar', translateX: ['0%','-100%'], duration: 260, easing: 'easeInCubic', complete: () => { sidebar.classList.remove('open'); } });
+          if (sidebar && sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== sidebarToggle) {
+            closeSidebar();
           }
         });
+      }
+      
+      // Close sidebar when backdrop is clicked
+      if (backdrop) {
+        backdrop.addEventListener('click', closeSidebar);
       }
 
       // Onboard welcome modal
