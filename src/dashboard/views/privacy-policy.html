@@ -676,6 +676,18 @@
                 }
             });
         });
+
+        // Animate content on load
+        window.addEventListener('load', () => {
+            anime({
+                targets: 'main h1, main h2, main p, .content, .footer-section',
+                translateY: [20,0],
+                opacity: [0,1],
+                delay: anime.stagger(80),
+                easing: 'easeOutCubic',
+                duration: 480
+            });
+        });
     </script>
 </body>
 </html>

@@ -1310,16 +1310,47 @@
     document.getElementById("heroLoginBtn").addEventListener("click", handleLogin);
     document.getElementById("mobileLoginBtn").addEventListener("click", handleLogin);
 
-    // Mobile menu toggle
+    // Mobile menu toggle (animated with anime.js)
     const mobileMenuBtn = document.getElementById('mobileMenuBtn');
     const mobileMenu = document.getElementById('mobileMenu');
     const mobileMenuOverlay = document.getElementById('mobileMenuOverlay');
     const mobileMenuClose = document.getElementById('mobileMenuClose');
 
     function toggleMobileMenu() {
-      mobileMenu.classList.toggle('active');
-      mobileMenuOverlay.classList.toggle('active');
-      document.body.style.overflow = mobileMenu.classList.contains('active') ? 'hidden' : '';
+      const isActive = mobileMenu.classList.contains('active');
+      if (!isActive) {
+        mobileMenu.classList.add('active');
+        mobileMenuOverlay.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        // Slide-in menu
+        anime({
+          targets: '#mobileMenu',
+          translateX: ['-100%','0%'],
+          opacity: [0,1],
+          duration: 350,
+          easing: 'easeOutCubic'
+        });
+        anime({
+          targets: '#mobileMenu .mobile-nav-link',
+          translateX: [-20,0],
+          opacity: [0,1],
+          delay: anime.stagger(60),
+          duration: 300
+        });
+      } else {
+        anime({
+          targets: '#mobileMenu',
+          translateX: ['0%','-100%'],
+          opacity: [1,0],
+          duration: 300,
+          easing: 'easeInCubic',
+          complete: function() {
+            mobileMenu.classList.remove('active');
+            mobileMenuOverlay.classList.remove('active');
+            document.body.style.overflow = '';
+          }
+        });
+      }
     }
 
     mobileMenuBtn.addEventListener('click', toggleMobileMenu);
@@ -1339,11 +1370,62 @@
     loadStatus();
     setInterval(loadStatus, 30000);
 
-    // Simple fade-in on load (no animations)
+    // Enhanced load animations & micro-interactions (anime.js)
     window.addEventListener('load', () => {
-      document.querySelectorAll('.hero-badge, .hero-title, .hero-subtitle, .hero-cta-group').forEach(el => {
-        el.style.opacity = '1';
+      const tl = anime.timeline({ easing: 'easeOutCubic', duration: 600 });
+      tl.add({
+        targets: '.nav-item, #mobileMenuBtn',
+        translateY: [-10, 0],
+        opacity: [0,1],
+        delay: anime.stagger(60)
+      })
+      .add({
+        targets: '.hero-badge',
+        translateY: [-20,0],
+        opacity: [0,1],
+        duration: 700
+      }, '-=400')
+      .add({
+        targets: '.hero-title',
+        translateX: [-30,0],
+        opacity: [0,1],
+        duration: 700
+      }, '-=550')
+      .add({
+        targets: '.hero-subtitle, .hero-cta-group',
+        translateY: [10,0],
+        opacity: [0,1],
+        delay: anime.stagger(80)
+      }, '-=450')
+      .add({
+        targets: '.feature-card',
+        translateY: [20,0],
+        opacity: [0,1],
+        delay: anime.stagger(100)
+      }, '-=350');
+
+      // Hover micro-interactions
+      document.querySelectorAll('.feature-card').forEach(el => {
+        el.addEventListener('mouseenter', () => anime({ targets: el, scale: 1.02, duration: 250, easing: 'easeOutCubic' }));
+        el.addEventListener('mouseleave', () => anime({ targets: el, scale: 1, duration: 250, easing: 'easeOutCubic' }));
       });
+
+      document.querySelectorAll('.btn-primary').forEach(el => {
+        el.addEventListener('mouseenter', () => anime({ targets: el, translateY: -3, duration: 180 }));
+        el.addEventListener('mouseleave', () => anime({ targets: el, translateY: 0, duration: 180 }));
+      });
+
+      // Animate elements when they enter the viewport
+      const io = new IntersectionObserver(entries => {
+        entries.forEach(e => {
+          if (e.isIntersecting) {
+            anime({ targets: e.target, translateY: [20,0], opacity: [0,1], duration: 600, easing: 'easeOutCubic', delay: 120 });
+            io.unobserve(e.target);
+          }
+        });
+      }, { threshold: 0.12 });
+
+      document.querySelectorAll('.feature-card, .stat-card, .footer-links li, .card').forEach(el => io.observe(el));
     });
 
     // Smooth scroll for anchor links
