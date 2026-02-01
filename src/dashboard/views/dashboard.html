@@ -615,8 +615,8 @@
       </div>
 
       <div style="display: flex; gap: 1rem; border-bottom: 1px solid var(--border); margin-bottom: 2rem;">
-        <button class="tab-btn active" onclick="switchWebhookTab('webhook-info')">Info</button>
-        <button class="tab-btn" onclick="switchWebhookTab('webhook-logs')">Logs</button>
+        <button class="tab-btn active" data-webhook-tab="webhook-info" onclick="switchWebhookTab(event, 'webhook-info')">Info</button>
+        <button class="tab-btn" data-webhook-tab="webhook-logs" onclick="switchWebhookTab(event, 'webhook-logs')">Logs</button>
       </div>
 
       <div id="webhook-info" class="tab-content active">
@@ -652,7 +652,7 @@
 
         <div class="card" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem;">
           <div>
-            <button class="btn btn-primary" onclick="testWebhookSingle()" style="width: 100%;">🧪 Test Webhook</button>
+            <button class="btn btn-primary" onclick="testWebhookSingle(event)" style="width: 100%;">🧪 Test Webhook</button>
           </div>
           <div>
             <button class="btn btn-secondary" onclick="deleteWebhookSingle()" style="width: 100%;">🗑️ Delete</button>
@@ -1249,6 +1249,7 @@
     }
 
     function renderPlayersList(players) {
+      players = Array.isArray(players) ? players : [];
       const list = document.getElementById('playersList');
       if (players.length === 0) {
         list.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-secondary);">No players joined yet.</div>';
@@ -1397,7 +1398,9 @@
               planBadge.style.display = 'block';
               const planDisplay = planData.plan.charAt(0).toUpperCase() + planData.plan.slice(1);
               planName.innerHTML = `💎 ${planDisplay} Plan${!planData.isActive ? ' (Expired)' : ''}`;
-              planName.style.color = planData.color || 'var(--primary)';
+              planName.style.color = typeof planData.color === 'number'
+                ? `#${planData.color.toString(16).padStart(6, '0')}`
+                : (planData.color || 'var(--primary)');
             }
             currentPlan = planData;
           }
@@ -1432,7 +1435,7 @@
           <div class="tournament-item">
             <div>
               <div style="font-weight: 800; font-size: 1.1rem;">${t.name || t.id} ${t.pass ? '🔒' : ''} ${t.isPaid ? '💰' : ''}</div>
-              <div style="font-size: 0.875rem; color: var(--text-secondary);">${t.id} • ${t.players.length} Players</div>
+              <div style="font-size: 0.875rem; color: var(--text-secondary);">${t.id} • ${(t.players || []).length} Players</div>
             </div>
             <button class="btn btn-secondary btn-small" onclick="openManageModal('${t.id}')">Manage</button>
           </div>
@@ -1733,7 +1736,6 @@
       window.loadWebhooks = loadWebhooks;
       window.openWebhookCreateModal = openWebhookCreateModal;
       window.saveWebhook = saveWebhook;
-      window.saveWebhookEdit = saveWebhookEdit;
       window.testWebhookSingle = testWebhookSingle;
       window.deleteWebhookSingle = deleteWebhookSingle;
       window.switchWebhookTab = switchWebhookTab;
@@ -1761,6 +1763,7 @@
           featureNotice.style.display = 'block';
           statsEl.style.display = 'none';
           list.style.display = 'none';
+          container.style.display = 'block';
           container.innerHTML = '<div class="card" style="text-align: center; padding: 3rem;"><div style="font-size: 3rem; margin-bottom: 1rem;">🔒</div><div style="color: var(--text-secondary); margin-bottom: 1rem;">Webhooks require a Pro or Elite plan</div><button class="btn btn-primary" onclick="switchSection(\'premium\')">Upgrade Now</button></div>';
           createBtn.style.display = 'none';
           return;
@@ -1782,6 +1785,7 @@
         }
 
         if (webhooks.length === 0) {
+          container.style.display = 'block';
           container.innerHTML = '<div class="card" style="text-align: center; padding: 3rem;"><div style="font-size: 3rem; margin-bottom: 1rem;">📭</div><div style="color: var(--text-secondary);">No webhooks configured. Create one to get started!</div></div>';
           list.style.display = 'none';
           return;
@@ -1820,7 +1824,14 @@
       if (!currentGuildId) return;
 
       const url = document.getElementById('webhookUrl').value;
-      const events = Array.from(document.querySelectorAll('input[name="event"]:checked')).map(cb => cb.value);
+      const allEventsCheckbox = document.getElementById('eventAllEvents');
+      let events = Array.from(document.querySelectorAll('input[name="event"]:checked')).map(cb => cb.value);
+
+      if (allEventsCheckbox?.checked) {
+        const allEventBoxes = Array.from(document.querySelectorAll('input[name="event"]'));
+        allEventBoxes.forEach(cb => { cb.checked = true; });
+        events = allEventBoxes.map(cb => cb.value);
+      }
 
       if (events.length === 0) {
         showAlert('Please select at least one event', 'error');
@@ -1902,12 +1913,14 @@
       }
     }
 
-    async function testWebhookSingle() {
+    async function testWebhookSingle(evt) {
       if (!currentWebhookId || !currentGuildId) return;
       try {
-        const btn = event.target;
-        btn.textContent = '⏳ Testing...';
-        btn.disabled = true;
+        const btn = evt?.target || window.event?.target || document.activeElement;
+        if (btn) {
+          btn.textContent = '⏳ Testing...';
+          btn.disabled = true;
+        }
 
         const res = await fetch(`/api/webhooks/${currentWebhookId}/test?guild=${currentGuildId}`, { method: 'POST' });
         const result = await res.json();
@@ -1920,8 +1933,10 @@
 
         setTimeout(() => {
           loadWebhookLogs(currentWebhookId);
-          btn.textContent = '🧪 Test Webhook';
-          btn.disabled = false;
+          if (btn) {
+            btn.textContent = '🧪 Test Webhook';
+            btn.disabled = false;
+          }
         }, 1000);
       } catch (err) {
         showAlert('Error: ' + err.message, 'error');
@@ -1959,14 +1974,15 @@
       }
     }
 
-    function switchWebhookTab(tabName) {
+    function switchWebhookTab(evt, tabName) {
       document.querySelectorAll('.tab-content').forEach(el => {
         if (el.id.startsWith('webhook-')) el.classList.remove('active');
       });
       document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
 
       document.getElementById(tabName).classList.add('active');
-      event.target.classList.add('active');
+      const target = evt?.target || window.event?.target || document.querySelector(`[data-webhook-tab="${tabName}"]`);
+      if (target) target.classList.add('active');
     }
 
     function copyToClipboard() {
@@ -1982,8 +1998,10 @@
       const eventCheckboxContainer = document.getElementById('eventCheckboxes');
 
       if (allCheckbox.checked) {
+        eventCheckboxes.forEach(cb => { cb.checked = true; });
         eventCheckboxContainer.style.display = 'none';
       } else {
+        eventCheckboxes.forEach(cb => { cb.checked = false; });
         eventCheckboxContainer.style.display = 'grid';
       }
     }

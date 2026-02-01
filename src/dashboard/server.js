@@ -16,7 +16,8 @@ import {
   removePlayerFromTournament,
   getPointsLeaderboard,
   setUserPoints,
-  loadGuild
+  loadGuild,
+  saveGuild
 } from '../storage/guildStore.js';
 
 import { getTokenData, validateAndConsumeToken } from '../storage/verificationTokens.js';
@@ -187,13 +188,23 @@ app.get('/api/auth/callback', async (req, res) => {
 
   try {
     const token = await exchangeCode(code);
+    if (!token?.success || !token?.data?.access_token) {
+      console.error("Auth error: token exchange failed", token?.error || token);
+      return res.status(400).send("Authentication failed");
+    }
+
     const user = await getUserInfo(token.data.access_token);
+    if (!user?.success || !user?.data?.id) {
+      console.error("Auth error: failed to fetch user info");
+      return res.status(400).send("Authentication failed");
+    }
+
     const guilds = await getUserGuilds(token.data.access_token);
 
     req.session.user = user.data;
     req.session.accessToken = token.data.access_token;
     // Standardize guild data structure for consistency
-    req.session.guilds = (guilds.data || []).map(g => ({
+    req.session.guilds = (guilds?.data || []).map(g => ({
       ...g,
       permissions: g.permissions ? g.permissions.toString() : '0'
     }));
@@ -264,9 +275,7 @@ app.get('/api/premium/plan', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
     const status = getPremiumStatus(guildId);
-    const { PLAN_CONFIG } = require('../premium/plans.js');
-    
-    const planConfig = PLAN_CONFIG[status.plan] || PLAN_CONFIG.free;
+    const planConfig = status.config;
     
     res.json({
       plan: status.plan,
