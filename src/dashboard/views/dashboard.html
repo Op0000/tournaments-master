@@ -318,19 +318,6 @@
       opacity: 1;
       visibility: visible;
     }
-      position: fixed;
-      inset: 0;
-      background: rgba(3, 7, 18, 0.6);
-      opacity: 0;
-      visibility: hidden;
-      transition: opacity 0.25s ease, visibility 0.25s ease;
-      z-index: 150;
-    }
-
-    .sidebar-backdrop.active {
-      opacity: 1;
-      visibility: visible;
-    }
 
     .header-row {
       display: flex;
@@ -454,31 +441,7 @@
       }
     }
 
-    @media (max-width: 768px) {
-      .main-wrapper {
-        padding: 1.25rem;
-        padding-top: 5rem;
-      }
-      h1 {
-        font-size: 2rem;
-      }
-      .card {
-        padding: 1.25rem;
-        border-radius: 1rem;
-      }
-      .grid {
-        grid-template-columns: 1fr;
-      }
-      .tournament-item {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 0.75rem;
-      }
-      .btn {
-        padding: 0.625rem 1rem;
-        font-size: 0.875rem;
-      }
-    }
+
 
     @media (max-width: 480px) {
       h1 {
@@ -1217,68 +1180,6 @@
       }
     }
 
-    async function refreshPremium() {
-      if (!currentGuildId) return;
-      try {
-        const res = await fetch(`/api/premium/status?guild=${currentGuildId}`);
-        const data = await res.json();
-        const status = data.status;
-        const config = status.config;
-
-        const badge = document.getElementById('currentPlanBadge');
-        if (badge) {
-          badge.textContent = config.displayName;
-          badge.style.background = `#${config.color.toString(16).padStart(6, '0')}`;
-        }
-
-        const statsContainer = document.getElementById('premiumStats');
-        if (statsContainer) {
-          statsContainer.innerHTML = `
-            <div class="card">
-              <div class="stat-label">Tournaments</div>
-              <div class="stat-value">${config.limits.maxActiveTournaments === null ? 'Unlimited' : config.limits.maxActiveTournaments} Max</div>
-            </div>
-            <div class="card">
-              <div class="stat-label">Players / Tourney</div>
-              <div class="stat-value">${config.limits.maxPlayersPerTournament === null ? 'Unlimited' : config.limits.maxPlayersPerTournament}</div>
-            </div>
-            <div class="card">
-              <div class="stat-label">Analytics Retention</div>
-              <div class="stat-value">${config.limits.analyticsHistoryDays ? config.limits.analyticsHistoryDays + ' Days' : 'None'}</div>
-            </div>
-          `;
-        }
-
-        const plans = [
-          { id: 'free', name: 'Free Tier', price: 'Free', features: ['3 Active Tournaments', '50 Players Max', 'Basic Analytics'] },
-          { id: 'starter', name: 'Starter Plan', price: '₹100/mo', features: ['6 Active Tournaments', '100 Players Max', '30 Days Analytics', 'Custom Embed Color'] },
-          { id: 'pro', name: 'Pro Plan', price: '₹199/mo', features: ['15 Active Tournaments', '250 Players Max', '90 Days Analytics', 'Custom Branding', 'Auto Starts'] },
-          { id: 'elite', name: 'Elite Plan', price: '₹299/mo', features: ['Unlimited Tournaments', 'Unlimited Players', 'Unlimited Analytics', 'Public Listings', 'Early Access'] }
-        ];
-
-        const grid = document.getElementById('plansGrid');
-        if (grid) {
-          grid.innerHTML = plans.map(p => `
-            <div class="card" style="border-color: ${p.id === status.plan ? 'var(--primary)' : 'var(--border)'}">
-              <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1.5rem;">
-                <h4 style="font-size: 1.25rem; font-weight: 800;">${p.name}</h4>
-                <span style="font-weight: 800; color: var(--primary);">${p.price}</span>
-              </div>
-              <ul style="list-style: none; margin-bottom: 2rem;">
-                ${p.features.map(f => `<li style="margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--text-secondary);">✅ ${f}</li>`).join('')}
-              </ul>
-              ${p.id === status.plan ? 
-                `<button class="btn btn-secondary" style="width: 100%; cursor: default;">Current Plan</button>` : 
-                `<button class="btn btn-primary" style="width: 100%;" onclick="alert('Please use /premium upgrade in Discord to switch to this plan!')">Select Plan</button>`
-              }
-            </div>
-          `).join('');
-        }
-      } catch (err) {
-        console.error("Premium fetch error:", err);
-      }
-    }
-
     async function refreshAnalytics() {
       if (!currentGuildId) return;
       const period = document.getElementById('analyticsPeriod').value;
@@ -1326,6 +1227,48 @@
     async function exportAnalytics(type) {
       if (!currentGuildId) return;
       window.open(`/api/premium/export?guild=${currentGuildId}&type=${type}`, '_blank');
+    }
+
+    async function refreshLeaderboard() {
+      if (!currentGuildId) return;
+      const container = document.getElementById('leaderboardContainer');
+      container.innerHTML = '<div class="loader"></div>';
+      try {
+        const res = await fetch(`/api/leaderboard?guild=${currentGuildId}`);
+        if (!res.ok) throw new Error('Failed to load leaderboard');
+        const data = await res.json();
+        
+        if (!data.length) {
+          container.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-secondary);">No leaderboard data available yet.</div>';
+          return;
+        }
+        
+        container.innerHTML = `
+          <table style="width: 100%; border-collapse: collapse;">
+            <thead style="border-bottom: 2px solid var(--border);">
+              <tr style="text-align: left;">
+                <th style="padding: 1rem; font-weight: 800;">Rank</th>
+                <th style="padding: 1rem; font-weight: 800;">User</th>
+                <th style="padding: 1rem; font-weight: 800;">Points</th>
+                <th style="padding: 1rem; font-weight: 800;">Tournaments</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${data.map((entry, i) => `
+                <tr style="border-bottom: 1px solid var(--border);">
+                  <td style="padding: 1rem; color: var(--text-secondary);">#${i + 1}</td>
+                  <td style="padding: 1rem;"><span style="font-family: monospace;">${entry.userId}</span></td>
+                  <td style="padding: 1rem; font-weight: 600;">${entry.points || 0}</td>
+                  <td style="padding: 1rem;">${entry.tournamentsCount || 0}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (err) {
+        console.error("Leaderboard fetch error:", err);
+        container.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--danger);">Failed to load leaderboard</div>';
+      }
     }
 
     function switchSection(sectionId) {
