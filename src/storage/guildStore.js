@@ -445,4 +445,4 @@ export function removeVerificationRole(guildId, roleId) {
   }
 
   saveGuild(guildId, guild);
-  return true;
+  return true;}

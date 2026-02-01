@@ -67,9 +67,6 @@ export const data = new SlashCommandBuilder()
 export async function execute(interaction) {
   const sub = interaction.options.getSubcommand();
 
-export async function execute(interaction) {
-  const sub = interaction.options.getSubcommand();
-
   /* ========================= */
   /* VERIFY LINK (USER)        */
   /* ========================= */
