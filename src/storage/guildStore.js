@@ -379,6 +379,11 @@ export function addUserPoints(guildId, userId, points) {
 export function setVerifiedRole(guildId, roleId) {
   const guild = loadGuild(guildId);
   guild.verifiedRoleId = roleId;
+  // Also add to verifiedRoles array for multi-role support
+  if (!guild.verifiedRoles) guild.verifiedRoles = [];
+  if (!guild.verifiedRoles.includes(roleId)) {
+    guild.verifiedRoles.push(roleId);
+  }
   saveGuild(guildId, guild);
 }
 
@@ -386,3 +391,58 @@ export function getVerifiedRole(guildId) {
   const guild = loadGuild(guildId);
   return guild.verifiedRoleId || null;
 }
+
+/**
+ * Add an additional verification role (Pro+ feature)
+ * @param {string} guildId - Guild ID
+ * @param {string} roleId - Role ID to add
+ * @returns {boolean} Success
+ */
+export function addVerificationRole(guildId, roleId) {
+  const guild = loadGuild(guildId);
+  if (!guild.verifiedRoles) guild.verifiedRoles = [];
+  
+  if (guild.verifiedRoles.includes(roleId)) {
+    return false; // Already exists
+  }
+
+  // For now, don't enforce limit check here - defer to caller
+  // (to avoid circular import, implement check in command)
+
+  guild.verifiedRoles.push(roleId);
+  saveGuild(guildId, guild);
+  return true;
+}
+
+/**
+ * Get all verification roles for a guild
+ * @param {string} guildId - Guild ID
+ * @returns {array} Array of role IDs
+ */
+export function getVerificationRoles(guildId) {
+  const guild = loadGuild(guildId);
+  return guild.verifiedRoles || [guild.verifiedRoleId].filter(Boolean);
+}
+
+/**
+ * Remove a verification role
+ * @param {string} guildId - Guild ID
+ * @param {string} roleId - Role ID to remove
+ * @returns {boolean} Success
+ */
+export function removeVerificationRole(guildId, roleId) {
+  const guild = loadGuild(guildId);
+  if (!guild.verifiedRoles) guild.verifiedRoles = [];
+  
+  const idx = guild.verifiedRoles.indexOf(roleId);
+  if (idx === -1) return false;
+
+  guild.verifiedRoles.splice(idx, 1);
+  
+  // If removing the primary role, set a new primary
+  if (guild.verifiedRoleId === roleId) {
+    guild.verifiedRoleId = guild.verifiedRoles[0] || null;
+  }
+
+  saveGuild(guildId, guild);
+  return true;

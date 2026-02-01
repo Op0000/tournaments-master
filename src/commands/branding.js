@@ -63,8 +63,8 @@ export async function execute(interaction) {
     }
 
     if (sub === "set-emoji") {
-      if (!hasFeature(guildId, "customEmbedColor") && !hasFeature(guildId, "customBranding")) {
-        return interaction.reply({ content: "This requires a premium plan.", ephemeral: true });
+      if (!hasFeature(guildId, "customEmojis")) {
+        return interaction.reply({ content: "Custom emojis require an Elite plan.", ephemeral: true });
       }
       const key = interaction.options.getString("key");
       const val = interaction.options.getString("value");

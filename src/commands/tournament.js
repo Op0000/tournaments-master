@@ -397,7 +397,14 @@ export async function execute(interaction) {
       };
 
       // optional premium fields
-      tournamentData.publicListing = interaction.options.getBoolean("public_listing") || false;
+      const requestedPublicListing = interaction.options.getBoolean("public_listing");
+      if (requestedPublicListing && !hasFeature(interaction.guildId, "publicListings")) {
+        return interaction.reply({ 
+          content: "❌ Public listings require Pro or Elite plan.", 
+          ephemeral: true 
+        });
+      }
+      tournamentData.publicListing = requestedPublicListing || false;
 
       // Entry settings
       tournamentData.isPaid = interaction.options.getBoolean("is_paid") || false;

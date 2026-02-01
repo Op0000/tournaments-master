@@ -359,14 +359,24 @@ app.post('/api/customization/upload', requireAuth, requireGuildAccess, upload.si
 app.get('/api/premium/export', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId, type = 'json', report = 'tournaments' } = req.query;
   try {
+    // Check feature availability
+    if (type === 'csv' && !hasFeature(guildId, 'csvExport')) {
+      return res.status(403).json({ error: 'CSV Export requires Pro or Elite plan' });
+    }
+    if (type === 'json' && !hasFeature(guildId, 'jsonExport')) {
+      return res.status(403).json({ error: 'JSON Export requires Elite plan' });
+    }
+
     if (type === 'csv') {
       const csv = exportAnalyticsCSV(guildId, report);
       res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="analytics-${guildId}-${Date.now()}.csv"`);
       return res.send(csv);
     }
 
     const json = exportAnalyticsJSON(guildId);
     res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename="analytics-${guildId}-${Date.now()}.json"`);
     return res.send(json);
   } catch (err) {
     res.status(500).json({ error: 'Export failed', details: err.message });
@@ -377,6 +387,11 @@ app.get('/api/premium/export', requireAuth, requireGuildAccess, (req, res) => {
 app.get('/api/analytics/report', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId, period = '7d' } = req.query;
   try {
+    // Check if analytics is available
+    if (!hasFeature(guildId, 'basicAnalytics')) {
+      return res.status(403).json({ error: 'Analytics requires Starter or higher plan' });
+    }
+
     const report = getAnalyticsReport(guildId, period);
     res.json(report);
   } catch (err) {
@@ -388,6 +403,11 @@ app.get('/api/analytics/report', requireAuth, requireGuildAccess, (req, res) => 
 app.get('/api/analytics/advanced', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
+    // Check if advanced analytics is available
+    if (!hasFeature(guildId, 'advancedReports')) {
+      return res.status(403).json({ error: 'Advanced reports require Pro or Elite plan' });
+    }
+
     const report = getAdvancedReport(guildId);
     res.json(report);
   } catch (err) {
@@ -399,6 +419,11 @@ app.get('/api/analytics/advanced', requireAuth, requireGuildAccess, (req, res) =
 app.get('/api/archives', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
+    // Tournament history is a Starter+ feature
+    if (!hasFeature(guildId, 'tournamentHistory')) {
+      return res.status(403).json({ error: 'Tournament history requires Starter or higher plan' });
+    }
+
     const archives = getArchivedTournaments(guildId);
     res.json(archives);
   } catch (err) {
@@ -410,6 +435,11 @@ app.post('/api/tournaments/:id/archive', requireAuth, requireGuildAccess, (req, 
   const { guild: guildId } = req.query;
   const { id } = req.params;
   try {
+    // Tournament history is a Starter+ feature
+    if (!hasFeature(guildId, 'tournamentHistory')) {
+      return res.status(403).json({ error: 'Tournament archiving requires Starter or higher plan' });
+    }
+
     const success = archiveTournament(guildId, id);
     if (success) {
       logPremiumEvent(guildId, 'tournament_archived', { id });
@@ -450,8 +480,25 @@ app.get('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, res
   res.json(t);
 });
 
-app.post('/api/tournaments', requireAuth, requireGuildAccess, (req, res) => {
+app.post('/api/tournaments', requireAuth, requireGuildAccess, async (req, res) => {
   const { guild: guildId } = req.query;
+
+  // Check tournament creation limit
+  try {
+    const { checkLimitGate } = await import('../premium/featureGates.js');
+    const limitCheck = checkLimitGate(guildId, 'maxActiveTournaments');
+    if (!limitCheck.allowed) {
+      return res.status(400).json({ error: limitCheck.message });
+    }
+  } catch (err) {
+    console.error('Limit check error:', err);
+  }
+
+  // Check public listing permission
+  if (req.body?.publicListing === true && !hasFeature(guildId, 'publicListings')) {
+    return res.status(400).json({ error: 'Public listings require Pro or Elite plan' });
+  }
+
   const t = createTournament(guildId, req.body);
   if (!t) return res.status(400).json({ error: "Tournament already exists or invalid data" });
   res.json(t);
@@ -483,6 +530,11 @@ app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, r
           return res.status(400).json({ error: 'Automation requires an eligible premium plan' });
         }
       }
+    }
+
+    // Check if setting public listing when not available
+    if (req.body?.publicListing === true && !hasFeature(guildId, 'publicListings')) {
+      return res.status(400).json({ error: 'Public listings require Pro or Elite plan' });
     }
   } catch (err) {
     console.error('Automation validation error:', err);
@@ -631,10 +683,15 @@ app.post('/api/tournaments/:id/players', requireAuth, requireGuildAccess, (req, 
   res.json(getTournament(guildId, id));
 });
 
-// Public listings (future-ready) - returns tournaments with publicListing=true for a guild
+// Public listings (Pro/Elite only) - returns tournaments with publicListing=true for a guild
 app.get('/api/public/listings', (req, res) => {
   const { guild: guildId } = req.query;
   try {
+    // Require Pro+ for public listings
+    if (!hasFeature(guildId, 'publicListings')) {
+      return res.status(403).json({ error: 'Public listings require Pro or Elite plan' });
+    }
+
     const tournaments = getTournaments(guildId).filter(t => t.publicListing === true && !t.archived);
     res.json(tournaments);
   } catch (err) {
