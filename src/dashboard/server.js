@@ -43,11 +43,21 @@ import {
   updateTournamentInfo,
   sendTournamentAnnouncement
 } from '../utils/tournamentChannel.js';
-import { getPremiumStatus } from '../premium/premiumUtils.js';
+import { getPremiumStatus, hasFeature } from '../premium/premiumUtils.js';
 import { getAnalyticsReport, exportAnalyticsCSV, exportAnalyticsJSON, getAdvancedReport } from '../premium/analytics.js';
 import analyticsUtil from '../utils/analytics.js';
 import { logPremiumEvent } from '../premium/premiumUtils.js';
 import { archiveTournament, getArchivedTournaments } from '../storage/guildStore.js';
+import {
+  addWebhook,
+  updateWebhook,
+  removeWebhook,
+  getWebhooks,
+  testWebhook,
+  getWebhookLogs,
+  clearWebhookLogs,
+  getWebhookStats
+} from '../premium/webhooks.js';
 
 const app = express();
 
@@ -648,6 +658,215 @@ app.post('/api/tournaments/:id/share-pass', requireAuth, requireGuildAccess, asy
   } catch (err) {
     console.error('Share password error:', err);
     res.status(500).json({ error: 'Failed to share password' });
+  }
+});
+
+/* -------------------- */
+/* WEBHOOKS            */
+/* -------------------- */
+
+// Get all webhooks for guild
+app.get('/api/webhooks', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.json({ webhooks: [], stats: {}, hasFeature: false });
+  }
+
+  try {
+    const webhooks = getWebhooks(guildId);
+    const stats = getWebhookStats(guildId);
+
+    res.json({ webhooks, stats, hasFeature: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch webhooks' });
+  }
+});
+
+// Create a new webhook
+app.post('/api/webhooks', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { url, events } = req.body;
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  if (!url || !events) {
+    return res.status(400).json({ error: 'URL and events are required' });
+  }
+
+  // Validate HTTPS
+  try {
+    const urlObj = new URL(url);
+    if (!url.startsWith('https://')) {
+      return res.status(400).json({ error: 'Webhook URL must use HTTPS' });
+    }
+  } catch {
+    return res.status(400).json({ error: 'Invalid webhook URL format' });
+  }
+
+  // Parse events
+  const eventList = Array.isArray(events) ? events : events.split(',').map(e => e.trim()).filter(e => e);
+  if (eventList.length === 0) {
+    return res.status(400).json({ error: 'At least one event is required' });
+  }
+
+  try {
+    const webhook = addWebhook(guildId, url, eventList);
+    logPremiumEvent(guildId, 'webhook_created', { webhookId: webhook.id });
+    res.status(201).json(webhook);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get specific webhook
+app.get('/api/webhooks/:webhookId', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { webhookId } = req.params;
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  try {
+    const webhooks = getWebhooks(guildId);
+    const webhook = webhooks.find(w => w.id === webhookId);
+
+    if (!webhook) {
+      return res.status(404).json({ error: 'Webhook not found' });
+    }
+
+    res.json(webhook);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch webhook' });
+  }
+});
+
+// Update a webhook
+app.patch('/api/webhooks/:webhookId', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { webhookId } = req.params;
+  const { url, events, enabled } = req.body;
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  const updates = {};
+
+  if (url !== undefined) {
+    try {
+      new URL(url);
+      if (!url.startsWith('https://')) {
+        return res.status(400).json({ error: 'Webhook URL must use HTTPS' });
+      }
+      updates.url = url;
+    } catch {
+      return res.status(400).json({ error: 'Invalid webhook URL format' });
+    }
+  }
+
+  if (events !== undefined) {
+    const eventList = Array.isArray(events) ? events : events.split(',').map(e => e.trim()).filter(e => e);
+    if (eventList.length === 0) {
+      return res.status(400).json({ error: 'At least one event is required' });
+    }
+    updates.events = eventList;
+  }
+
+  if (enabled !== undefined) {
+    updates.enabled = Boolean(enabled);
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return res.status(400).json({ error: 'No fields to update' });
+  }
+
+  try {
+    const webhook = updateWebhook(guildId, webhookId, updates);
+    logPremiumEvent(guildId, 'webhook_updated', { webhookId });
+    res.json(webhook);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Delete a webhook
+app.delete('/api/webhooks/:webhookId', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { webhookId } = req.params;
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  try {
+    const removed = removeWebhook(guildId, webhookId);
+
+    if (!removed) {
+      return res.status(404).json({ error: 'Webhook not found' });
+    }
+
+    logPremiumEvent(guildId, 'webhook_deleted', { webhookId });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Test a webhook
+app.post('/api/webhooks/:webhookId/test', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { webhookId } = req.params;
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  try {
+    const result = await testWebhook(guildId, webhookId);
+    logPremiumEvent(guildId, 'webhook_tested', { webhookId, success: result.success });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get webhook logs
+app.get('/api/webhooks/:webhookId/logs', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { webhookId } = req.params;
+  const limit = Math.min(parseInt(req.query.limit || '20'), 100);
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  try {
+    const logs = getWebhookLogs(guildId, webhookId, limit);
+    res.json({ logs, total: logs.length });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch logs' });
+  }
+});
+
+// Clear webhook logs
+app.post('/api/webhooks/:webhookId/logs/clear', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { webhookId } = req.params;
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  try {
+    const cleared = clearWebhookLogs(guildId, webhookId);
+    logPremiumEvent(guildId, 'webhook_logs_cleared', { webhookId, count: cleared });
+    res.json({ success: true, cleared });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
