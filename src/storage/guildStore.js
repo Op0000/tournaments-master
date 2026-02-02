@@ -300,12 +300,7 @@ export function addPlayerToTournament(guildId, tournamentId, userId) {
  */
 export function removePlayerFromTournament(guildId, tournamentId, userId) {
   const data = loadGuild(guildId);
-  co  logActivity(guildId, 'player_left', {
-        tournamentId,
-        tournamentName: tournament.name,
-        userId
-      });
-    nst tournament = data.tournaments?.[tournamentId];
+  const tournament = data.tournaments?.[tournamentId];
 
   if (!tournament) return false;
 
@@ -322,6 +317,11 @@ export function removePlayerFromTournament(guildId, tournamentId, userId) {
     // Record analytics (best-effort)
     try {
       analyticsUtil.recordEvent(guildId, "player_left", { userId });
+      logActivity(guildId, 'player_left', {
+        tournamentId,
+        tournamentName: tournament.name,
+        userId
+      });
     } catch (e) {
       console.error("analytics.recordEvent failed (removePlayerFromTournament):", e);
     }
