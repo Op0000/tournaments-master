@@ -223,11 +223,21 @@ app.get('/api/auth/callback', async (req, res) => {
 
     req.session.user = user.data;
     req.session.accessToken = token.data.access_token;
-    // Standardize guild data structure for consistency
-    req.session.guilds = (guilds?.data || []).map(g => ({
-      ...g,
-      permissions: g.permissions ? g.permissions.toString() : '0'
-    }));
+    
+    // Filter guilds to only show those where user has Manage Server or Administrator permissions
+    const ADMINISTRATOR = 0x8n;
+    const MANAGE_GUILD = 0x20n;
+    
+    req.session.guilds = (guilds?.data || [])
+      .filter(g => {
+        if (g.owner === true) return true;
+        const perms = BigInt(g.permissions || '0');
+        return (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
+      })
+      .map(g => ({
+        ...g,
+        permissions: g.permissions ? g.permissions.toString() : '0'
+      }));
 
     res.redirect('/dashboard');
   } catch (err) {
@@ -388,12 +398,16 @@ app.post('/api/customization/upload', requireAuth, requireGuildAccess, upload.si
 app.get('/api/premium/export', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId, type = 'json', report = 'tournaments' } = req.query;
   try {
-    // Check feature availability
-    if (type === 'csv' && !hasFeature(guildId, 'csvExport')) {
-      return res.status(403).json({ error: 'CSV Export requires Pro or Elite plan' });
+    // Get premium status to check features
+    const status = getPremiumStatus(guildId);
+    const plan = status?.config?.plan || 'free';
+    
+    // Check feature availability based on plan
+    if (type === 'csv' && !['pro', 'elite'].includes(plan)) {
+      return res.status(403).json({ error: 'CSV Export requires Pro or Elite plan', currentPlan: plan });
     }
-    if (type === 'json' && !hasFeature(guildId, 'jsonExport')) {
-      return res.status(403).json({ error: 'JSON Export requires Elite plan' });
+    if (type === 'json' && plan !== 'elite') {
+      return res.status(403).json({ error: 'JSON Export requires Elite plan', currentPlan: plan });
     }
 
     if (type === 'csv') {
@@ -604,10 +618,58 @@ app.delete('/api/tournaments/:id', requireAuth, requireGuildAccess, (req, res) =
 app.get('/api/automations', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
+    const guild = loadGuild(guildId);
+    const automations = guild.automations || [];
+    // Also include tournament automations
     const tournaments = getTournaments(guildId).filter(t => t?.automation && (t.automation.enabled || t.automation.startAt));
-    res.json(tournaments);
+    const tournamentAutomations = tournaments.map(t => ({
+      id: `tournament_${t.id}`,
+      name: `Tournament: ${t.name}`,
+      trigger: t.automation.startAt ? 'scheduled' : 'manual',
+      action: 'start_tournament',
+      tournamentId: t.id,
+      active: t.automation.enabled,
+      config: t.automation
+    }));
+    res.json([...automations, ...tournamentAutomations]);
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch automations' });
+  }
+});
+
+// Create new automation
+app.post('/api/automations', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { name, trigger, action, config } = req.body;
+  
+  try {
+    // Check premium access
+    const status = getPremiumStatus(guildId);
+    if (!status?.config?.plan || status.config.plan === 'free') {
+      return res.status(403).json({ error: 'Automations require a Premium plan' });
+    }
+    
+    const guild = loadGuild(guildId);
+    if (!guild.automations) guild.automations = [];
+    
+    const newAutomation = {
+      id: `auto_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      name: name || 'New Automation',
+      trigger: trigger || 'manual',
+      action: action || 'notify',
+      config: config || {},
+      active: true,
+      createdAt: Date.now(),
+      createdBy: req.session.user.id
+    };
+    
+    guild.automations.push(newAutomation);
+    saveGuild(guildId, guild);
+    
+    res.json({ success: true, automation: newAutomation });
+  } catch (err) {
+    console.error('Create automation error:', err);
+    res.status(500).json({ error: 'Failed to create automation' });
   }
 });
 

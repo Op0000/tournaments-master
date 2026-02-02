@@ -79,7 +79,7 @@ async function loadWebhooks() {
   }
 }
 
-function openWebhookCreateModal() {
+window.openWebhookCreateModal = function openWebhookCreateModal() {
   const modal = document.getElementById('webhookCreateModal');
   if (!modal || !modal.innerHTML) {
     createWebhookModalHTML();

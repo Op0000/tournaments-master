@@ -578,4 +578,164 @@ function closeModal(modalId) {
   if (modal) modal.classList.remove('active');
 }
 
+/**
+ * Open modal to create new automation
+ */
+window.openCreateAutomationModal = function openCreateAutomationModal() {
+  if (!currentGuildId) {
+    showAlert('Please select a server first', 'error');
+    return;
+  }
+  
+  const modal = document.getElementById('createAutomationModal');
+  if (!modal) {
+    // Create modal if it doesn't exist
+    const modalHTML = `
+      <div id="createAutomationModal" class="modal">
+        <div class="modal-content">
+          <h2 style="margin-bottom: 2rem;">Create Automation</h2>
+          <form id="createAutomationForm" onsubmit="saveNewAutomation(event)">
+            <div style="margin-bottom: 1.5rem;">
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Name *</label>
+              <input type="text" id="autoName" placeholder="My Automation" required style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+            </div>
+            <div style="margin-bottom: 1.5rem;">
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Trigger</label>
+              <select id="autoTrigger" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+                <option value="manual">Manual</option>
+                <option value="scheduled">Scheduled</option>
+                <option value="event">On Event</option>
+              </select>
+            </div>
+            <div style="margin-bottom: 1.5rem;">
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Action</label>
+              <select id="autoAction" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+                <option value="notify">Send Notification</option>
+                <option value="start_tournament">Start Tournament</option>
+                <option value="end_tournament">End Tournament</option>
+                <option value="update_leaderboard">Update Leaderboard</option>
+              </select>
+            </div>
+            <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+              <button type="button" class="btn btn-secondary" onclick="closeModal('createAutomationModal')" style="flex: 1;">Cancel</button>
+              <button type="submit" class="btn btn-primary" style="flex: 1;">Create</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', modalHTML);
+  }
+  
+  openModal('createAutomationModal');
+  document.getElementById('createAutomationForm')?.reset();
+};
+
+/**
+ * Save new automation
+ */
+window.saveNewAutomation = async function saveNewAutomation(event) {
+  event.preventDefault();
+  
+  const name = document.getElementById('autoName').value;
+  const trigger = document.getElementById('autoTrigger').value;
+  const action = document.getElementById('autoAction').value;
+  
+  try {
+    const res = await fetch(`/api/automations?guild=${currentGuildId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, trigger, action, config: {} })
+    });
+    
+    if (!res.ok) {
+      const error = await res.json();
+      throw new Error(error.error || 'Failed to create automation');
+    }
+    
+    showAlert('Automation created successfully!', 'success');
+    closeModal('createAutomationModal');
+    await refreshAutomations();
+  } catch (err) {
+    console.error('Create automation error:', err);
+    showAlert(err.message, 'error');
+  }
+};
+
+/**
+ * Open modal to update player points
+ */
+window.openUpdatePointsModal = function openUpdatePointsModal() {
+  if (!currentGuildId) {
+    showAlert('Please select a server first', 'error');
+    return;
+  }
+  
+  const modal = document.getElementById('updatePointsModal');
+  if (!modal) {
+    // Create modal if it doesn't exist
+    const modalHTML = `
+      <div id="updatePointsModal" class="modal">
+        <div class="modal-content">
+          <h2 style="margin-bottom: 2rem;">Update Player Points</h2>
+          <form id="updatePointsForm" onsubmit="savePlayerPoints(event)">
+            <div style="margin-bottom: 1.5rem;">
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">User ID *</label>
+              <input type="text" id="pointsUserId" placeholder="123456789012345678" required style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+              <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.5rem;">Discord User ID</div>
+            </div>
+            <div style="margin-bottom: 1.5rem;">
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Points *</label>
+              <input type="number" id="pointsValue" placeholder="100" required style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+              <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.5rem;">Set total points for this user</div>
+            </div>
+            <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+              <button type="button" class="btn btn-secondary" onclick="closeModal('updatePointsModal')" style="flex: 1;">Cancel</button>
+              <button type="submit" class="btn btn-primary" style="flex: 1;">Update</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', modalHTML);
+  }
+  
+  openModal('updatePointsModal');
+  document.getElementById('updatePointsForm')?.reset();
+};
+
+/**
+ * Save player points
+ */
+window.savePlayerPoints = async function savePlayerPoints(event) {
+  event.preventDefault();
+  
+  const userId = document.getElementById('pointsUserId').value;
+  const points = parseInt(document.getElementById('pointsValue').value);
+  
+  if (!userId || isNaN(points)) {
+    showAlert('Please provide valid user ID and points', 'error');
+    return;
+  }
+  
+  try {
+    const res = await fetch(`/api/points/${userId}?guild=${currentGuildId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ points })
+    });
+    
+    if (!res.ok) {
+      throw new Error('Failed to update points');
+    }
+    
+    showAlert('Points updated successfully!', 'success');
+    closeModal('updatePointsModal');
+    await refreshLeaderboard();
+  } catch (err) {
+    console.error('Update points error:', err);
+    showAlert('Failed to update points', 'error');
+  }
+};
+
 console.log('Dashboard sections script loaded');
