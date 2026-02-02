@@ -128,7 +128,7 @@ app.get('/', (_, res) => {
 });
 
 app.get('/dashboard', (_, res) => {
-  res.sendFile(path.join(__dirname, 'views', 'dashboard.html'));
+  res.sendFile(path.join(__dirname, 'views', 'dashboard-v2.html'));
 });
 
 app.get('/api/status', (_, res) => {
