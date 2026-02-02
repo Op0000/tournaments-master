@@ -255,6 +255,25 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
   res.json({ user: req.session.user, guilds: req.session.guilds });
 });
 
+// Debug endpoint for premium status (helpful for troubleshooting)
+app.get('/api/debug/premium', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const guild = loadGuild(guildId);
+    const status = getPremiumStatus(guildId);
+    
+    res.json({
+      guildId,
+      premiumData: guild.premium || null,
+      computedStatus: status,
+      planDetected: status?.plan || 'free',
+      isActive: status?.isActive || false
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 /* -------------------- */
 /* GUILD DATA          */
 /* -------------------- */
@@ -400,7 +419,9 @@ app.get('/api/premium/export', requireAuth, requireGuildAccess, (req, res) => {
   try {
     // Get premium status to check features
     const status = getPremiumStatus(guildId);
-    const plan = status?.config?.plan || 'free';
+    const plan = status?.plan || 'free';
+    
+    console.log(`[CSV Export] Guild ${guildId} - Plan: ${plan}, Status:`, status);
     
     // Check feature availability based on plan
     if (type === 'csv' && !['pro', 'elite'].includes(plan)) {
@@ -645,8 +666,12 @@ app.post('/api/automations', requireAuth, requireGuildAccess, async (req, res) =
   try {
     // Check premium access
     const status = getPremiumStatus(guildId);
-    if (!status?.config?.plan || status.config.plan === 'free') {
-      return res.status(403).json({ error: 'Automations require a Premium plan' });
+    const plan = status?.plan || 'free';
+    
+    console.log(`[Automation Create] Guild ${guildId} - Plan: ${plan}`);
+    
+    if (!plan || plan === 'free') {
+      return res.status(403).json({ error: 'Automations require a Premium plan', currentPlan: plan });
     }
     
     const guild = loadGuild(guildId);
