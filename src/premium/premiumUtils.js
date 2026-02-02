@@ -14,7 +14,11 @@ import { PLANS, getPlanConfig } from "./plans.js";
 export function initializePremium(guildId) {
   const guild = loadGuild(guildId);
 
-  if (!guild.premium) {
+  // Initialize if premium doesn't exist OR if it's missing the required plan field
+  if (!guild.premium || guild.premium.plan === undefined || guild.premium.plan === null) {
+    // Preserve any existing customization data
+    const existingCustomization = guild.premium?.customization || {};
+    
     guild.premium = {
       plan: PLANS.FREE,
       since: null,
@@ -22,10 +26,10 @@ export function initializePremium(guildId) {
       billingCycle: "monthly", // monthly or weekly
       autoRenew: true,
       customization: {
-        embedColor: null, // Use plan default
-        footerText: null,
-        bannerUrl: null,
-        customEmoji: {}
+        embedColor: existingCustomization.embedColor || null,
+        footerText: existingCustomization.footerText || null,
+        bannerUrl: existingCustomization.bannerUrl || null,
+        customEmoji: existingCustomization.customEmoji || {}
       },
       limits: {},
       usageTracking: {
@@ -59,7 +63,14 @@ export function initializePremium(guildId) {
  */
 export function getPremiumStatus(guildId) {
   const guild = loadGuild(guildId);
-  const premium = guild.premium || initializePremium(guildId);
+  
+  // Ensure premium data exists and has required fields
+  // If premium doesn't exist or is missing the plan field, initialize it
+  let premium = guild.premium;
+  if (!premium || premium.plan === undefined || premium.plan === null) {
+    premium = initializePremium(guildId);
+  }
+  
   const planConfig = getPlanConfig(premium.plan);
 
   const now = new Date();
@@ -76,6 +87,20 @@ export function getPremiumStatus(guildId) {
     billingCycle: premium.billingCycle,
     config: planConfig
   };
+}
+
+/**
+ * Get the effective plan config, considering expiration status
+ * If the plan is expired, returns free plan config
+ * @param {object} status - Premium status object from getPremiumStatus
+ * @returns {object} Effective plan config
+ */
+export function getEffectiveConfig(status) {
+  // If premium plan is expired, use free plan config
+  if (!status.isActive && status.plan !== PLANS.FREE) {
+    return getPlanConfig(PLANS.FREE);
+  }
+  return status.config;
 }
 
 /**
@@ -126,7 +151,8 @@ export function setPremiumPlan(guildId, planType, options = {}) {
  */
 export function hasFeature(guildId, featureName) {
   const status = getPremiumStatus(guildId);
-  const features = status.config.features || {};
+  const config = getEffectiveConfig(status);
+  const features = config.features || {};
   return features[featureName] === true;
 }
 
@@ -139,7 +165,9 @@ export function hasFeature(guildId, featureName) {
  */
 export function checkLimit(guildId, limitName, currentUsage = null) {
   const status = getPremiumStatus(guildId);
-  const limit = status.config.limits[limitName];
+  const config = getEffectiveConfig(status);
+  
+  const limit = config.limits[limitName];
 
   if (limit === null || limit === undefined) {
     return { allowed: true, limit: null, usage: currentUsage || 0, message: "No limit" };
@@ -334,7 +362,8 @@ export function enableAnalytics(guildId) {
  */
 export function getSupportTier(guildId) {
   const status = getPremiumStatus(guildId);
-  return status.config.support || { community: true };
+  const config = getEffectiveConfig(status);
+  return config.support || { community: true };
 }
 
 /**
@@ -345,7 +374,8 @@ export function getSupportTier(guildId) {
  */
 export function canUseAutomation(guildId, automationName) {
   const status = getPremiumStatus(guildId);
-  const automations = status.config.automation || {};
+  const config = getEffectiveConfig(status);
+  const automations = config.automation || {};
   return automations[automationName] === true;
 }
 
@@ -381,6 +411,7 @@ export function logPremiumEvent(guildId, eventType, data = {}) {
 export default {
   initializePremium,
   getPremiumStatus,
+  getEffectiveConfig,
   setPremiumPlan,
   hasFeature,
   checkLimit,

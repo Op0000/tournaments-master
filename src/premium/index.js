@@ -10,6 +10,7 @@ export * from "./plans.js";
 export {
   initializePremium,
   getPremiumStatus,
+  getEffectiveConfig,
   setPremiumPlan,
   hasFeature,
   checkLimit,

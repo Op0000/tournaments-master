@@ -505,10 +505,17 @@ async function refreshPremium() {
     const status = data.status;
     const config = status.config;
     
+    // Use effectivePlan which respects expiration status
+    const currentPlan = status.effectivePlan || status.plan;
+    
     // Update current plan badge
     const badge = document.getElementById('currentPlanBadge');
     if (badge) {
       badge.textContent = config.displayName;
+      // Add expired indicator if plan is not active
+      if (status.originalPlan !== 'free' && !status.isActive) {
+        badge.textContent += ' (Expired)';
+      }
     }
     
     // Update stats
@@ -541,7 +548,7 @@ async function refreshPremium() {
     const plansGrid = document.getElementById('plansGrid');
     if (plansGrid) {
       plansGrid.innerHTML = plans.map(p => `
-        <div class="card" style="border-color: ${p.id === status.plan ? 'var(--primary)' : 'var(--border)'};">
+        <div class="card" style="border-color: ${p.id === currentPlan ? 'var(--primary)' : 'var(--border)'};">
           <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1.5rem;">
             <h4 style="font-size: 1.25rem; font-weight: 800;">${p.name}</h4>
             <span style="font-weight: 800; color: var(--primary);">${p.price}</span>
@@ -549,7 +556,7 @@ async function refreshPremium() {
           <ul style="list-style: none; margin-bottom: 2rem;">
             ${p.features.map(f => `<li style="margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--text-secondary);">✅ ${f}</li>`).join('')}
           </ul>
-          ${p.id === status.plan ? 
+          ${p.id === currentPlan ? 
             `<button class="btn btn-secondary" style="width: 100%; cursor: default;">Current Plan</button>` : 
             `<button class="btn btn-primary" style="width: 100%;" onclick="showAlert('Use /premium upgrade in Discord', 'success')">Select Plan</button>`
           }
