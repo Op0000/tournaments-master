@@ -1,0 +1,581 @@
+/**
+ * Dashboard Sections Handler - Comprehensive section initialization and functions
+ * Handles all tournament, analytics, premium, webhooks, and other section-specific logic
+ */
+
+// ===== TOURNAMENT SECTION =====
+async function initTournaments() {
+  console.log('Initializing Tournaments section...');
+  await refreshTournaments();
+}
+
+async function refreshTournaments() {
+  if (!currentGuildId) return;
+  try {
+    const res = await fetch(`/api/tournaments?guild=${currentGuildId}`);
+    if (!res.ok) throw new Error('Failed to load tournaments');
+    const tournaments = await res.json();
+    
+    const container = document.getElementById('tournamentsContainer');
+    if (!container) return;
+    
+    if (tournaments.length === 0) {
+      container.innerHTML = '<div class="card" style="text-align: center; padding: 3rem;"><p style="color: var(--text-secondary);">No tournaments yet. Create one to get started!</p></div>';
+      return;
+    }
+    
+    container.innerHTML = tournaments.map(t => `
+      <div class="card" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h4 style="font-weight: 700; margin-bottom: 0.5rem;">${escapeHtml(t.name || t.id)}</h4>
+          <p style="color: var(--text-secondary); font-size: 0.9rem;">Status: <span style="font-weight: 600;">${t.status || 'Open'}</span></p>
+          <p style="color: var(--text-secondary); font-size: 0.9rem;">Players: <span style="font-weight: 600;">${(t.players || []).length}${t.maxSlots ? '/' + t.maxSlots : ''}</span></p>
+        </div>
+        <button class="btn btn-primary" onclick="openManageModal('${t.id}')">Manage</button>
+      </div>
+    `).join('');
+  } catch (err) {
+    console.error('Failed to load tournaments:', err);
+    showAlert('Failed to load tournaments', 'error');
+  }
+}
+
+function openCreateModal() {
+  const modal = document.getElementById('tournamentModal');
+  if (!modal) return;
+  
+  modal.classList.add('active');
+  document.getElementById('modalTitle').textContent = 'Create Tournament';
+  document.getElementById('tournamentForm').reset();
+  document.getElementById('tournamentId').removeAttribute('readonly');
+}
+
+async function saveTournament(event) {
+  event.preventDefault();
+  if (!currentGuildId) return;
+  
+  const id = document.getElementById('tournamentId').value;
+  const name = document.getElementById('tournamentName').value;
+  const maxSlots = parseInt(document.getElementById('maxSlots').value) || 0;
+  const groups = parseInt(document.getElementById('groupsCount').value) || 0;
+  const prize = document.getElementById('prize').value;
+  const description = document.getElementById('description').value;
+  const isPaid = !!document.getElementById('isPaid').checked;
+  const pass = document.getElementById('tournamentPass').value || null;
+  const rules = document.getElementById('rules').value.split('\n').filter(r => r.trim());
+  
+  try {
+    const res = await fetch(`/api/tournaments?guild=${currentGuildId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, name, maxSlots, groups, prize, description, rules, isPaid, pass })
+    });
+    
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Failed to create tournament');
+    }
+    
+    closeModal('tournamentModal');
+    await refreshTournaments();
+    showAlert('Tournament created successfully!', 'success');
+  } catch (err) {
+    showAlert('Error: ' + err.message, 'error');
+  }
+}
+
+async function openManageModal(id) {
+  try {
+    const res = await fetch(`/api/tournaments/${id}?guild=${currentGuildId}`);
+    if (!res.ok) throw new Error('Tournament not found');
+    
+    const t = await res.json();
+    currentTournament = t;
+    
+    document.getElementById('editName').value = t.name || '';
+    document.getElementById('editPrize').value = t.prize || '';
+    document.getElementById('editMaxSlots').value = t.maxSlots || 0;
+    document.getElementById('editGroups').value = t.groups || 0;
+    document.getElementById('editDescription').value = t.description || '';
+    document.getElementById('editIsPaid').checked = !!t.isPaid;
+    document.getElementById('editPass').value = t.pass || '';
+    document.getElementById('editRules').value = (t.rules || []).join('\n');
+    document.getElementById('editStatus').value = t.status || 'open';
+    
+    renderPlayersList(t.players || []);
+    
+    openModal('manageModal');
+  } catch (err) {
+    showAlert('Failed to load tournament: ' + err.message, 'error');
+  }
+}
+
+function renderPlayersList(players) {
+  const container = document.getElementById('playersList');
+  if (!container) return;
+  
+  if (players.length === 0) {
+    container.innerHTML = '<div style="color: var(--text-secondary); text-align: center; padding: 2rem;">No players yet</div>';
+    return;
+  }
+  
+  container.innerHTML = players.map(p => `
+    <div class="player-row">
+      <span style="font-family: monospace; font-size: 0.9rem;">${p}</span>
+      <button class="btn btn-secondary" style="padding: 0.5rem 1rem;" onclick="removePlayer('${p}')">Remove</button>
+    </div>
+  `).join('');
+}
+
+async function updateTournamentDetails(event) {
+  event.preventDefault();
+  if (!currentTournament || !currentGuildId) return;
+  
+  const updates = {
+    name: document.getElementById('editName').value,
+    prize: document.getElementById('editPrize').value,
+    maxSlots: parseInt(document.getElementById('editMaxSlots').value) || 0,
+    groups: parseInt(document.getElementById('editGroups').value) || 0,
+    description: document.getElementById('editDescription').value,
+    isPaid: !!document.getElementById('editIsPaid').checked,
+    pass: document.getElementById('editPass').value || null,
+    rules: document.getElementById('editRules').value.split('\n').filter(r => r.trim())
+  };
+  
+  try {
+    const res = await fetch(`/api/tournaments/${currentTournament.id}?guild=${currentGuildId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates)
+    });
+    
+    if (!res.ok) throw new Error('Failed to update tournament');
+    
+    showAlert('Tournament updated successfully!', 'success');
+    await refreshTournaments();
+  } catch (err) {
+    showAlert('Error: ' + err.message, 'error');
+  }
+}
+
+async function addPlayerManual() {
+  const userId = document.getElementById('addPlayerId').value.trim();
+  if (!userId) {
+    showAlert('Please enter a user ID', 'error');
+    return;
+  }
+  
+  try {
+    const res = await fetch(`/api/tournaments/${currentTournament.id}/players?guild=${currentGuildId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId })
+    });
+    
+    if (!res.ok) throw new Error('Failed to add player');
+    
+    document.getElementById('addPlayerId').value = '';
+    await openManageModal(currentTournament.id);
+    showAlert('Player added!', 'success');
+  } catch (err) {
+    showAlert('Error: ' + err.message, 'error');
+  }
+}
+
+async function removePlayer(userId) {
+  if (!confirm('Remove this player?')) return;
+  
+  try {
+    const res = await fetch(`/api/tournaments/${currentTournament.id}/players/${userId}?guild=${currentGuildId}`, {
+      method: 'DELETE'
+    });
+    
+    if (!res.ok) throw new Error('Failed to remove player');
+    
+    await openManageModal(currentTournament.id);
+    showAlert('Player removed!', 'success');
+  } catch (err) {
+    showAlert('Error: ' + err.message, 'error');
+  }
+}
+
+async function updateStatus() {
+  const status = document.getElementById('editStatus').value;
+  
+  try {
+    const res = await fetch(`/api/tournaments/${currentTournament.id}?guild=${currentGuildId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    
+    if (!res.ok) throw new Error('Failed to update status');
+    
+    showAlert('Status updated!', 'success');
+    await refreshTournaments();
+  } catch (err) {
+    showAlert('Error: ' + err.message, 'error');
+  }
+}
+
+async function confirmDelete() {
+  if (!confirm('Delete this tournament? This cannot be undone.')) return;
+  
+  try {
+    const res = await fetch(`/api/tournaments/${currentTournament.id}?guild=${currentGuildId}`, {
+      method: 'DELETE'
+    });
+    
+    if (!res.ok) throw new Error('Failed to delete tournament');
+    
+    closeModal('manageModal');
+    await refreshTournaments();
+    showAlert('Tournament deleted!', 'success');
+  } catch (err) {
+    showAlert('Error: ' + err.message, 'error');
+  }
+}
+
+async function sharePassword() {
+  if (!currentTournament || !currentTournament.pass) {
+    showAlert('This tournament has no password set', 'error');
+    return;
+  }
+  
+  try {
+    const res = await fetch(`/api/tournaments/${currentTournament.id}/share-password?guild=${currentGuildId}`, {
+      method: 'POST'
+    });
+    
+    if (!res.ok) throw new Error('Failed to share password');
+    
+    showAlert('Password shared with players!', 'success');
+  } catch (err) {
+    showAlert('Error: ' + err.message, 'error');
+  }
+}
+
+// ===== AUTOMATIONS SECTION =====
+async function initAutomations() {
+  console.log('Initializing Automations section...');
+  await refreshAutomations();
+}
+
+async function refreshAutomations() {
+  if (!currentGuildId) return;
+  try {
+    const res = await fetch(`/api/automations?guild=${currentGuildId}`);
+    if (!res.ok) throw new Error('Failed to load automations');
+    const automations = await res.json();
+    
+    const container = document.getElementById('automationsContainer');
+    if (!container) return;
+    
+    if (automations.length === 0) {
+      container.innerHTML = '<div class="card" style="text-align: center; padding: 3rem;"><p style="color: var(--text-secondary);">No automations configured yet.</p></div>';
+      return;
+    }
+    
+    container.innerHTML = automations.map(a => `
+      <div class="card" style="margin-bottom: 1rem; padding: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+          <div>
+            <h4 style="font-weight: 700; margin-bottom: 0.5rem;">${escapeHtml(a.name || 'Automation')}</h4>
+            <p style="color: var(--text-secondary); font-size: 0.9rem;">Trigger: ${escapeHtml(a.trigger)}</p>
+          </div>
+          <span style="background: ${a.active ? 'var(--success)' : 'var(--danger)'}; color: white; padding: 0.25rem 0.75rem; border-radius: 0.5rem; font-size: 0.85rem;">${a.active ? 'Active' : 'Inactive'}</span>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+          <button class="btn btn-secondary" onclick="confirmTriggerAutomation('${a.id}', 'test')" style="flex: 1;">Test</button>
+          <button class="btn btn-secondary" onclick="confirmCancelAutomation('${a.id}')" style="flex: 1;">Manage</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    console.error('Failed to load automations:', err);
+    showAlert('Failed to load automations', 'error');
+  }
+}
+
+function confirmCancelAutomation(id) {
+  if (!confirm('Remove this automation?')) return;
+  cancelAutomation(id);
+}
+
+async function cancelAutomation(id) {
+  try {
+    const res = await fetch(`/api/automations/${id}?guild=${currentGuildId}`, {
+      method: 'DELETE'
+    });
+    
+    if (!res.ok) throw new Error('Failed to remove automation');
+    
+    showAlert('Automation removed!', 'success');
+    await refreshAutomations();
+  } catch (err) {
+    showAlert('Error: ' + err.message, 'error');
+  }
+}
+
+function confirmTriggerAutomation(id, action) {
+  if (!confirm('Trigger this automation now?')) return;
+  triggerAutomation(id, action);
+}
+
+async function triggerAutomation(id, action) {
+  try {
+    const res = await fetch(`/api/automations/${id}/trigger?guild=${currentGuildId}&action=${action}`, {
+      method: 'POST'
+    });
+    
+    if (!res.ok) throw new Error('Failed to trigger automation');
+    
+    showAlert('Automation triggered!', 'success');
+  } catch (err) {
+    showAlert('Error: ' + err.message, 'error');
+  }
+}
+
+// ===== ANALYTICS SECTION =====
+async function initAnalytics() {
+  console.log('Initializing Analytics section...');
+  await refreshAnalytics();
+}
+
+async function refreshAnalytics() {
+  if (!currentGuildId) return;
+  
+  try {
+    const period = document.getElementById('analyticsPeriod')?.value || '7d';
+    const res = await fetch(`/api/analytics/report?guild=${currentGuildId}&period=${period}`);
+    if (!res.ok) throw new Error('Failed to load analytics');
+    
+    const data = await res.json();
+    
+    // Update stats
+    document.getElementById('stat-tournaments').textContent = data.totals?.tournamentsCreated || 0;
+    document.getElementById('stat-players').textContent = data.totals?.playersJoined || 0;
+    document.getElementById('stat-verifications').textContent = data.totals?.verifications || 0;
+    
+    // Update chart
+    const chart = document.getElementById('analyticsChart');
+    if (data.series && data.series.length > 0) {
+      const max = Math.max(...data.series.map(s => 
+        (s.tournamentsCreated || 0) + (s.playersJoined || 0) + (s.verifications || 0)
+      ), 1);
+      
+      chart.innerHTML = data.series.map(s => {
+        const val = (s.tournamentsCreated || 0) + (s.playersJoined || 0) + (s.verifications || 0);
+        const height = (val / max) * 100;
+        return `
+          <div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative;">
+            <div style="background: linear-gradient(to top, var(--primary), var(--secondary)); height: ${Math.max(height, 2)}%; border-radius: 4px;"></div>
+            <div style="font-size: 0.6rem; color: var(--text-secondary); text-align: center; margin-top: 5px;">${s.date.split('-').slice(1).join('/')}</div>
+          </div>
+        `;
+      }).join('');
+    }
+  } catch (err) {
+    console.error('Failed to load analytics:', err);
+    showAlert('Failed to load analytics', 'error');
+  }
+}
+
+async function exportAnalytics(type) {
+  if (!currentGuildId) return;
+  window.open(`/api/premium/export?guild=${currentGuildId}&type=${type}`, '_blank');
+}
+
+// ===== LEADERBOARD SECTION =====
+async function initLeaderboard() {
+  console.log('Initializing Leaderboard section...');
+  await refreshLeaderboard();
+}
+
+async function refreshLeaderboard() {
+  if (!currentGuildId) return;
+  
+  try {
+    const res = await fetch(`/api/leaderboard?guild=${currentGuildId}`);
+    if (!res.ok) throw new Error('Failed to load leaderboard');
+    
+    const data = await res.json();
+    const container = document.getElementById('leaderboardContainer');
+    
+    if (!data || data.length === 0) {
+      container.innerHTML = '<div style="text-align: center; padding: 3rem; color: var(--text-secondary);">No leaderboard data yet. Create tournaments to see player rankings!</div>';
+      return;
+    }
+    
+    container.innerHTML = `
+      <table style="width: 100%; border-collapse: collapse;">
+        <thead style="border-bottom: 2px solid var(--border);">
+          <tr>
+            <th style="padding: 1rem; text-align: left; font-weight: 800;">Rank</th>
+            <th style="padding: 1rem; text-align: left; font-weight: 800;">User</th>
+            <th style="padding: 1rem; text-align: right; font-weight: 800;">Points</th>
+            <th style="padding: 1rem; text-align: right; font-weight: 800;">Tournaments</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${data.map((entry, i) => `
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 1rem;">#${i + 1}</td>
+              <td style="padding: 1rem; font-family: monospace; font-size: 0.9rem;">${entry.userId}</td>
+              <td style="padding: 1rem; text-align: right; font-weight: 600;">${entry.points || 0}</td>
+              <td style="padding: 1rem; text-align: right;">${entry.tournamentsCount || 0}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (err) {
+    console.error('Failed to load leaderboard:', err);
+    showAlert('Failed to load leaderboard', 'error');
+  }
+}
+
+// ===== BOT STATUS SECTION =====
+async function initBotStatus() {
+  console.log('Initializing Bot Status section...');
+  await refreshBotStatus();
+}
+
+async function refreshBotStatus() {
+  if (!currentGuildId) return;
+  
+  try {
+    const res = await fetch(`/api/status?guild=${currentGuildId}`);
+    if (!res.ok) throw new Error('Failed to load bot status');
+    
+    const data = await res.json();
+    const container = document.getElementById('botStatusContainer');
+    
+    container.innerHTML = `
+      <div class="card">
+        <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Bot Status</div>
+        <div style="font-size: 2rem; font-weight: 800; color: ${data.online ? 'var(--success)' : 'var(--danger)'};">${data.online ? '🟢 Online' : '🔴 Offline'}</div>
+      </div>
+      <div class="card">
+        <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Uptime</div>
+        <div style="font-size: 2rem; font-weight: 800;">${formatUptime(data.uptime)}</div>
+      </div>
+      <div class="card">
+        <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Guilds</div>
+        <div style="font-size: 2rem; font-weight: 800;">${data.guildCount || 0}</div>
+      </div>
+      <div class="card">
+        <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">API Latency</div>
+        <div style="font-size: 2rem; font-weight: 800;">${data.latency || 0}ms</div>
+      </div>
+    `;
+  } catch (err) {
+    console.error('Failed to load bot status:', err);
+    showAlert('Failed to load bot status', 'error');
+  }
+}
+
+function formatUptime(ms) {
+  if (!ms) return '0s';
+  const seconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  
+  if (days > 0) return `${days}d ${hours % 24}h`;
+  if (hours > 0) return `${hours}h ${minutes % 60}m`;
+  if (minutes > 0) return `${minutes}m`;
+  return `${seconds}s`;
+}
+
+// ===== PREMIUM SECTION =====
+async function initPremium() {
+  console.log('Initializing Premium section...');
+  await refreshPremium();
+}
+
+async function refreshPremium() {
+  if (!currentGuildId) return;
+  
+  try {
+    const res = await fetch(`/api/premium/status?guild=${currentGuildId}`);
+    if (!res.ok) throw new Error('Failed to load premium status');
+    
+    const data = await res.json();
+    const status = data.status;
+    const config = status.config;
+    
+    // Update current plan badge
+    const badge = document.getElementById('currentPlanBadge');
+    if (badge) {
+      badge.textContent = config.displayName;
+    }
+    
+    // Update stats
+    const statsContainer = document.getElementById('premiumStats');
+    if (statsContainer) {
+      statsContainer.innerHTML = `
+        <div class="card">
+          <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Max Tournaments</div>
+          <div style="font-size: 2rem; font-weight: 800;">${config.limits.maxActiveTournaments === null ? '∞' : config.limits.maxActiveTournaments}</div>
+        </div>
+        <div class="card">
+          <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Players/Tournament</div>
+          <div style="font-size: 2rem; font-weight: 800;">${config.limits.maxPlayersPerTournament === null ? '∞' : config.limits.maxPlayersPerTournament}</div>
+        </div>
+        <div class="card">
+          <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Analytics</div>
+          <div style="font-size: 2rem; font-weight: 800;">${config.limits.analyticsHistoryDays ? config.limits.analyticsHistoryDays + 'd' : 'None'}</div>
+        </div>
+      `;
+    }
+    
+    // Display plans
+    const plans = [
+      { id: 'free', name: 'Free Tier', price: 'Free', features: ['3 Active Tournaments', '50 Players Max', 'Basic Analytics'] },
+      { id: 'starter', name: 'Starter Plan', price: '₹100/mo', features: ['6 Active Tournaments', '100 Players Max', '30 Days Analytics', 'Custom Embed Color'] },
+      { id: 'pro', name: 'Pro Plan', price: '₹199/mo', features: ['15 Active Tournaments', '250 Players Max', '90 Days Analytics', 'Custom Branding', 'Webhooks'] },
+      { id: 'elite', name: 'Elite Plan', price: '₹299/mo', features: ['Unlimited Tournaments', 'Unlimited Players', 'Unlimited Analytics', 'Public Listings', 'Early Access', 'Priority Support'] }
+    ];
+    
+    const plansGrid = document.getElementById('plansGrid');
+    if (plansGrid) {
+      plansGrid.innerHTML = plans.map(p => `
+        <div class="card" style="border-color: ${p.id === status.plan ? 'var(--primary)' : 'var(--border)'};">
+          <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1.5rem;">
+            <h4 style="font-size: 1.25rem; font-weight: 800;">${p.name}</h4>
+            <span style="font-weight: 800; color: var(--primary);">${p.price}</span>
+          </div>
+          <ul style="list-style: none; margin-bottom: 2rem;">
+            ${p.features.map(f => `<li style="margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--text-secondary);">✅ ${f}</li>`).join('')}
+          </ul>
+          ${p.id === status.plan ? 
+            `<button class="btn btn-secondary" style="width: 100%; cursor: default;">Current Plan</button>` : 
+            `<button class="btn btn-primary" style="width: 100%;" onclick="showAlert('Use /premium upgrade in Discord', 'success')">Select Plan</button>`
+          }
+        </div>
+      `).join('');
+    }
+  } catch (err) {
+    console.error('Failed to load premium:', err);
+    showAlert('Failed to load premium information', 'error');
+  }
+}
+
+// ===== UTILITY FUNCTIONS =====
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[c]);
+}
+
+function closeModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (modal) modal.classList.remove('active');
+}
+
+console.log('Dashboard sections script loaded');

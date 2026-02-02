@@ -1,0 +1,351 @@
+/**
+ * Dashboard Loader - Handles dynamic section loading and navigation
+ * This script loads individual section HTML files into the main dashboard
+ * and manages section navigation, routing, and state management
+ */
+
+const API_BASE = '';
+let currentGuildId = '';
+let guilds = [];
+let currentTournament = null;
+let currentPremiumStatus = null;
+let currentPlan = null;
+let currentWebhookId = null;
+
+// Section registry - map of sections to their file paths
+const SECTIONS = {
+  tournaments: 'dashboard/sections/tournaments.html',
+  automations: 'dashboard/sections/automations.html',
+  leaderboard: 'dashboard/sections/leaderboard.html',
+  analytics: 'dashboard/sections/analytics.html',
+  'bot-status': 'dashboard/sections/bot-status.html',
+  premium: 'dashboard/sections/premium.html',
+  webhooks: 'dashboard/sections/webhooks.html'
+};
+
+/**
+ * Initialize dashboard on page load
+ */
+window.addEventListener('DOMContentLoaded', async () => {
+  console.log('Initializing dashboard...');
+  
+  setupEventListeners();
+  await checkAuth();
+  await loadGuilds();
+  await loadInitialSection();
+  
+  console.log('Dashboard initialized');
+});
+
+/**
+ * Setup global event listeners
+ */
+function setupEventListeners() {
+  document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar);
+  document.getElementById('sidebarBackdrop').addEventListener('click', closeSidebar);
+  
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeSidebar();
+  });
+}
+
+/**
+ * Check authentication status
+ */
+async function checkAuth() {
+  try {
+    const res = await fetch('/api/user');
+    if (!res.ok) {
+      window.location.href = '/';
+      return;
+    }
+    
+    const user = await res.json();
+    displayUserProfile(user);
+  } catch (err) {
+    console.error('Auth check failed:', err);
+    window.location.href = '/';
+  }
+}
+
+/**
+ * Display user profile in sidebar
+ */
+function displayUserProfile(user) {
+  const profile = document.getElementById('userProfile');
+  document.getElementById('userAvatar').src = user.avatar || '';
+  document.getElementById('userName').textContent = user.username || 'User';
+  profile.style.display = 'flex';
+}
+
+/**
+ * Load user's Discord guilds
+ */
+async function loadGuilds() {
+  try {
+    const res = await fetch('/api/guilds');
+    if (!res.ok) throw new Error('Failed to load guilds');
+    
+    guilds = await res.json();
+    populateGuildSelect();
+    
+    // Auto-select first guild if available
+    if (guilds.length > 0) {
+      currentGuildId = guilds[0].id;
+      document.getElementById('guildSelect').value = currentGuildId;
+      updateGuildHeader();
+    }
+  } catch (err) {
+    console.error('Failed to load guilds:', err);
+    showAlert('Failed to load servers', 'error');
+  }
+}
+
+/**
+ * Populate guild selector dropdown
+ */
+function populateGuildSelect() {
+  const select = document.getElementById('guildSelect');
+  select.innerHTML = '';
+  
+  if (guilds.length === 0) {
+    select.innerHTML = '<option value="">No servers available</option>';
+    return;
+  }
+  
+  guilds.forEach(guild => {
+    const option = document.createElement('option');
+    option.value = guild.id;
+    option.textContent = guild.name;
+    select.appendChild(option);
+  });
+}
+
+/**
+ * Switch to a different guild
+ */
+async function switchGuild() {
+  const guildId = document.getElementById('guildSelect').value;
+  if (!guildId) return;
+  
+  currentGuildId = guildId;
+  updateGuildHeader();
+  
+  // Reload current section with new guild
+  const activeSection = document.querySelector('.sidebar-item.active')?.dataset.section || 'tournaments';
+  await navigateToSection(activeSection);
+}
+
+/**
+ * Update guild name in header
+ */
+function updateGuildHeader() {
+  const guild = guilds.find(g => g.id === currentGuildId);
+  const header = document.getElementById('guildNameHeader');
+  header.textContent = guild ? `Managing: ${guild.name}` : 'Loading server data...';
+}
+
+/**
+ * Load initial section on page load
+ */
+async function loadInitialSection() {
+  // Try to get section from URL or default to tournaments
+  const urlParams = new URLSearchParams(window.location.search);
+  const section = urlParams.get('section') || 'tournaments';
+  await navigateToSection(section);
+}
+
+/**
+ * Navigate to a specific section
+ * @param {string} sectionName - The name of the section to load
+ */
+async function navigateToSection(sectionName) {
+  // Validate section exists
+  if (!SECTIONS[sectionName]) {
+    console.warn(`Section not found: ${sectionName}`);
+    return;
+  }
+  
+  try {
+    // Update sidebar active state
+    document.querySelectorAll('.sidebar-item').forEach(item => {
+      item.classList.toggle('active', item.dataset.section === sectionName);
+    });
+    
+    // Hide all sections
+    document.querySelectorAll('.section').forEach(section => {
+      section.classList.remove('active');
+    });
+    
+    // Check if section already exists in DOM
+    let sectionElement = document.getElementById(sectionName);
+    
+    if (!sectionElement) {
+      // Load section HTML if not already loaded
+      await loadSectionHTML(sectionName);
+      sectionElement = document.getElementById(sectionName);
+    }
+    
+    // Show the section
+    if (sectionElement) {
+      sectionElement.classList.add('active');
+      
+      // Call section-specific init function if it exists
+      const initFunction = window[`init${toPascalCase(sectionName)}`];
+      if (typeof initFunction === 'function') {
+        await initFunction();
+      }
+    }
+    
+    // Update URL
+    window.history.replaceState({}, '', `?section=${sectionName}`);
+    
+    // Close sidebar on mobile
+    closeSidebar();
+  } catch (err) {
+    console.error(`Failed to navigate to section: ${sectionName}`, err);
+    showAlert(`Failed to load ${sectionName}`, 'error');
+  }
+}
+
+/**
+ * Load section HTML from file
+ * @param {string} sectionName - The name of the section
+ */
+async function loadSectionHTML(sectionName) {
+  const filePath = SECTIONS[sectionName];
+  if (!filePath) return;
+  
+  try {
+    const res = await fetch(filePath);
+    if (!res.ok) throw new Error(`Failed to load ${sectionName}`);
+    
+    const html = await res.text();
+    const container = document.getElementById('sectionsContainer');
+    
+    // Create a temporary div to parse HTML
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = html;
+    
+    // Extract the section element
+    const sectionElement = tempDiv.querySelector('section');
+    if (sectionElement) {
+      container.appendChild(sectionElement);
+      console.log(`Loaded section: ${sectionName}`);
+    }
+  } catch (err) {
+    console.error(`Error loading section ${sectionName}:`, err);
+    throw err;
+  }
+}
+
+/**
+ * Toggle sidebar visibility
+ */
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const backdrop = document.getElementById('sidebarBackdrop');
+  
+  if (!sidebar) return;
+  
+  sidebar.classList.toggle('open');
+  backdrop.classList.toggle('active');
+}
+
+/**
+ * Close sidebar
+ */
+function closeSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const backdrop = document.getElementById('sidebarBackdrop');
+  
+  if (sidebar) sidebar.classList.remove('open');
+  if (backdrop) backdrop.classList.remove('active');
+}
+
+/**
+ * Show alert notification
+ * @param {string} message - The alert message
+ * @param {string} type - 'success' or 'error'
+ */
+function showAlert(message, type = 'success') {
+  const container = document.getElementById('alertContainer');
+  const alert = document.createElement('div');
+  alert.className = `alert ${type}`;
+  alert.innerHTML = `
+    <div>${type === 'success' ? '✅' : '❌'}</div>
+    <div>${message}</div>
+    <button onclick="this.parentElement.remove()" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 1.25rem;">✕</button>
+  `;
+  
+  container.appendChild(alert);
+  
+  // Auto-remove after 5 seconds
+  setTimeout(() => alert.remove(), 5000);
+}
+
+/**
+ * Logout user
+ */
+async function logout() {
+  try {
+    await fetch('/api/logout', { method: 'POST' });
+    window.location.href = '/';
+  } catch (err) {
+    console.error('Logout failed:', err);
+  }
+}
+
+/**
+ * Convert kebab-case to PascalCase
+ * @param {string} str - Input string
+ * @returns {string} PascalCase string
+ */
+function toPascalCase(str) {
+  return str
+    .split('-')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join('');
+}
+
+/**
+ * Switch between tabs in modals
+ * @param {string} tabName - The tab name
+ */
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-content').forEach(tab => {
+    tab.classList.remove('active');
+  });
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.classList.remove('active');
+  });
+  
+  const tab = document.getElementById(tabName);
+  if (tab) {
+    tab.classList.add('active');
+    event.target.classList.add('active');
+  }
+}
+
+/**
+ * Open/close modals
+ */
+function openModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (modal) modal.classList.add('active');
+}
+
+function closeModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (modal) modal.classList.remove('active');
+}
+
+/**
+ * Navigate to section using switchSection (for compatibility)
+ */
+function switchSection(sectionName) {
+  navigateToSection(sectionName);
+}
+
+console.log('Dashboard loader script loaded');
