@@ -90,6 +90,20 @@ export function getPremiumStatus(guildId) {
 }
 
 /**
+ * Get the effective plan config, considering expiration status
+ * If the plan is expired, returns free plan config
+ * @param {object} status - Premium status object from getPremiumStatus
+ * @returns {object} Effective plan config
+ */
+export function getEffectiveConfig(status) {
+  // If premium plan is expired, use free plan config
+  if (!status.isActive && status.plan !== PLANS.FREE) {
+    return getPlanConfig(PLANS.FREE);
+  }
+  return status.config;
+}
+
+/**
  * Set guild premium plan
  * @param {string} guildId - Discord guild ID
  * @param {string} planType - Plan type (free, starter, pro, elite)
@@ -137,14 +151,8 @@ export function setPremiumPlan(guildId, planType, options = {}) {
  */
 export function hasFeature(guildId, featureName) {
   const status = getPremiumStatus(guildId);
-  
-  // If premium plan is expired, use free plan features
-  if (!status.isActive && status.plan !== PLANS.FREE) {
-    const freeConfig = getPlanConfig(PLANS.FREE);
-    return (freeConfig.features || {})[featureName] === true;
-  }
-  
-  const features = status.config.features || {};
+  const config = getEffectiveConfig(status);
+  const features = config.features || {};
   return features[featureName] === true;
 }
 
@@ -157,12 +165,7 @@ export function hasFeature(guildId, featureName) {
  */
 export function checkLimit(guildId, limitName, currentUsage = null) {
   const status = getPremiumStatus(guildId);
-  
-  // If premium plan is expired, use free plan limits
-  let config = status.config;
-  if (!status.isActive && status.plan !== PLANS.FREE) {
-    config = getPlanConfig(PLANS.FREE);
-  }
+  const config = getEffectiveConfig(status);
   
   const limit = config.limits[limitName];
 
@@ -359,14 +362,8 @@ export function enableAnalytics(guildId) {
  */
 export function getSupportTier(guildId) {
   const status = getPremiumStatus(guildId);
-  
-  // If premium plan is expired, use free plan support tier
-  if (!status.isActive && status.plan !== PLANS.FREE) {
-    const freeConfig = getPlanConfig(PLANS.FREE);
-    return freeConfig.support || { community: true };
-  }
-  
-  return status.config.support || { community: true };
+  const config = getEffectiveConfig(status);
+  return config.support || { community: true };
 }
 
 /**
@@ -377,14 +374,8 @@ export function getSupportTier(guildId) {
  */
 export function canUseAutomation(guildId, automationName) {
   const status = getPremiumStatus(guildId);
-  
-  // If premium plan is expired, use free plan automations
-  if (!status.isActive && status.plan !== PLANS.FREE) {
-    const freeConfig = getPlanConfig(PLANS.FREE);
-    return (freeConfig.automation || {})[automationName] === true;
-  }
-  
-  const automations = status.config.automation || {};
+  const config = getEffectiveConfig(status);
+  const automations = config.automation || {};
   return automations[automationName] === true;
 }
 
@@ -420,6 +411,7 @@ export function logPremiumEvent(guildId, eventType, data = {}) {
 export default {
   initializePremium,
   getPremiumStatus,
+  getEffectiveConfig,
   setPremiumPlan,
   hasFeature,
   checkLimit,

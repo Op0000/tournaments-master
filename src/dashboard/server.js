@@ -44,7 +44,7 @@ import {
   updateTournamentInfo,
   sendTournamentAnnouncement
 } from '../utils/tournamentChannel.js';
-import { getPremiumStatus, hasFeature } from '../premium/premiumUtils.js';
+import { getPremiumStatus, hasFeature, getEffectiveConfig } from '../premium/premiumUtils.js';
 import { getPlanConfig, PLANS } from '../premium/plans.js';
 import { getAnalyticsReport, exportAnalyticsCSV, exportAnalyticsJSON, getAdvancedReport } from '../premium/analytics.js';
 import analyticsUtil from '../utils/analytics.js';
@@ -314,12 +314,7 @@ app.get('/api/premium/status', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
     const status = getPremiumStatus(guildId);
-    
-    // If plan is expired, return free plan config for the UI
-    let effectiveConfig = status.config;
-    if (!status.isActive && status.plan !== PLANS.FREE) {
-      effectiveConfig = getPlanConfig(PLANS.FREE);
-    }
+    const effectiveConfig = getEffectiveConfig(status);
     
     // Return status with effective config (respects expiration)
     res.json({ 
@@ -341,14 +336,8 @@ app.get('/api/premium/plan', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
     const status = getPremiumStatus(guildId);
-    
-    // Use free plan config if premium has expired
-    let planConfig = status.config;
-    let effectivePlan = status.plan;
-    if (!status.isActive && status.plan !== PLANS.FREE) {
-      planConfig = getPlanConfig(PLANS.FREE);
-      effectivePlan = PLANS.FREE;
-    }
+    const planConfig = getEffectiveConfig(status);
+    const effectivePlan = status.isActive ? status.plan : PLANS.FREE;
     
     res.json({
       plan: effectivePlan,
