@@ -127,6 +127,10 @@ app.get('/', (_, res) => {
   res.sendFile(path.join(__dirname, 'views', 'index.html'));
 });
 
+app.get('/dashboard', (_, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'dashboard.html'));
+});
+
 app.get('/api/status', (_, res) => {
   const client = app.get('discordClient');
   res.json({
