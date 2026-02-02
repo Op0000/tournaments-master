@@ -108,6 +108,11 @@ app.use('/dashboard.html', (req, res, next) => {
   next();
 });
 
+app.use('/dashboard', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
 app.use(express.static(path.join(__dirname, 'views')));
 
 /* -------------------- */
@@ -134,7 +139,12 @@ app.get('/', (_, res) => {
 
 app.get('/dashboard', (_, res) => {
   res.set('Cache-Control', 'no-store');
-  res.sendFile(path.join(__dirname, 'views', 'dashboard.html'));
+  res.sendFile(path.join(__dirname, 'views', 'dashboard-v2.html'));
+});
+
+app.get('/dashboard.html', (_, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'views', 'dashboard-v2.html'));
 });
 
 app.get('/api/status', (_, res) => {
@@ -219,7 +229,7 @@ app.get('/api/auth/callback', async (req, res) => {
       permissions: g.permissions ? g.permissions.toString() : '0'
     }));
 
-    res.redirect('/dashboard.html');
+    res.redirect('/dashboard');
   } catch (err) {
     console.error("Auth error:", err);
     res.status(500).send("Authentication failed");
