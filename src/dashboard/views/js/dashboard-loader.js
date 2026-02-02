@@ -51,20 +51,36 @@ function setupEventListeners() {
 }
 
 /**
- * Check authentication status
+ * Check authentication status and load user data
  */
 async function checkAuth() {
   try {
-    const res = await fetch('/api/user');
+    const res = await fetch('/api/auth/me');
     if (!res.ok) {
       window.location.href = '/';
       return;
     }
     
-    const user = await res.json();
-    displayUserProfile(user);
+    const data = await res.json();
+    
+    // Display user profile
+    displayUserProfile(data.user);
+    
+    // Load guilds from the same response
+    if (data.guilds && data.guilds.length > 0) {
+      guilds = data.guilds;
+      populateGuildSelect();
+      
+      // Auto-select first guild if available
+      currentGuildId = guilds[0].id;
+      document.getElementById('guildSelect').value = currentGuildId;
+      updateGuildHeader();
+    } else {
+      showAlert('No manageable servers found', 'error');
+    }
   } catch (err) {
     console.error('Auth check failed:', err);
+    showAlert('Failed to authenticate', 'error');
     window.location.href = '/';
   }
 }
@@ -74,32 +90,20 @@ async function checkAuth() {
  */
 function displayUserProfile(user) {
   const profile = document.getElementById('userProfile');
+  if (!user) return;
+  
   document.getElementById('userAvatar').src = user.avatar || '';
   document.getElementById('userName').textContent = user.username || 'User';
   profile.style.display = 'flex';
 }
 
 /**
- * Load user's Discord guilds
+ * Load user's Discord guilds (handled in checkAuth now)
  */
 async function loadGuilds() {
-  try {
-    const res = await fetch('/api/guilds');
-    if (!res.ok) throw new Error('Failed to load guilds');
-    
-    guilds = await res.json();
-    populateGuildSelect();
-    
-    // Auto-select first guild if available
-    if (guilds.length > 0) {
-      currentGuildId = guilds[0].id;
-      document.getElementById('guildSelect').value = currentGuildId;
-      updateGuildHeader();
-    }
-  } catch (err) {
-    console.error('Failed to load guilds:', err);
-    showAlert('Failed to load servers', 'error');
-  }
+  // Guilds are now loaded from /api/auth/me in checkAuth
+  // This function is kept for compatibility but is no longer needed
+  return Promise.resolve();
 }
 
 /**
