@@ -307,8 +307,8 @@ export function getAdvancedReport(guildId) {
 export function exportAnalyticsJSON(guildId) {
   const status = getPremiumStatus(guildId);
 
-  if (!status.config.features.exportData) {
-    throw new Error("Data export requires a premium plan");
+  if (!status.config.features.jsonExport) {
+    throw new Error("JSON export requires Elite plan");
   }
 
   const data = {
@@ -334,8 +334,8 @@ export function exportAnalyticsJSON(guildId) {
 export function exportAnalyticsCSV(guildId, reportType = "tournaments") {
   const status = getPremiumStatus(guildId);
 
-  if (!status.config.features.exportData) {
-    throw new Error("Data export requires a premium plan");
+  if (!status.config.features.csvExport) {
+    throw new Error("CSV export requires Pro or Elite plan");
   }
 
   let csv = "";
