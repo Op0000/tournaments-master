@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import analyticsUtil from "../utils/analytics.js";
+import { logActivity } from "./activityLog.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, "../../data");
@@ -162,6 +163,10 @@ export function createTournament(guildId, tournamentData) {
   // Best-effort analytics: non-blocking and read-only to tournaments state
   try {
     analyticsUtil.recordEvent(guildId, "tournament_created", { userId: data.tournaments[tournamentId].organizerId });
+    logActivity(guildId, 'tournament_created', {
+      tournamentId,
+      tournamentName: data.tournaments[tournamentId].name
+    });
   } catch (e) {
     console.error("analytics.recordEvent failed (createTournament):", e);
   }
@@ -193,8 +198,20 @@ export function updateTournament(guildId, tournamentId, updates) {
   }
 
   saveGuild(guildId, data);
-
-  // Emit analytics for lifecycle transitions (best-effort, non-blocking)
+{
+        analyticsUtil.recordEvent(guildId, "tournament_started", {});
+        logActivity(guildId, 'tournament_started', {
+          tournamentId,
+          tournamentName: tournament.name
+        });
+      }
+      if (updates.lifecycle === "ended") {
+        analyticsUtil.recordEvent(guildId, "tournament_ended", {});
+        logActivity(guildId, 'tournament_ended', {
+          tournamentId,
+          tournamentName: tournament.name
+        });
+      }
   try {
     if (prevLifecycle !== updates.lifecycle) {
       if (updates.lifecycle === "started") analyticsUtil.recordEvent(guildId, "tournament_started", {});
@@ -250,7 +267,12 @@ export function addPlayerToTournament(guildId, tournamentId, userId) {
   if (!tournament) return false;
   // Support legacy string entries and new object entries
   if (tournament.players.some(p => (typeof p === 'string' ? p === userId : p && p.userId === userId))) return false;
-
+  logActivity(guildId, 'player_joined', {
+      tournamentId,
+      tournamentName: tournament.name,
+      userId
+    });
+  
   if (tournament.maxSlots && tournament.players.length >= tournament.maxSlots) {
     return false; // Tournament full
   }
@@ -278,7 +300,12 @@ export function addPlayerToTournament(guildId, tournamentId, userId) {
  */
 export function removePlayerFromTournament(guildId, tournamentId, userId) {
   const data = loadGuild(guildId);
-  const tournament = data.tournaments?.[tournamentId];
+  co  logActivity(guildId, 'player_left', {
+        tournamentId,
+        tournamentName: tournament.name,
+        userId
+      });
+    nst tournament = data.tournaments?.[tournamentId];
 
   if (!tournament) return false;
 
