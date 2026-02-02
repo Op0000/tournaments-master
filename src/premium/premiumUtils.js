@@ -14,7 +14,11 @@ import { PLANS, getPlanConfig } from "./plans.js";
 export function initializePremium(guildId) {
   const guild = loadGuild(guildId);
 
-  if (!guild.premium) {
+  // Initialize if premium doesn't exist OR if it's missing the required plan field
+  if (!guild.premium || guild.premium.plan === undefined || guild.premium.plan === null) {
+    // Preserve any existing customization data
+    const existingCustomization = guild.premium?.customization || {};
+    
     guild.premium = {
       plan: PLANS.FREE,
       since: null,
@@ -22,10 +26,10 @@ export function initializePremium(guildId) {
       billingCycle: "monthly", // monthly or weekly
       autoRenew: true,
       customization: {
-        embedColor: null, // Use plan default
-        footerText: null,
-        bannerUrl: null,
-        customEmoji: {}
+        embedColor: existingCustomization.embedColor || null,
+        footerText: existingCustomization.footerText || null,
+        bannerUrl: existingCustomization.bannerUrl || null,
+        customEmoji: existingCustomization.customEmoji || {}
       },
       limits: {},
       usageTracking: {
@@ -59,7 +63,14 @@ export function initializePremium(guildId) {
  */
 export function getPremiumStatus(guildId) {
   const guild = loadGuild(guildId);
-  const premium = guild.premium || initializePremium(guildId);
+  
+  // Ensure premium data exists and has required fields
+  // If premium doesn't exist or is missing the plan field, initialize it
+  let premium = guild.premium;
+  if (!premium || premium.plan === undefined || premium.plan === null) {
+    premium = initializePremium(guildId);
+  }
+  
   const planConfig = getPlanConfig(premium.plan);
 
   const now = new Date();
@@ -126,6 +137,13 @@ export function setPremiumPlan(guildId, planType, options = {}) {
  */
 export function hasFeature(guildId, featureName) {
   const status = getPremiumStatus(guildId);
+  
+  // If premium plan is expired, use free plan features
+  if (!status.isActive && status.plan !== PLANS.FREE) {
+    const freeConfig = getPlanConfig(PLANS.FREE);
+    return (freeConfig.features || {})[featureName] === true;
+  }
+  
   const features = status.config.features || {};
   return features[featureName] === true;
 }
@@ -139,7 +157,14 @@ export function hasFeature(guildId, featureName) {
  */
 export function checkLimit(guildId, limitName, currentUsage = null) {
   const status = getPremiumStatus(guildId);
-  const limit = status.config.limits[limitName];
+  
+  // If premium plan is expired, use free plan limits
+  let config = status.config;
+  if (!status.isActive && status.plan !== PLANS.FREE) {
+    config = getPlanConfig(PLANS.FREE);
+  }
+  
+  const limit = config.limits[limitName];
 
   if (limit === null || limit === undefined) {
     return { allowed: true, limit: null, usage: currentUsage || 0, message: "No limit" };
@@ -334,6 +359,13 @@ export function enableAnalytics(guildId) {
  */
 export function getSupportTier(guildId) {
   const status = getPremiumStatus(guildId);
+  
+  // If premium plan is expired, use free plan support tier
+  if (!status.isActive && status.plan !== PLANS.FREE) {
+    const freeConfig = getPlanConfig(PLANS.FREE);
+    return freeConfig.support || { community: true };
+  }
+  
   return status.config.support || { community: true };
 }
 
@@ -345,6 +377,13 @@ export function getSupportTier(guildId) {
  */
 export function canUseAutomation(guildId, automationName) {
   const status = getPremiumStatus(guildId);
+  
+  // If premium plan is expired, use free plan automations
+  if (!status.isActive && status.plan !== PLANS.FREE) {
+    const freeConfig = getPlanConfig(PLANS.FREE);
+    return (freeConfig.automation || {})[automationName] === true;
+  }
+  
   const automations = status.config.automation || {};
   return automations[automationName] === true;
 }

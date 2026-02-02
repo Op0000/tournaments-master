@@ -45,6 +45,7 @@ import {
   sendTournamentAnnouncement
 } from '../utils/tournamentChannel.js';
 import { getPremiumStatus, hasFeature } from '../premium/premiumUtils.js';
+import { getPlanConfig, PLANS } from '../premium/plans.js';
 import { getAnalyticsReport, exportAnalyticsCSV, exportAnalyticsJSON, getAdvancedReport } from '../premium/analytics.js';
 import analyticsUtil from '../utils/analytics.js';
 import { logPremiumEvent } from '../premium/premiumUtils.js';
@@ -313,7 +314,23 @@ app.get('/api/premium/status', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
     const status = getPremiumStatus(guildId);
-    res.json({ status });
+    
+    // If plan is expired, return free plan config for the UI
+    let effectiveConfig = status.config;
+    if (!status.isActive && status.plan !== PLANS.FREE) {
+      effectiveConfig = getPlanConfig(PLANS.FREE);
+    }
+    
+    // Return status with effective config (respects expiration)
+    res.json({ 
+      status: {
+        ...status,
+        config: effectiveConfig,
+        // Also include original plan info for reference
+        originalPlan: status.plan,
+        effectivePlan: status.isActive ? status.plan : PLANS.FREE
+      }
+    });
   } catch (err) {
     res.status(500).json({ error: 'Failed to get premium status' });
   }
@@ -324,10 +341,18 @@ app.get('/api/premium/plan', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
     const status = getPremiumStatus(guildId);
-    const planConfig = status.config;
+    
+    // Use free plan config if premium has expired
+    let planConfig = status.config;
+    let effectivePlan = status.plan;
+    if (!status.isActive && status.plan !== PLANS.FREE) {
+      planConfig = getPlanConfig(PLANS.FREE);
+      effectivePlan = PLANS.FREE;
+    }
     
     res.json({
-      plan: status.plan,
+      plan: effectivePlan,
+      originalPlan: status.plan,
       displayName: planConfig.displayName,
       color: planConfig.color,
       isActive: status.isActive,
