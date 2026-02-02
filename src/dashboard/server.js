@@ -140,12 +140,12 @@ app.get('/', (_, res) => {
 
 app.get('/dashboard', (_, res) => {
   res.set('Cache-Control', 'no-store');
-  res.sendFile(path.join(__dirname, 'views', 'dashboard-refactored.html'));
+  res.sendFile(path.join(__dirname, 'views', 'dashboard-enhanced.html'));
 });
 
 app.get('/dashboard.html', (_, res) => {
   res.set('Cache-Control', 'no-store');
-  res.sendFile(path.join(__dirname, 'views', 'dashboard-refactored.html'));
+  res.sendFile(path.join(__dirname, 'views', 'dashboard-enhanced.html'));
 });
 
 app.get('/api/status', (_, res) => {
@@ -1083,6 +1083,224 @@ app.post('/api/webhooks/:webhookId/logs/clear', requireAuth, requireGuildAccess,
     res.json({ success: true, cleared });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+/* -------------------- */
+/* ONBOARDING          */
+/* -------------------- */
+import { 
+  getOnboardingStatus, 
+  completeOnboardingStep, 
+  dismissOnboarding, 
+  shouldShowOnboarding 
+} from '../storage/onboarding.js';
+
+app.get('/api/onboarding', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const status = getOnboardingStatus(guildId);
+    const shouldShow = shouldShowOnboarding(guildId);
+    res.json({ status, shouldShow });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to get onboarding status' });
+  }
+});
+
+app.post('/api/onboarding/step', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { step } = req.body;
+  
+  if (!step) {
+    return res.status(400).json({ error: 'Step is required' });
+  }
+
+  try {
+    completeOnboardingStep(guildId, step);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to complete step' });
+  }
+});
+
+app.post('/api/onboarding/dismiss', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  
+  try {
+    dismissOnboarding(guildId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to dismiss onboarding' });
+  }
+});
+
+/* -------------------- */
+/* ACTIVITY LOG        */
+/* -------------------- */
+import { logActivity, getActivityLog, clearActivityLog } from '../storage/activityLog.js';
+
+app.get('/api/activity', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const limit = Math.min(parseInt(req.query.limit || '50'), 100);
+  
+  try {
+    const log = getActivityLog(guildId, limit);
+    res.json({ log, total: log.length });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to get activity log' });
+  }
+});
+
+app.delete('/api/activity', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  
+  try {
+    clearActivityLog(guildId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to clear activity log' });
+  }
+});
+
+/* -------------------- */
+/* UNIFIED ANALYTICS   */
+/* -------------------- */
+import { getVerifiedUsersCount } from '../storage/verifiedUsers.js';
+
+app.get('/api/dashboard/overview', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  
+  try {
+    const guildData = loadGuild(guildId);
+    const tournaments = Object.values(guildData.tournaments || {});
+    
+    // Calculate metrics
+    const totalTournaments = tournaments.length;
+    const activeTournaments = tournaments.filter(t => t.lifecycle === 'open' || t.lifecycle === 'started').length;
+    const completedTournaments = tournaments.filter(t => t.lifecycle === 'ended').length;
+    
+    // Get unique players across all tournaments
+    const allPlayers = new Set();
+    tournaments.forEach(t => {
+      (t.players || []).forEach(p => {
+        const userId = typeof p === 'string' ? p : p?.userId;
+        if (userId) allPlayers.add(userId);
+      });
+    });
+    
+    const totalPlayers = allPlayers.size;
+    
+    // Get verified users count (best effort)
+    let verifiedUsersCount = 0;
+    try {
+      verifiedUsersCount = getVerifiedUsersCount();
+    } catch (e) {
+      console.error('Failed to get verified users count:', e);
+    }
+    
+    // Get recent activity
+    const recentActivity = getActivityLog(guildId, 10);
+    
+    // Get premium status and usage
+    const premiumStatus = getPremiumStatus(guildId);
+    const effectiveConfig = getEffectiveConfig(premiumStatus);
+    
+    res.json({
+      metrics: {
+        totalTournaments,
+        activeTournaments,
+        completedTournaments,
+        totalPlayers,
+        verifiedUsers: verifiedUsersCount
+      },
+      recentActivity,
+      premium: {
+        plan: premiumStatus.isActive ? premiumStatus.plan : 'free',
+        isActive: premiumStatus.isActive,
+        limits: effectiveConfig.limits,
+        usage: guildData.premium?.usageTracking?.activeUsageData || {}
+      }
+    });
+  } catch (err) {
+    console.error('Dashboard overview error:', err);
+    res.status(500).json({ error: 'Failed to get dashboard overview' });
+  }
+});
+
+/* -------------------- */
+/* TOURNAMENT CONTROL  */
+/* -------------------- */
+app.get('/api/tournaments/:id/players', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const client = app.get('discordClient');
+  
+  try {
+    const tournament = getTournament(guildId, id);
+    if (!tournament) {
+      return res.status(404).json({ error: 'Tournament not found' });
+    }
+    
+    const guild = client?.guilds.cache.get(guildId);
+    const enrichedPlayers = [];
+    
+    for (const player of tournament.players || []) {
+      const userId = typeof player === 'string' ? player : player?.userId;
+      if (!userId) continue;
+      
+      let username = userId;
+      let avatar = null;
+      let joinedAt = typeof player === 'object' ? player.joinedAt : null;
+      
+      // Try to fetch user info
+      if (guild) {
+        try {
+          const member = await guild.members.fetch(userId).catch(() => null);
+          if (member) {
+            username = member.user.username || member.user.tag;
+            avatar = member.user.displayAvatarURL({ size: 64 });
+          }
+        } catch (e) {
+          // Ignore
+        }
+      }
+      
+      enrichedPlayers.push({
+        userId,
+        username,
+        avatar,
+        joinedAt: joinedAt || tournament.createdAt
+      });
+    }
+    
+    res.json({ players: enrichedPlayers, total: enrichedPlayers.length });
+  } catch (err) {
+    console.error('Failed to get tournament players:', err);
+    res.status(500).json({ error: 'Failed to get players' });
+  }
+});
+
+app.delete('/api/tournaments/:id/players/:playerId', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id, playerId } = req.params;
+  
+  try {
+    const success = removePlayerFromTournament(guildId, id, playerId);
+    
+    if (success) {
+      // Log activity
+      const tournament = getTournament(guildId, id);
+      logActivity(guildId, 'player_removed', {
+        tournamentId: id,
+        tournamentName: tournament?.name || id,
+        userId: playerId,
+        removedBy: req.session.user.id
+      });
+    }
+    
+    res.json({ success });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to remove player' });
   }
 });
 
