@@ -47,6 +47,15 @@ import {
 import { getPremiumStatus, hasFeature, getEffectiveConfig } from '../premium/premiumUtils.js';
 import { getPlanConfig, PLANS } from '../premium/plans.js';
 import { getAnalyticsReport, exportAnalyticsCSV, exportAnalyticsJSON, getAdvancedReport } from '../premium/analytics.js';
+import { 
+  requireFeature, 
+  checkFeatureAccess, 
+  validateTournamentData, 
+  validateCustomizationData,
+  getFeatureAvailability,
+  auditFeatureAccess,
+  sanitizeAutomationConfig
+} from './premiumEnforcement.js';
 import analyticsUtil from '../utils/analytics.js';
 import { logPremiumEvent } from '../premium/premiumUtils.js';
 import { archiveTournament, getArchivedTournaments } from '../storage/guildStore.js';
@@ -140,12 +149,12 @@ app.get('/', (_, res) => {
 
 app.get('/dashboard', (_, res) => {
   res.set('Cache-Control', 'no-store');
-  res.sendFile(path.join(__dirname, 'views', 'dashboard-enhanced.html'));
+  res.sendFile(path.join(__dirname, 'views', 'dashboard.html'));
 });
 
 app.get('/dashboard.html', (_, res) => {
   res.set('Cache-Control', 'no-store');
-  res.sendFile(path.join(__dirname, 'views', 'dashboard-enhanced.html'));
+  res.sendFile(path.join(__dirname, 'views', 'dashboard.html'));
 });
 
 app.get('/api/status', (_, res) => {
@@ -276,6 +285,20 @@ app.get('/api/debug/premium', requireAuth, requireGuildAccess, (req, res) => {
 });
 
 /* -------------------- */
+/* FEATURE AVAILABILITY */
+/* -------------------- */
+// Get feature availability for UI layer control
+app.get('/api/features/availability', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const availability = getFeatureAvailability(guildId);
+    res.json(availability);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to get feature availability' });
+  }
+});
+
+/* -------------------- */
 /* GUILD DATA          */
 /* -------------------- */
 app.get('/api/guild', requireAuth, requireGuildAccess, (req, res) => {
@@ -370,10 +393,22 @@ app.get('/api/customization', requireAuth, requireGuildAccess, (req, res) => {
 });
 
 // Set customization (json fields)
-app.post('/api/customization', requireAuth, requireGuildAccess, (req, res) => {
+app.post('/api/customization', requireAuth, requireGuildAccess, auditFeatureAccess('customBranding'), (req, res) => {
   const { guild: guildId } = req.query;
   try {
-    const updated = branding.validateAndSetCustomization(guildId, req.body || {});
+    // Layer 2 & 3: Validate and sanitize customization data based on plan
+    const validation = validateCustomizationData(guildId, req.body || {});
+    
+    if (!validation.valid) {
+      return res.status(403).json({ 
+        error: 'Customization not allowed on current plan',
+        details: validation.errors,
+        currentPlan: getPremiumStatus(guildId).plan
+      });
+    }
+    
+    // Use sanitized data to ensure premium-only fields are not saved
+    const updated = branding.validateAndSetCustomization(guildId, validation.sanitizedData);
     logPremiumEvent(guildId, 'customization_updated', { by: req.session.user.id });
     res.json({ success: true, customization: updated });
   } catch (err) {
@@ -382,9 +417,33 @@ app.post('/api/customization', requireAuth, requireGuildAccess, (req, res) => {
 });
 
 // Upload image (banner or logo)
-app.post('/api/customization/upload', requireAuth, requireGuildAccess, upload.single('file'), async (req, res) => {
+app.post('/api/customization/upload', requireAuth, requireGuildAccess, auditFeatureAccess('customBranding'), upload.single('file'), async (req, res) => {
   const { guild: guildId, type } = req.query; // type=banner|logo|emoji
   if (!type || !['banner', 'logo', 'emoji'].includes(type)) return res.status(400).json({ error: 'Invalid type' });
+  
+  try {
+    // Layer 2: API Validation - Check feature access based on upload type
+    if (type === 'banner' || type === 'logo') {
+      const access = checkFeatureAccess(guildId, 'customBranding');
+      if (!access.allowed) {
+        return res.status(403).json({ 
+          error: access.message,
+          currentPlan: access.currentPlan,
+          requiredPlans: access.requiredPlans
+        });
+      }
+    }
+    
+    if (type === 'emoji') {
+      const access = checkFeatureAccess(guildId, 'customEmojis');
+      if (!access.allowed) {
+        return res.status(403).json({ 
+          error: access.message,
+          currentPlan: access.currentPlan,
+          requiredPlans: access.requiredPlans
+        });
+      }
+    }
 
   try {
     if (!req.file) return res.status(400).json({ error: 'Missing file' });
@@ -428,7 +487,7 @@ app.post('/api/customization/upload', requireAuth, requireGuildAccess, upload.si
 });
 
 // Premium: Export analytics (csv or excel)
-app.get('/api/premium/export', requireAuth, requireGuildAccess, (req, res) => {
+app.get('/api/premium/export', requireAuth, requireGuildAccess, auditFeatureAccess('csvExport'), (req, res) => {
   const { guild: guildId, type = 'csv', report = 'tournaments' } = req.query;
   try {
     // Get premium status to check features
@@ -437,9 +496,28 @@ app.get('/api/premium/export', requireAuth, requireGuildAccess, (req, res) => {
     
     console.log(`[Analytics Export] Guild ${guildId} - Plan: ${plan}, Type: ${type}, Report: ${report}`);
     
-    // Check feature availability based on plan
-    if ((type === 'csv' || type === 'excel') && !['pro', 'elite'].includes(plan)) {
-      return res.status(403).json({ error: 'Analytics export requires Pro or Elite plan', currentPlan: plan });
+    // Layer 2: API Validation - Check feature availability based on plan
+    if (type === 'csv' || type === 'excel') {
+      const access = checkFeatureAccess(guildId, 'csvExport');
+      if (!access.allowed) {
+        return res.status(403).json({ 
+          error: access.message,
+          currentPlan: access.currentPlan,
+          requiredPlans: access.requiredPlans
+        });
+      }
+    }
+    
+    // Layer 2: JSON Export requires Elite only
+    if (type === 'json') {
+      const access = checkFeatureAccess(guildId, 'jsonExport');
+      if (!access.allowed) {
+        return res.status(403).json({ 
+          error: access.message,
+          currentPlan: access.currentPlan,
+          requiredPlans: access.requiredPlans
+        });
+      }
     }
 
     // Generate export data based on type
@@ -479,10 +557,6 @@ app.get('/api/premium/export', requireAuth, requireGuildAccess, (req, res) => {
     }
 
     if (type === 'json') {
-      if (plan !== 'elite') {
-        return res.status(403).json({ error: 'JSON Export requires Elite plan', currentPlan: plan });
-      }
-      
       const json = exportAnalyticsJSON(guildId);
       res.setHeader('Content-Type', 'application/json');
       res.setHeader('Content-Disposition', `attachment; filename="analytics-${guildId}-${Date.now()}.json"`);
@@ -507,12 +581,17 @@ app.get('/api/premium/export', requireAuth, requireGuildAccess, (req, res) => {
 });
 
 // Premium: Get analytics report
-app.get('/api/analytics/report', requireAuth, requireGuildAccess, (req, res) => {
+app.get('/api/analytics/report', requireAuth, requireGuildAccess, auditFeatureAccess('basicAnalytics'), (req, res) => {
   const { guild: guildId, period = '7d' } = req.query;
   try {
-    // Check if analytics is available
-    if (!hasFeature(guildId, 'basicAnalytics')) {
-      return res.status(403).json({ error: 'Analytics requires Starter or higher plan' });
+    // Layer 2: API Validation - Check if analytics is available
+    const access = checkFeatureAccess(guildId, 'basicAnalytics');
+    if (!access.allowed) {
+      return res.status(403).json({ 
+        error: access.message,
+        currentPlan: access.currentPlan,
+        requiredPlans: access.requiredPlans
+      });
     }
 
     const report = getAnalyticsReport(guildId, period);
@@ -523,12 +602,17 @@ app.get('/api/analytics/report', requireAuth, requireGuildAccess, (req, res) => 
 });
 
 // Premium: Advanced report (Pro/Elite)
-app.get('/api/analytics/advanced', requireAuth, requireGuildAccess, (req, res) => {
+app.get('/api/analytics/advanced', requireAuth, requireGuildAccess, auditFeatureAccess('advancedReports'), (req, res) => {
   const { guild: guildId } = req.query;
   try {
-    // Check if advanced analytics is available
-    if (!hasFeature(guildId, 'advancedReports')) {
-      return res.status(403).json({ error: 'Advanced reports require Pro or Elite plan' });
+    // Layer 2: API Validation - Check if advanced analytics is available
+    const access = checkFeatureAccess(guildId, 'advancedReports');
+    if (!access.allowed) {
+      return res.status(403).json({ 
+        error: access.message,
+        currentPlan: access.currentPlan,
+        requiredPlans: access.requiredPlans
+      });
     }
 
     const report = getAdvancedReport(guildId);
@@ -539,12 +623,17 @@ app.get('/api/analytics/advanced', requireAuth, requireGuildAccess, (req, res) =
 });
 
 // Archives: list and archive a tournament
-app.get('/api/archives', requireAuth, requireGuildAccess, (req, res) => {
+app.get('/api/archives', requireAuth, requireGuildAccess, auditFeatureAccess('tournamentHistory'), (req, res) => {
   const { guild: guildId } = req.query;
   try {
-    // Tournament history is a Starter+ feature
-    if (!hasFeature(guildId, 'tournamentHistory')) {
-      return res.status(403).json({ error: 'Tournament history requires Starter or higher plan' });
+    // Layer 2: API Validation - Tournament history is a Starter+ feature
+    const access = checkFeatureAccess(guildId, 'tournamentHistory');
+    if (!access.allowed) {
+      return res.status(403).json({ 
+        error: access.message,
+        currentPlan: access.currentPlan,
+        requiredPlans: access.requiredPlans
+      });
     }
 
     const archives = getArchivedTournaments(guildId);
@@ -617,27 +706,18 @@ app.post('/api/tournaments', requireAuth, requireGuildAccess, async (req, res) =
     console.error('Limit check error:', err);
   }
 
-  // Check public listing permission
-  if (req.body?.publicListing === true && !hasFeature(guildId, 'publicListings')) {
-    return res.status(400).json({ error: 'Public listings require Pro or Elite plan' });
+  // Layer 2 & 3: Validate and sanitize tournament data
+  const validation = validateTournamentData(guildId, req.body);
+  if (!validation.valid) {
+    return res.status(403).json({ 
+      error: 'Tournament configuration not allowed on current plan',
+      details: validation.errors,
+      currentPlan: validation.plan
+    });
   }
-
-  // Check banner permission
-  if (req.body?.bannerUrl && !hasFeature(guildId, 'customBranding')) {
-    return res.status(400).json({ error: 'Custom banners require Pro or Elite plan' });
-  }
-
-  // Check automation permissions
-  if (req.body?.automation) {
-    const { canUseAutomation } = await import('../premium/premiumUtils.js');
-    if (req.body.automation.enabled || req.body.automation.startAt) {
-      if (!canUseAutomation(guildId, 'autoStartTournaments') && !canUseAutomation(guildId, 'autoEndTournaments')) {
-        return res.status(400).json({ error: 'Automation requires an eligible premium plan' });
-      }
-    }
-  }
-
-  const t = createTournament(guildId, req.body);
+  
+  // Use sanitized data to create tournament
+  const t = createTournament(guildId, validation.sanitizedData);
   if (!t) return res.status(400).json({ error: "Tournament already exists or invalid data" });
   
   // Log activity
@@ -661,10 +741,21 @@ app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, r
     return res.status(404).json({ error: "Tournament not found" });
   }
 
+  // Layer 2 & 3: Validate and sanitize tournament update data
+  const validation = validateTournamentData(guildId, req.body);
+  if (!validation.valid) {
+    return res.status(403).json({ 
+      error: 'Tournament configuration not allowed on current plan',
+      details: validation.errors,
+      currentPlan: validation.plan
+    });
+  }
+
   // Handle automation scheduling quota and premium gates
   try {
-    if (req.body?.automation) {
-      const { automation } = req.body;
+    const sanitizedData = validation.sanitizedData;
+    if (sanitizedData?.automation) {
+      const { automation } = sanitizedData;
 
       // If attempting to set a startAt where none existed, check scheduled limits
       if (automation.startAt && !(existing?.automation?.startAt)) {
@@ -674,24 +765,6 @@ app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, r
           return res.status(400).json({ error: limitCheck.message });
         }
       }
-
-      // If toggling automation enabled=true and guild lacks automation features, reject
-      if (automation.enabled) {
-        const { canUseAutomation } = await import('../premium/premiumUtils.js');
-        if (!canUseAutomation(guildId, 'autoStartTournaments') && !canUseAutomation(guildId, 'autoEndTournaments')) {
-          return res.status(400).json({ error: 'Automation requires an eligible premium plan' });
-        }
-      }
-    }
-
-    // Check if setting public listing when not available
-    if (req.body?.publicListing === true && !hasFeature(guildId, 'publicListings')) {
-      return res.status(400).json({ error: 'Public listings require Pro or Elite plan' });
-    }
-
-    // Check banner permission
-    if (req.body?.bannerUrl && !hasFeature(guildId, 'customBranding')) {
-      return res.status(400).json({ error: 'Custom banners require Pro or Elite plan' });
     }
   } catch (err) {
     console.error('Validation error:', err);
@@ -699,18 +772,19 @@ app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, r
 
   // Track changed fields for activity log
   const changedFields = [];
-  if (req.body.name && req.body.name !== existing.name) changedFields.push('name');
-  if (req.body.description !== undefined && req.body.description !== existing.description) changedFields.push('description');
-  if (req.body.maxSlots !== undefined && req.body.maxSlots !== existing.maxSlots) changedFields.push('maxSlots');
-  if (req.body.prize !== undefined && req.body.prize !== existing.prize) changedFields.push('prize');
-  if (req.body.bannerUrl !== undefined && req.body.bannerUrl !== existing.bannerUrl) changedFields.push('bannerUrl');
-  if (req.body.rules !== undefined) changedFields.push('rules');
-  if (req.body.groups !== undefined && req.body.groups !== existing.groups) changedFields.push('groups');
-  if (req.body.publicListing !== undefined && req.body.publicListing !== existing.publicListing) changedFields.push('publicListing');
-  if (req.body.automation) changedFields.push('automation');
-  if (req.body.lifecycle && req.body.lifecycle !== existing.lifecycle) changedFields.push('lifecycle');
+  const sanitizedBody = validation.sanitizedData;
+  if (sanitizedBody.name && sanitizedBody.name !== existing.name) changedFields.push('name');
+  if (sanitizedBody.description !== undefined && sanitizedBody.description !== existing.description) changedFields.push('description');
+  if (sanitizedBody.maxSlots !== undefined && sanitizedBody.maxSlots !== existing.maxSlots) changedFields.push('maxSlots');
+  if (sanitizedBody.prize !== undefined && sanitizedBody.prize !== existing.prize) changedFields.push('prize');
+  if (sanitizedBody.bannerUrl !== undefined && sanitizedBody.bannerUrl !== existing.bannerUrl) changedFields.push('bannerUrl');
+  if (sanitizedBody.rules !== undefined) changedFields.push('rules');
+  if (sanitizedBody.groups !== undefined && sanitizedBody.groups !== existing.groups) changedFields.push('groups');
+  if (sanitizedBody.publicListing !== undefined && sanitizedBody.publicListing !== existing.publicListing) changedFields.push('publicListing');
+  if (sanitizedBody.automation) changedFields.push('automation');
+  if (sanitizedBody.lifecycle && sanitizedBody.lifecycle !== existing.lifecycle) changedFields.push('lifecycle');
 
-  const t = updateTournament(guildId, id, req.body);
+  const t = updateTournament(guildId, id, sanitizedBody);
   if (!t) return res.status(404).json({ error: "Tournament not found" });
 
   // Adjust scheduled usage tracking when startAt is added/removed by dashboard
@@ -950,12 +1024,17 @@ app.post('/api/tournaments/:id/players', requireAuth, requireGuildAccess, (req, 
 });
 
 // Public listings (Pro/Elite only) - returns tournaments with publicListing=true for a guild
-app.get('/api/public/listings', (req, res) => {
+app.get('/api/public/listings', auditFeatureAccess('publicListings'), (req, res) => {
   const { guild: guildId } = req.query;
   try {
-    // Require Pro+ for public listings
-    if (!hasFeature(guildId, 'publicListings')) {
-      return res.status(403).json({ error: 'Public listings require Pro or Elite plan' });
+    // Layer 2: API Validation - Require Pro+ for public listings
+    const access = checkFeatureAccess(guildId, 'publicListings');
+    if (!access.allowed) {
+      return res.status(403).json({ 
+        error: access.message,
+        currentPlan: access.currentPlan,
+        requiredPlans: access.requiredPlans
+      });
     }
 
     const tournaments = getTournaments(guildId).filter(t => t.publicListing === true && !t.archived);
@@ -1018,11 +1097,13 @@ app.post('/api/tournaments/:id/share-pass', requireAuth, requireGuildAccess, asy
 /* -------------------- */
 
 // Get all webhooks for guild
-app.get('/api/webhooks', requireAuth, requireGuildAccess, (req, res) => {
+app.get('/api/webhooks', requireAuth, requireGuildAccess, auditFeatureAccess('webhookIntegrations'), (req, res) => {
   const { guild: guildId } = req.query;
 
-  if (!hasFeature(guildId, 'webhookIntegrations')) {
-    return res.json({ webhooks: [], stats: {}, hasFeature: false });
+  // Layer 2: API Validation - Check feature access
+  const access = checkFeatureAccess(guildId, 'webhookIntegrations');
+  if (!access.allowed) {
+    return res.json({ webhooks: [], stats: {}, hasFeature: false, error: access.message });
   }
 
   try {
@@ -1036,12 +1117,18 @@ app.get('/api/webhooks', requireAuth, requireGuildAccess, (req, res) => {
 });
 
 // Create a new webhook
-app.post('/api/webhooks', requireAuth, requireGuildAccess, (req, res) => {
+app.post('/api/webhooks', requireAuth, requireGuildAccess, auditFeatureAccess('webhookIntegrations'), (req, res) => {
   const { guild: guildId } = req.query;
   const { url, events } = req.body;
 
-  if (!hasFeature(guildId, 'webhookIntegrations')) {
-    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  // Layer 2: API Validation - Check feature access
+  const access = checkFeatureAccess(guildId, 'webhookIntegrations');
+  if (!access.allowed) {
+    return res.status(403).json({ 
+      error: access.message,
+      currentPlan: access.currentPlan,
+      requiredPlans: access.requiredPlans
+    });
   }
 
   if (!url || !events) {
@@ -1275,11 +1362,21 @@ app.post('/api/onboarding/dismiss', requireAuth, requireGuildAccess, (req, res) 
 /* -------------------- */
 import { logActivity, getActivityLog, clearActivityLog } from '../storage/activityLog.js';
 
-app.get('/api/activity', requireAuth, requireGuildAccess, (req, res) => {
+app.get('/api/activity', requireAuth, requireGuildAccess, auditFeatureAccess('activityLog'), (req, res) => {
   const { guild: guildId } = req.query;
   const limit = Math.min(parseInt(req.query.limit || '50'), 100);
   
   try {
+    // Layer 2: API Validation - Activity log requires Starter+ plan
+    const access = checkFeatureAccess(guildId, 'activityLog');
+    if (!access.allowed) {
+      return res.status(403).json({ 
+        error: access.message,
+        currentPlan: access.currentPlan,
+        requiredPlans: access.requiredPlans
+      });
+    }
+    
     const log = getActivityLog(guildId, limit);
     res.json({ log, total: log.length });
   } catch (err) {
@@ -1287,10 +1384,20 @@ app.get('/api/activity', requireAuth, requireGuildAccess, (req, res) => {
   }
 });
 
-app.delete('/api/activity', requireAuth, requireGuildAccess, (req, res) => {
+app.delete('/api/activity', requireAuth, requireGuildAccess, auditFeatureAccess('activityLog'), (req, res) => {
   const { guild: guildId } = req.query;
   
   try {
+    // Layer 2: API Validation - Activity log requires Starter+ plan
+    const access = checkFeatureAccess(guildId, 'activityLog');
+    if (!access.allowed) {
+      return res.status(403).json({ 
+        error: access.message,
+        currentPlan: access.currentPlan,
+        requiredPlans: access.requiredPlans
+      });
+    }
+    
     clearActivityLog(guildId);
     res.json({ success: true });
   } catch (err) {

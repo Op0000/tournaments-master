@@ -531,7 +531,8 @@
             <option value="7d" selected>Last 7 Days</option>
             <option value="30d">Last 30 Days</option>
           </param>
-          <button class="btn btn-secondary" onclick="exportAnalytics('csv')">Export CSV</button>
+          <button class="btn btn-secondary" onclick="exportAnalytics('csv')" id="csvExportBtn">Export CSV</button>
+          <button class="btn btn-secondary" onclick="exportAnalytics('json')" id="jsonExportBtn" style="display: none;">Export JSON</button>
         </div>
       </div>
       
@@ -1457,6 +1458,17 @@
 
     async function loadGuildData() {
       if (!currentGuildId) return;
+      
+      // Initialize premium enforcement for this guild
+      try {
+        if (window.premiumUI && window.premiumUI.initialize) {
+          await window.premiumUI.initialize(currentGuildId);
+          console.log('[Dashboard] Premium enforcement initialized for guild:', currentGuildId);
+        }
+      } catch (err) {
+        console.error('[Dashboard] Failed to initialize premium enforcement:', err);
+      }
+      
       try {
         const res = await fetch(`/api/guild?guild=${currentGuildId}`);
         if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
@@ -2101,6 +2113,10 @@
     }
 
   </script>
+  
+  <!-- Premium UI Enforcement -->
+  <script src="/views/premium-ui-enforcement.js"></script>
+  
     <!-- Ad Script Footer -->
     <div class="footer-ad-container" style="margin-top: 2rem; text-align: center; opacity: 0.8;">
         <script type="text/javascript">
