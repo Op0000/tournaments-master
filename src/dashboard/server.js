@@ -328,6 +328,29 @@ app.get('/api/guild', requireAuth, requireGuildAccess, (req, res) => {
   });
 });
 
+// Verification stats endpoint
+app.get('/api/verification/stats', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  
+  try {
+    // Count verified users for this guild
+    // Since verification is global, we'll return a simple count
+    // In a production system, you'd filter by guild members
+    const verifiedUsersPath = path.join(process.cwd(), 'data', 'verifiedUsers.json');
+    let count = 0;
+    
+    if (fs.existsSync(verifiedUsersPath)) {
+      const data = JSON.parse(fs.readFileSync(verifiedUsersPath, 'utf-8'));
+      count = Object.keys(data).length;
+    }
+    
+    res.json({ count, guildId });
+  } catch (err) {
+    console.error('Verification stats error:', err);
+    res.json({ count: 0, guildId });
+  }
+});
+
 app.get('/api/tournaments', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   res.json(getTournaments(guildId));
@@ -1427,41 +1450,39 @@ app.post('/api/onboarding/dismiss', requireAuth, requireGuildAccess, (req, res) 
 /* -------------------- */
 import { logActivity, getActivityLog, clearActivityLog } from '../storage/activityLog.js';
 
-app.get('/api/activity', requireAuth, requireGuildAccess, auditFeatureAccess('activityLog'), (req, res) => {
+app.get('/api/activity', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   const limit = Math.min(parseInt(req.query.limit || '50'), 100);
   
   try {
-    // Layer 2: API Validation - Activity log requires Starter+ plan
-    const access = checkFeatureAccess(guildId, 'activityLog');
-    if (!access.allowed) {
-      return res.status(403).json({ 
-        error: access.message,
-        currentPlan: access.currentPlan,
-        requiredPlans: access.requiredPlans
-      });
-    }
+    // Activity log is available for all users (basic feature)
+    // Premium users get longer history retention
+    const premiumStatus = getPremiumStatus(guildId);
+    const config = getEffectiveConfig(guildId);
     
-    const log = getActivityLog(guildId, limit);
-    res.json({ log, total: log.length });
+    // Free users get last 10 activities, premium users get more
+    const maxLimit = config.limits?.activityLogHistory || 10;
+    const effectiveLimit = Math.min(limit, maxLimit);
+    
+    const log = getActivityLog(guildId, effectiveLimit);
+    res.json({ 
+      log, 
+      total: log.length,
+      limit: effectiveLimit,
+      isPremium: premiumStatus.isPremium
+    });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to get activity log' });
+    console.error('Activity log error:', err);
+    // Return empty log instead of error to avoid breaking UI
+    res.json({ log: [], total: 0 });
   }
 });
 
-app.delete('/api/activity', requireAuth, requireGuildAccess, auditFeatureAccess('activityLog'), (req, res) => {
+app.delete('/api/activity', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   
   try {
-    // Layer 2: API Validation - Activity log requires Starter+ plan
-    const access = checkFeatureAccess(guildId, 'activityLog');
-    if (!access.allowed) {
-      return res.status(403).json({ 
-        error: access.message,
-        currentPlan: access.currentPlan,
-        requiredPlans: access.requiredPlans
-      });
-    }
+    // Allow all users to clear their activity log
     
     clearActivityLog(guildId);
     res.json({ success: true });

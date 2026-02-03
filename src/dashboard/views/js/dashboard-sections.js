@@ -10,14 +10,27 @@ async function initTournaments() {
 }
 
 async function refreshTournaments() {
-  if (!currentGuildId) return;
+  if (!currentGuildId) {
+    console.warn('[Tournaments] No guild ID set');
+    return;
+  }
+  
+  const container = document.getElementById('tournamentsContainer');
+  if (!container) {
+    console.warn('[Tournaments] Container not found');
+    return;
+  }
+  
+  // Show loading state
+  container.innerHTML = '<div style="text-align: center; padding: 2rem;"><div class="loader"></div></div>';
+  console.log('[Tournaments] Loading for guild:', currentGuildId);
+  
   try {
     const res = await fetch(`/api/tournaments?guild=${currentGuildId}`);
-    if (!res.ok) throw new Error('Failed to load tournaments');
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
     const tournaments = await res.json();
     
-    const container = document.getElementById('tournamentsContainer');
-    if (!container) return;
+    console.log('[Tournaments] Loaded', tournaments.length, 'tournaments');
     
     if (tournaments.length === 0) {
       container.innerHTML = '<div class="card" style="text-align: center; padding: 3rem;"><p style="color: var(--text-secondary);">No tournaments yet. Create one to get started!</p></div>';
@@ -35,8 +48,9 @@ async function refreshTournaments() {
       </div>
     `).join('');
   } catch (err) {
-    console.error('Failed to load tournaments:', err);
-    showAlert('Failed to load tournaments', 'error');
+    console.error('[Tournaments] Failed to load:', err);
+    container.innerHTML = '<div class="card" style="text-align: center; padding: 3rem; color: var(--danger);"><p>Failed to load tournaments. Please refresh the page.</p></div>';
+    showAlert('Failed to load tournaments: ' + err.message, 'error');
   }
 }
 
@@ -408,13 +422,20 @@ async function initAnalytics() {
 }
 
 async function refreshAnalytics() {
-  if (!currentGuildId) return;
+  if (!currentGuildId) {
+    console.warn('[Analytics] No guild ID set');
+    return;
+  }
+  
+  console.log('[Analytics] Loading for guild:', currentGuildId);
   
   try {
     // Fetch dashboard overview which includes real-time analytics
     const overviewRes = await fetch(`/api/dashboard/overview?guild=${currentGuildId}`);
-    if (!overviewRes.ok) throw new Error('Failed to load overview');
+    if (!overviewRes.ok) throw new Error(`HTTP error! status: ${overviewRes.status}`);
     const overview = await overviewRes.json();
+    
+    console.log('[Analytics] Overview loaded:', overview.metrics);
     
     // Update main stats from real data
     document.getElementById('stat-tournaments').textContent = overview.metrics?.totalTournaments || 0;
@@ -479,8 +500,12 @@ async function refreshAnalytics() {
       }
     }
   } catch (err) {
-    console.error('Failed to load analytics:', err);
-    showAlert('Failed to load analytics', 'error');
+    console.error('[Analytics] Failed to load:', err);
+    showAlert('Failed to load analytics: ' + err.message, 'error');
+    // Set fallback values
+    if (document.getElementById('stat-tournaments')) document.getElementById('stat-tournaments').textContent = '0';
+    if (document.getElementById('stat-players')) document.getElementById('stat-players').textContent = '0';
+    if (document.getElementById('stat-verifications')) document.getElementById('stat-verifications').textContent = '0';
   }
 }
 
@@ -497,14 +522,26 @@ async function initLeaderboard() {
 }
 
 async function refreshLeaderboard() {
-  if (!currentGuildId) return;
+  if (!currentGuildId) {
+    console.warn('[Leaderboard] No guild ID set');
+    return;
+  }
+  
+  const container = document.getElementById('leaderboardContainer');
+  if (!container) {
+    console.warn('[Leaderboard] Container not found');
+    return;
+  }
+  
+  container.innerHTML = '<div style="text-align: center; padding: 2rem;"><div class="loader"></div></div>';
+  console.log('[Leaderboard] Loading for guild:', currentGuildId);
   
   try {
     const res = await fetch(`/api/leaderboard?guild=${currentGuildId}`);
-    if (!res.ok) throw new Error('Failed to load leaderboard');
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
     
     const data = await res.json();
-    const container = document.getElementById('leaderboardContainer');
+    console.log('[Leaderboard] Loaded', data.length, 'entries');
     
     if (!data || data.length === 0) {
       container.innerHTML = '<div style="text-align: center; padding: 3rem; color: var(--text-secondary);">No leaderboard data yet. Create tournaments to see player rankings!</div>';
@@ -534,8 +571,9 @@ async function refreshLeaderboard() {
       </table>
     `;
   } catch (err) {
-    console.error('Failed to load leaderboard:', err);
-    showAlert('Failed to load leaderboard', 'error');
+    console.error('[Leaderboard] Failed to load:', err);
+    container.innerHTML = '<div style="text-align: center; padding: 3rem; color: var(--danger);">Failed to load leaderboard. Please refresh the page.</div>';
+    showAlert('Failed to load leaderboard: ' + err.message, 'error');
   }
 }
 
@@ -546,14 +584,26 @@ async function initBotStatus() {
 }
 
 async function refreshBotStatus() {
-  if (!currentGuildId) return;
+  if (!currentGuildId) {
+    console.warn('[Bot Status] No guild ID set');
+    return;
+  }
+  
+  const container = document.getElementById('botStatusContainer');
+  if (!container) {
+    console.warn('[Bot Status] Container not found');
+    return;
+  }
+  
+  container.innerHTML = '<div style="text-align: center; padding: 2rem;"><div class="loader"></div></div>';
+  console.log('[Bot Status] Loading for guild:', currentGuildId);
   
   try {
     const res = await fetch(`/api/status?guild=${currentGuildId}`);
-    if (!res.ok) throw new Error('Failed to load bot status');
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
     
     const data = await res.json();
-    const container = document.getElementById('botStatusContainer');
+    console.log('[Bot Status] Loaded:', data);
     
     container.innerHTML = `
       <div class="card">
@@ -574,8 +624,9 @@ async function refreshBotStatus() {
       </div>
     `;
   } catch (err) {
-    console.error('Failed to load bot status:', err);
-    showAlert('Failed to load bot status', 'error');
+    console.error('[Bot Status] Failed to load:', err);
+    container.innerHTML = '<div style="text-align: center; padding: 3rem; color: var(--danger);">Failed to load bot status. Please refresh the page.</div>';
+    showAlert('Failed to load bot status: ' + err.message, 'error');
   }
 }
 
@@ -599,15 +650,22 @@ async function initPremium() {
 }
 
 async function refreshPremium() {
-  if (!currentGuildId) return;
+  if (!currentGuildId) {
+    console.warn('[Premium] No guild ID set');
+    return;
+  }
+  
+  console.log('[Premium] Loading for guild:', currentGuildId);
   
   try {
     const res = await fetch(`/api/premium/status?guild=${currentGuildId}`);
-    if (!res.ok) throw new Error('Failed to load premium status');
+    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
     
     const data = await res.json();
     const status = data.status;
     const config = status.config;
+    
+    console.log('[Premium] Loaded plan:', status.plan);
     
     // Use effectivePlan which respects expiration status
     const currentPlan = status.effectivePlan || status.plan;
@@ -668,8 +726,13 @@ async function refreshPremium() {
       `).join('');
     }
   } catch (err) {
-    console.error('Failed to load premium:', err);
-    showAlert('Failed to load premium information', 'error');
+    console.error('[Premium] Failed to load:', err);
+    showAlert('Failed to load premium information: ' + err.message, 'error');
+    // Set fallback UI
+    const statsContainer = document.getElementById('premiumStats');
+    if (statsContainer) {
+      statsContainer.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 2rem; color: var(--danger);">Unable to load plan details. Please refresh.</div>';
+    }
   }
 }
 
