@@ -75,11 +75,17 @@ export function getPremiumStatus(guildId) {
 
   const now = new Date();
   const expiresAt = premium.expiresAt ? new Date(premium.expiresAt) : null;
-  const isActive = premium.plan !== PLANS.FREE && (!expiresAt || expiresAt > now);
+  
+  // isActive: Plan is active if:
+  // 1. Plan is not FREE, AND
+  // 2. Either no expiration date is set (lifetime/unlimited), OR expiration is in the future
+  const isPremiumPlan = premium.plan && premium.plan !== PLANS.FREE;
+  const isExpired = expiresAt && expiresAt <= now;
+  const isActive = isPremiumPlan && !isExpired;
 
   return {
-    plan: premium.plan,
-    isPremium: premium.plan !== PLANS.FREE,
+    plan: premium.plan || PLANS.FREE,
+    isPremium: isPremiumPlan,
     isActive,
     since: premium.since,
     expiresAt: premium.expiresAt,

@@ -1205,6 +1205,11 @@ app.get('/api/dashboard/overview', requireAuth, requireGuildAccess, (req, res) =
     const premiumStatus = getPremiumStatus(guildId);
     const effectiveConfig = getEffectiveConfig(premiumStatus);
     
+    // Determine the actual plan to display
+    // Show the stored plan if it's not free, otherwise show 'free'
+    // isActive checks expiration - but we want to show the plan they have
+    const displayPlan = premiumStatus.plan || 'free';
+    
     res.json({
       metrics: {
         totalTournaments,
@@ -1215,9 +1220,11 @@ app.get('/api/dashboard/overview', requireAuth, requireGuildAccess, (req, res) =
       },
       recentActivity,
       premium: {
-        plan: premiumStatus.isActive ? premiumStatus.plan : 'free',
+        plan: displayPlan,
         isActive: premiumStatus.isActive,
-        limits: effectiveConfig.limits,
+        isPremium: premiumStatus.isPremium,
+        expiresAt: premiumStatus.expiresAt,
+        limits: effectiveConfig.limits || {},
         usage: guildData.premium?.usageTracking?.activeUsageData || {}
       }
     });
