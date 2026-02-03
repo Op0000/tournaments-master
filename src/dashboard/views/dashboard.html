@@ -1255,9 +1255,18 @@
     async function initializeDashboard() {
       try {
         console.log('[Dashboard] Initializing dashboard...');
-        const authResponse = await fetch("/api/auth/me");
-        console.log('[Dashboard] Auth response status:', authResponse.status);
-        
+        let authResponse;
+        try {
+          authResponse = await fetch("/api/auth/me");
+          console.log('[Dashboard] Auth response status:', authResponse.status);
+        } catch (netErr) {
+          console.error('[Dashboard] Network error fetching /api/auth/me:', netErr);
+          const select = document.getElementById('guildSelect');
+          if (select) select.innerHTML = `<option value="">Unable to contact dashboard server — check server status and network</option>`;
+          showAlert('Unable to contact dashboard server. Check network or server.', 'error');
+          return;
+        }
+
         if (!authResponse.ok) {
           console.error('[Dashboard] Auth check failed:', authResponse.status);
           if (authResponse.status === 401 || authResponse.status === 403) {
@@ -1268,7 +1277,7 @@
           }
           return;
         }
-        
+
         const authData = await authResponse.json();
         console.log('[Dashboard] Auth data received:', {
           hasUser: !!authData.user,
@@ -2171,22 +2180,26 @@
           console.warn('[Dashboard Watchdog] Guild Select still shows fetching - running auth diagnostic');
           try {
             const res = await fetch('/api/auth/me');
-            console.log('[Dashboard Watchdog] /api/auth/me status:', res.status);
-            const body = await res.json().catch(() => null);
+            console.log('[Dashboard Watchdog] /api/auth/me status:', res.status, 'url:', res.url);
+            const body = await res.text().then(t => {
+              try { return JSON.parse(t); } catch { return t; }
+            }).catch(() => null);
             console.log('[Dashboard Watchdog] /api/auth/me body:', body);
-            let msg = 'Unknown error';
-            if (!res.ok && (res.status === 401 || res.status === 403)) msg = 'Not authenticated - please login';
-            else if (body && body.url) msg = 'Login required';
-            else if (body && body.user) msg = 'Authenticated but no manageable servers';
-            else msg = 'Unable to load servers';
 
-            const alertText = `Unable to load servers: ${msg}. Check console for details.`;
+            let msg = 'Unable to load servers';
+            if (!res.ok && (res.status === 401 || res.status === 403)) msg = 'Not authenticated - please login';
+            else if (body && typeof body === 'object' && body.url) msg = 'Login required';
+            else if (body && typeof body === 'object' && body.user) msg = 'Authenticated but no manageable servers';
+            else if (!navigator.onLine) msg = 'Offline - check device network';
+
+            const alertText = `Unable to load servers: ${msg}. Check console or server status.`;
             select.innerHTML = `<option value="">${alertText}</option>`;
             showAlert(alertText, 'error');
           } catch (err) {
             console.error('[Dashboard Watchdog] Diagnostic fetch failed:', err);
-            select.innerHTML = '<option value="">Error loading servers</option>';
-            showAlert('Error loading servers. Check server logs and network.', 'error');
+            const offlineMsg = !navigator.onLine ? 'Device appears offline' : 'Error contacting dashboard server';
+            select.innerHTML = `<option value="">${offlineMsg} — check server or network</option>`;
+            showAlert(`${offlineMsg}. Check server and network.`, 'error');
           }
         }
       }, 4000);
