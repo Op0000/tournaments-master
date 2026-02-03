@@ -5,6 +5,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ActionRowBuilder,
+  AttachmentBuilder,
 } from "discord.js";
 import { loadGuild, saveGuild } from "../storage/guildStore.js";
 import {
@@ -28,6 +29,13 @@ import { getPremiumStatus, hasFeature, canUseAutomation, logPremiumEvent, increm
 import analyticsUtil from "../utils/analytics.js";
 import { triggerWebhooks } from "../premium/webhooks.js";
 import { logActivity } from "../storage/activityLog.js";
+import { 
+  generateTournamentCSV, 
+  generateTournamentExcel, 
+  generateExportFilename,
+  validateExportRequest,
+  getExportStats
+} from "../utils/tournamentExport.js";
 
 /* =======================
    COMMAND DEFINITION
@@ -306,6 +314,24 @@ export const data = new SlashCommandBuilder()
       .addBooleanOption(o =>
         o.setName("clear")
           .setDescription("Clear automation settings for this tournament")
+      )
+  )
+  .addSubcommand(s =>
+    s.setName("export")
+      .setDescription("Export tournament registrations (CSV or Excel)")
+      .addStringOption(o =>
+        o.setName("id")
+          .setDescription("Tournament ID")
+          .setRequired(true)
+      )
+      .addStringOption(o =>
+        o.setName("format")
+          .setDescription("Export format")
+          .setRequired(true)
+          .addChoices(
+            { name: "CSV (Comma-Separated Values)", value: "csv" },
+            { name: "Excel (CSV with UTF-8 BOM)", value: "excel" }
+          )
       )
   );
 
@@ -1406,6 +1432,115 @@ export async function execute(interaction) {
           .setTimestamp();
 
         return interaction.reply({ embeds: [embed] });
+      }
+    }
+
+    /* ---------- EXPORT ---------- */
+    if (sub === "export") {
+      // Permission check - admin only
+      if (!interaction.member?.permissions.has(PermissionFlagsBits.ManageGuild)) {
+        return interaction.reply({ 
+          content: "❌ Admin only. You need `Manage Guild` permission to export tournament data.", 
+          ephemeral: true 
+        });
+      }
+
+      const id = interaction.options.getString("id").trim();
+      const format = interaction.options.getString("format");
+
+      const t = guildData.tournaments[id];
+      if (!t) {
+        return interaction.reply({ 
+          content: `❌ Tournament **${id}** not found.`, 
+          ephemeral: true 
+        });
+      }
+
+      // Validate export request (security check - ensure guild ownership)
+      const validation = validateExportRequest(t, interaction.guildId);
+      if (!validation.valid) {
+        return interaction.reply({ 
+          content: `❌ ${validation.error}`, 
+          ephemeral: true 
+        });
+      }
+
+      await interaction.deferReply({ ephemeral: true });
+
+      try {
+        // Generate export content
+        let exportContent;
+        let contentType;
+        let fileExtension;
+
+        if (format === 'excel') {
+          exportContent = generateTournamentExcel(t, interaction.guildId);
+          contentType = 'text/csv; charset=utf-8';
+          fileExtension = 'xlsx.csv';
+        } else {
+          exportContent = generateTournamentCSV(t, interaction.guildId);
+          contentType = 'text/csv; charset=utf-8';
+          fileExtension = 'csv';
+        }
+
+        // Create filename
+        const filename = generateExportFilename(t, format);
+
+        // Create attachment
+        const buffer = Buffer.from(exportContent, 'utf-8');
+        const attachment = new AttachmentBuilder(buffer, { 
+          name: filename,
+          description: `Tournament registration export for ${t.name || t.id}`
+        });
+
+        // Get export stats
+        const stats = getExportStats(t);
+
+        // Create response embed
+        const embed = createEmbed()
+          .setTitle(`📊 Tournament Export - ${t.name || t.id}`)
+          .setDescription(`Export completed successfully!`)
+          .addFields(
+            { name: "Tournament ID", value: t.id, inline: true },
+            { name: "Status", value: t.lifecycle || 'unknown', inline: true },
+            { name: "Players", value: String(stats.playerCount), inline: true },
+            { name: "Format", value: format === 'excel' ? 'Excel (CSV)' : 'CSV', inline: true },
+            { name: "Exported At", value: new Date().toLocaleString(), inline: true }
+          )
+          .setColor(0x57f287)
+          .setTimestamp();
+
+        // Log the export action
+        try {
+          analyticsUtil.recordEvent(interaction.guildId, "tournament_exported", { 
+            tournamentId: t.id, 
+            format,
+            playerCount: stats.playerCount 
+          });
+          logActivity(interaction.guildId, {
+            action: "tournament_export",
+            tournamentId: t.id,
+            format,
+            playerCount: stats.playerCount,
+            userId: interaction.user.id,
+            timestamp: Date.now()
+          });
+        } catch (err) {
+          console.error("Failed to log export activity:", err);
+        }
+
+        // Send response with attachment
+        await interaction.editReply({ 
+          embeds: [embed], 
+          files: [attachment]
+        });
+
+      } catch (err) {
+        console.error("Export failed:", err);
+        await interaction.editReply({ 
+          content: `❌ Export failed: ${err.message}. Please try again or contact support.`,
+          ephemeral: true 
+        });
       }
     }
 

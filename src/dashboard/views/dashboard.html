@@ -915,6 +915,25 @@
           </select>
           <button class="btn btn-secondary" onclick="updateStatus()" style="width: 100%; margin-top: 1rem;">Update Status</button>
         </div>
+
+        <!-- Export Section -->
+        <div style="margin-bottom: 2rem; padding: 1.5rem; background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: 0.75rem;">
+          <h3 style="margin-bottom: 1rem; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;">
+            <span>📊</span> Export Registration Data
+          </h3>
+          <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1rem;">
+            Download complete participant data and tournament metadata in CSV or Excel format.
+          </p>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <button class="btn btn-primary" onclick="exportTournament('csv')" style="width: 100%;">
+              📄 Export CSV
+            </button>
+            <button class="btn btn-primary" onclick="exportTournament('excel')" style="width: 100%;">
+              📊 Export Excel
+            </button>
+          </div>
+        </div>
+
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem;">
           <button class="btn btn-secondary" onclick="sharePassword()" style="width: 100%;">🔐 Share Password</button>
           <button class="btn" style="background: var(--danger); color: white; width: 100%;" onclick="confirmDelete()">Delete Tournament</button>
@@ -2109,6 +2128,85 @@
       } else {
         eventCheckboxes.forEach(cb => { cb.checked = false; });
         eventCheckboxContainer.style.display = 'grid';
+      }
+    }
+
+    /**
+     * Export tournament registration data
+     * @param {string} format - 'csv' or 'excel'
+     */
+    async function exportTournament(format) {
+      if (!currentTournament || !currentGuildId) {
+        showAlert('No tournament selected', 'error');
+        return;
+      }
+
+      try {
+        // Show loading state
+        const csvBtn = document.querySelector('button[onclick="exportTournament(\'csv\')"]');
+        const excelBtn = document.querySelector('button[onclick="exportTournament(\'excel\')"]');
+        const targetBtn = format === 'csv' ? csvBtn : excelBtn;
+        
+        if (targetBtn) {
+          targetBtn.disabled = true;
+          targetBtn.textContent = format === 'csv' ? '⏳ Exporting...' : '⏳ Exporting...';
+        }
+
+        // Make API request
+        const url = `/api/tournaments/${currentTournament.id}/export?guild=${currentGuildId}&format=${format}`;
+        const res = await fetch(url);
+
+        if (!res.ok) {
+          const error = await res.json();
+          throw new Error(error.error || 'Export failed');
+        }
+
+        // Get the blob and filename from response
+        const blob = await res.blob();
+        const contentDisposition = res.headers.get('Content-Disposition');
+        let filename = `tournament_${currentTournament.id}_${new Date().toISOString().split('T')[0]}.${format === 'excel' ? 'xlsx.csv' : 'csv'}`;
+        
+        if (contentDisposition) {
+          const filenameMatch = contentDisposition.match(/filename="?(.+)"?/);
+          if (filenameMatch && filenameMatch[1]) {
+            filename = filenameMatch[1];
+          }
+        }
+
+        // Create download link and trigger download
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(downloadUrl);
+
+        // Show success message
+        showAlert(`✅ Export completed! ${currentTournament.players?.length || 0} player(s) exported.`, 'success');
+
+        // Reset button state
+        if (targetBtn) {
+          targetBtn.disabled = false;
+          targetBtn.textContent = format === 'csv' ? '📄 Export CSV' : '📊 Export Excel';
+        }
+
+      } catch (err) {
+        console.error('Export failed:', err);
+        showAlert(`Export failed: ${err.message}`, 'error');
+
+        // Reset button state on error
+        const csvBtn = document.querySelector('button[onclick="exportTournament(\'csv\')"]');
+        const excelBtn = document.querySelector('button[onclick="exportTournament(\'excel\')"]');
+        if (csvBtn) {
+          csvBtn.disabled = false;
+          csvBtn.textContent = '📄 Export CSV';
+        }
+        if (excelBtn) {
+          excelBtn.disabled = false;
+          excelBtn.textContent = '📊 Export Excel';
+        }
       }
     }
 
