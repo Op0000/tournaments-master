@@ -164,31 +164,8 @@ function renderPlayersList(players) {
     </div>
   `).join('');
 }
-ublicListing: !!document.getElementById('editPublicListing').checked,
-    bannerUrl: document.getElementById('editBannerUrl').value || null,
-    pass: document.getElementById('editPass').value || null,
-    rules: document.getElementById('editRules').value.split('\n').filter(r => r.trim())
-  };
-  
-  try {
-    const res = await fetch(`/api/tournaments/${currentTournament.id}?guild=${currentGuildId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updates)
-    });
-    
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Failed to update tournament');
-    }
-    
-    showAlert('Tournament updated successfully!', 'success');
-    await refreshTournaments();
-    await openManageModal(currentTournament.id); // Refresh the modal
-  } catch (err) {
-    showAlert('Error: ' + err.message, 'error');
-  }
-}
+
+
 
 async function updateAutomationSettings(event) {
   event.preventDefault();
@@ -215,22 +192,11 @@ async function updateAutomationSettings(event) {
       throw new Error(err.error || 'Failed to update automation');
     }
     
-    showAlert('Automation settings updated).value.split('\n').filter(r => r.trim())
-  };
-  
-  try {
-    const res = await fetch(`/api/tournaments/${currentTournament.id}?guild=${currentGuildId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updates)
-    });
-    
-    if (!res.ok) throw new Error('Failed to update tournament');
-    
-    showAlert('Tournament updated successfully!', 'success');
-    await refreshTournaments();
+    showAlert('Automation settings updated', 'success');
+    await openManageModal(currentTournament.id);
   } catch (err) {
-    showAlert('Error: ' + err.message, 'error');
+    const e = await err.json().catch(() => ({ error: err.message || String(err) }));
+    showAlert('Error: ' + (e.error || err.message || String(err)), 'error');
   }
 }
 

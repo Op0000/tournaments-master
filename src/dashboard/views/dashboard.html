@@ -2162,6 +2162,35 @@
     window.addEventListener('DOMContentLoaded', () => {
       initializeDashboard();
 
+      // Watchdog: if guild select still shows fetching after a short delay, run diagnostics and show a helpful error
+      setTimeout(async () => {
+        const select = document.getElementById('guildSelect');
+        if (!select) return;
+        const firstText = select.options[0]?.text || '';
+        if (firstText.toLowerCase().includes('fetch')) {
+          console.warn('[Dashboard Watchdog] Guild Select still shows fetching - running auth diagnostic');
+          try {
+            const res = await fetch('/api/auth/me');
+            console.log('[Dashboard Watchdog] /api/auth/me status:', res.status);
+            const body = await res.json().catch(() => null);
+            console.log('[Dashboard Watchdog] /api/auth/me body:', body);
+            let msg = 'Unknown error';
+            if (!res.ok && (res.status === 401 || res.status === 403)) msg = 'Not authenticated - please login';
+            else if (body && body.url) msg = 'Login required';
+            else if (body && body.user) msg = 'Authenticated but no manageable servers';
+            else msg = 'Unable to load servers';
+
+            const alertText = `Unable to load servers: ${msg}. Check console for details.`;
+            select.innerHTML = `<option value="">${alertText}</option>`;
+            showAlert(alertText, 'error');
+          } catch (err) {
+            console.error('[Dashboard Watchdog] Diagnostic fetch failed:', err);
+            select.innerHTML = '<option value="">Error loading servers</option>';
+            showAlert('Error loading servers. Check server logs and network.', 'error');
+          }
+        }
+      }, 4000);
+
       // Small sidebar toggle for mobile
       const sidebar = document.querySelector('.sidebar');
       const sidebarToggle = document.getElementById('sidebarToggle');
