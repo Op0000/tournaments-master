@@ -968,28 +968,32 @@
         // Load overview
         const overviewRes = await fetch(`/api/dashboard/overview?guild=${currentGuildId}`);
         const overview = await overviewRes.json();
+        
+        console.log('Dashboard overview loaded:', overview); // Debug log
 
         // Update guild name
         const guildName = guilds.find(g => g.id === currentGuildId)?.name || 'Unknown Server';
         document.getElementById('guildNameHeader').textContent = guildName;
 
-        // Update overview stats
-        document.getElementById('stat-total-tournaments').textContent = overview.metrics.totalTournaments;
-        document.getElementById('stat-active-tournaments').textContent = overview.metrics.activeTournaments;
-        document.getElementById('stat-total-players').textContent = overview.metrics.totalPlayers;
-        document.getElementById('stat-verified-users').textContent = overview.metrics.verifiedUsers;
+        // Update overview stats with fallbacks
+        document.getElementById('stat-total-tournaments').textContent = overview.metrics?.totalTournaments ?? 0;
+        document.getElementById('stat-active-tournaments').textContent = overview.metrics?.activeTournaments ?? 0;
+        document.getElementById('stat-total-players').textContent = overview.metrics?.totalPlayers ?? 0;
+        document.getElementById('stat-verified-users').textContent = overview.metrics?.verifiedUsers ?? 0;
 
         // Analytics stats
-        document.getElementById('analytics-total-tournaments').textContent = overview.metrics.totalTournaments;
-        document.getElementById('analytics-completed-tournaments').textContent = overview.metrics.completedTournaments;
-        document.getElementById('analytics-active-tournaments').textContent = overview.metrics.activeTournaments;
-        document.getElementById('analytics-total-players').textContent = overview.metrics.totalPlayers;
+        document.getElementById('analytics-total-tournaments').textContent = overview.metrics?.totalTournaments ?? 0;
+        document.getElementById('analytics-completed-tournaments').textContent = overview.metrics?.completedTournaments ?? 0;
+        document.getElementById('analytics-active-tournaments').textContent = overview.metrics?.activeTournaments ?? 0;
+        document.getElementById('analytics-total-players').textContent = overview.metrics?.totalPlayers ?? 0;
 
         // Recent activity
         displayRecentActivity(overview.recentActivity);
 
         // Premium info
-        updatePremiumDisplay(overview.premium);
+        if (overview.premium) {
+          updatePremiumDisplay(overview.premium);
+        }
 
         // Check onboarding
         await checkOnboarding();
@@ -1117,38 +1121,59 @@
     }
 
     function updatePremiumDisplay(premium) {
-      const planName = premium.plan.charAt(0).toUpperCase() + premium.plan.slice(1);
+      // Handle missing or null plan
+      const plan = premium.plan || 'free';
+      const planName = plan.charAt(0).toUpperCase() + plan.slice(1);
       document.getElementById('planName').textContent = `${planName} Plan`;
       document.getElementById('planBadge').style.display = 'block';
 
       document.getElementById('current-plan-name').textContent = `${planName} Plan`;
-      document.getElementById('current-plan-status').textContent = premium.isActive ? 'Active' : 'Inactive';
+      
+      // Show status based on isPremium and isActive
+      let statusText = 'Active';
+      if (plan === 'free') {
+        statusText = 'Free Tier';
+      } else if (!premium.isActive) {
+        statusText = premium.expiresAt ? 'Expired' : 'Inactive';
+      }
+      document.getElementById('current-plan-status').textContent = statusText;
 
       // Display usage limits
       const container = document.getElementById('usage-limits-container');
-      const limits = premium.limits;
-      const usage = premium.usage;
+      const limits = premium.limits || {};
+      const usage = premium.usage || {};
+
+      // Handle undefined/null limits gracefully
+      const maxTournaments = limits.maxActiveTournaments ?? 3;
+      const maxPlayers = limits.maxPlayersPerTournament ?? 50;
 
       const usageHTML = `
         <div style="margin-bottom: 1.5rem;">
           <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
             <span style="font-weight: 600;">Active Tournaments</span>
-            <span>${usage.tournamentsActive || 0} / ${limits.maxActiveTournaments === Infinity ? '∞' : limits.maxActiveTournaments}</span>
+            <span>${usage.tournamentsActive || 0} / ${maxTournaments === Infinity || maxTournaments > 9999 ? '∞' : maxTournaments}</span>
           </div>
           <div class="usage-bar">
-            <div class="usage-fill" style="width: ${getUsagePercentage(usage.tournamentsActive, limits.maxActiveTournaments)}%"></div>
+            <div class="usage-fill" style="width: ${getUsagePercentage(usage.tournamentsActive, maxTournaments)}%"></div>
           </div>
         </div>
         <div style="margin-bottom: 1.5rem;">
           <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
-            <span style="font-weight: 600;">Total Players</span>
-            <span>${usage.totalPlayers || 0} / ${limits.maxPlayers === Infinity ? '∞' : limits.maxPlayers}</span>
+            <span style="font-weight: 600;">Players per Tournament</span>
+            <span>${usage.totalPlayers || 0} / ${maxPlayers === Infinity || maxPlayers > 9999 ? '∞' : maxPlayers}</span>
           </div>
           <div class="usage-bar">
-            <div class="usage-fill" style="width: ${getUsagePercentage(usage.totalPlayers, limits.maxPlayers)}%"></div>
+            <div class="usage-fill" style="width: ${getUsagePercentage(usage.totalPlayers, maxPlayers)}%"></div>
           </div>
         </div>
-        <p class="text-muted" style="font-size: 0.875rem;">Usage resets based on your plan. Upgrade for higher limits.</p>
+        ${plan !== 'free' && premium.expiresAt ? `
+          <div style="margin-bottom: 1rem; padding: 0.75rem; background: rgba(99, 102, 241, 0.1); border-radius: 0.5rem;">
+            <span style="font-weight: 600;">Expires:</span> ${new Date(premium.expiresAt).toLocaleDateString()}
+          </div>
+        ` : ''}
+        <p class="text-muted" style="font-size: 0.875rem;">
+          ${plan === 'free' ? 'Upgrade for more tournaments and features!' : 'Thank you for supporting Tournaments Master!'}
+        </p>
       `;
 
       container.innerHTML = usageHTML;
