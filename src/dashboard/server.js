@@ -69,6 +69,13 @@ import {
   clearWebhookLogs,
   getWebhookStats
 } from '../premium/webhooks.js';
+import {
+  generateTournamentCSV,
+  generateTournamentExcel,
+  generateExportFilename,
+  validateExportRequest,
+  getExportStats
+} from '../utils/tournamentExport.js';
 
 const app = express();
 
@@ -688,6 +695,66 @@ app.get('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, res
   }
 
   res.json(t);
+});
+
+// Export tournament registrations (CSV or Excel)
+app.get('/api/tournaments/:id/export', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const format = req.query.format || 'csv'; // 'csv' or 'excel'
+
+  try {
+    const t = getTournament(guildId, id);
+    if (!t) {
+      return res.status(404).json({ error: "Tournament not found" });
+    }
+
+    // Validate export request (security check)
+    const validation = validateExportRequest(t, guildId);
+    if (!validation.valid) {
+      return res.status(403).json({ error: validation.error });
+    }
+
+    // Generate export content
+    let exportContent;
+    let contentType;
+    let filename;
+
+    if (format === 'excel') {
+      exportContent = generateTournamentExcel(t, guildId);
+      contentType = 'text/csv; charset=utf-8';
+      filename = generateExportFilename(t, 'excel');
+    } else {
+      exportContent = generateTournamentCSV(t, guildId);
+      contentType = 'text/csv; charset=utf-8';
+      filename = generateExportFilename(t, 'csv');
+    }
+
+    // Log export activity
+    try {
+      const stats = getExportStats(t);
+      analyticsUtil.recordEvent(guildId, "tournament_exported", { 
+        tournamentId: t.id, 
+        format,
+        playerCount: stats.playerCount,
+        source: 'dashboard'
+      });
+    } catch (err) {
+      console.error("Failed to log export activity:", err);
+    }
+
+    // Set headers for file download
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-cache');
+    
+    // Send the file
+    res.send(exportContent);
+
+  } catch (err) {
+    console.error("Export failed:", err);
+    res.status(500).json({ error: "Export failed", message: err.message });
+  }
 });
 
 app.post('/api/tournaments', requireAuth, requireGuildAccess, async (req, res) => {
