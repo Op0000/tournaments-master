@@ -1254,13 +1254,34 @@
 
     async function initializeDashboard() {
       try {
+        console.log('[Dashboard] Initializing dashboard...');
         const authResponse = await fetch("/api/auth/me");
+        console.log('[Dashboard] Auth response status:', authResponse.status);
+        
         if (!authResponse.ok) {
-          console.error('Auth check failed:', authResponse.status);
+          console.error('[Dashboard] Auth check failed:', authResponse.status);
+          if (authResponse.status === 401 || authResponse.status === 403) {
+            console.log('[Dashboard] Redirecting to login...');
+            window.location.href = "/";
+          } else {
+            showAlert("Authentication failed. Please try again.", "error");
+          }
+          return;
+        }
+        
+        const authData = await authResponse.json();
+        console.log('[Dashboard] Auth data received:', {
+          hasUser: !!authData.user,
+          username: authData.user?.username,
+          guildCount: authData.guilds?.length || 0
+        });
+        
+        if (!authData.user) {
+          console.error('[Dashboard] No user in auth data');
+          showAlert("No user session found", "error");
           window.location.href = "/";
           return;
         }
-        const authData = await authResponse.json();
         
         console.log('[Dashboard] User authenticated:', authData.user.username);
         
@@ -1271,7 +1292,7 @@
         }
 
         const guildsData = authData.guilds || [];
-        console.log("Guilds raw data from API:", guildsData.length);
+        console.log("[Dashboard] Guilds raw data from API:", guildsData.length, guildsData);
         
     guilds = guildsData.filter(g => {
       let perms;
@@ -1300,13 +1321,18 @@
       return isOwner || isAdmin || isManager;
     });
 
-        console.log("Filtered manageable guilds:", guilds.length, guilds.map(g => g.name));
+        console.log("[Dashboard] Filtered manageable guilds:", guilds.length, guilds.map(g => g.name));
 
         const guildSelect = document.getElementById("guildSelect");
+        if (!guildSelect) {
+          console.error('[Dashboard] Guild select element not found');
+          return;
+        }
+        
         if (guilds.length === 0) {
           guildSelect.innerHTML = '<option value="">No manageable servers found</option>';
           console.error('[Dashboard] No manageable guilds found');
-          showAlert("No servers available for management", "error");
+          showAlert("No servers available for management. Please invite the bot to your server or check your permissions.", "error");
         } else {
           guildSelect.innerHTML = guilds.map(g => `<option value="${g.id}">${g.name}</option>`).join("");
           currentGuildId = localStorage.getItem("last_guild_id") || guilds[0].id;
@@ -1315,8 +1341,12 @@
           await loadGuildData();
         }
       } catch (err) {
-        console.error("Init error:", err);
-        showAlert("Failed to connect to Discord session", "error");
+        console.error("[Dashboard] Init error:", err);
+        showAlert("Failed to connect to Discord session: " + err.message, "error");
+        const guildSelect = document.getElementById("guildSelect");
+        if (guildSelect) {
+          guildSelect.innerHTML = '<option value="">Error loading servers</option>';
+        }
       }
     }
 
