@@ -193,7 +193,7 @@ export function checkLimit(guildId, limitName, currentUsage = null) {
 }
 
 /**
- * Get actual usage for a limit
+ * Get actual usage for a limit (calculated from real data)
  * @param {string} guildId - Discord guild ID
  * @param {string} limitName - Limit name
  * @returns {number} Current usage
@@ -202,28 +202,84 @@ export function getActualUsage(guildId, limitName) {
   const guild = loadGuild(guildId);
   const tournaments = Object.values(guild.tournaments || {});
   
+  // Always calculate from actual data, not cached counters
   if (limitName === "maxActiveTournaments") {
     return tournaments.filter(t => t?.lifecycle === "open" || t?.lifecycle === "started").length;
   }
-
+  
+  if (limitName === "maxTournaments") {
+    return tournaments.length;
+  }
+  
+  if (limitName === "maxScheduledTournaments") {
+    return tournaments.filter(t => t?.automation?.startAt).length;
+  }
+  
+  // For per-tournament limits, return 0 (checked differently)
+  if (limitName === "maxPlayersPerTournament" || limitName === "maxTournamentGroups" || limitName === "maxTournamentRules") {
+    return 0;
+  }
+  
+  // For custom roles and verification channels, use stored values
   const premium = guild.premium || initializePremium(guildId);
   const usage = premium.usageTracking?.activeUsageData || {};
-
-  // Map limit names to usage tracking keys
+  
   const usageMap = {
-    maxTournaments: "tournamentsCreated",
-    maxPlayersPerTournament: null, 
-    maxTournamentGroups: null, 
-    maxTournamentRules: null, 
-    maxScheduledTournaments: "scheduledCount",
     maxCustomRoles: "customRolesCount",
     maxVerificationChannels: "verificationChannels"
   };
-
+  
   const key = usageMap[limitName];
   if (!key) return 0;
-
+  
   return usage[key] || 0;
+}
+
+/**
+ * Calculate real-time usage snapshot from actual tournament data
+ * This is the source of truth for dashboard display
+ * @param {string} guildId - Discord guild ID
+ * @returns {object} Real-time usage data
+ */
+export function calculateRealTimeUsage(guildId) {
+  const guild = loadGuild(guildId);
+  const tournaments = Object.values(guild.tournaments || {});
+  
+  // Calculate from actual data
+  const tournamentsActive = tournaments.filter(t => t?.lifecycle === "open" || t?.lifecycle === "started").length;
+  const tournamentsCompleted = tournaments.filter(t => t?.lifecycle === "ended").length;
+  const scheduledCount = tournaments.filter(t => t?.automation?.startAt).length;
+  
+  // Count unique players across all tournaments
+  const allPlayers = new Set();
+  let totalPlayerSlots = 0;
+  tournaments.forEach(t => {
+    (t.players || []).forEach(p => {
+      const userId = typeof p === 'string' ? p : p?.userId;
+      if (userId) allPlayers.add(userId);
+    });
+    totalPlayerSlots += (t.players || []).length;
+  });
+  
+  // Get points total
+  const pointsData = guild.points || {};
+  const totalPoints = Object.values(pointsData).reduce((sum, pts) => sum + pts, 0);
+  
+  // Get custom roles/verification from stored premium data
+  const premium = guild.premium || {};
+  const storedUsage = premium.usageTracking?.activeUsageData || {};
+  
+  return {
+    tournamentsCreated: tournaments.length,
+    tournamentsActive,
+    tournamentsCompleted,
+    totalPlayers: allPlayers.size,
+    totalPlayerSlots,
+    totalPoints,
+    scheduledCount,
+    customRolesCount: storedUsage.customRolesCount || 0,
+    verificationChannels: storedUsage.verificationChannels || 0
+  };
 }
 
 /**

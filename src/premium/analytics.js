@@ -247,22 +247,24 @@ export function getLeaderboardStats(guildId) {
 }
 
 /**
- * Get usage analytics
+ * Get usage analytics (calculated from real data)
  * @param {string} guildId - Guild ID
  * @returns {object} Usage analytics
  */
 export function getUsageAnalytics(guildId) {
-  const guild = loadGuild(guildId);
-  const premium = guild.premium || {};
-  const usage = premium.usageTracking?.activeUsageData || {};
+  // Import calculateRealTimeUsage to get actual data
+  const { calculateRealTimeUsage } = require('./premiumUtils.js');
+  const usage = calculateRealTimeUsage(guildId);
 
   return {
     tournaments: {
       created: usage.tournamentsCreated || 0,
-      active: usage.tournamentsActive || 0
+      active: usage.tournamentsActive || 0,
+      completed: usage.tournamentsCompleted || 0
     },
     players: {
-      total: usage.totalPlayers || 0
+      total: usage.totalPlayers || 0,
+      totalSlots: usage.totalPlayerSlots || 0
     },
     points: {
       total: usage.totalPoints || 0
@@ -328,7 +330,7 @@ export function exportAnalyticsJSON(guildId) {
 /**
  * Export analytics data as CSV
  * @param {string} guildId - Guild ID
- * @param {string} reportType - "tournaments", "leaderboard", "usage"
+ * @param {string} reportType - "tournaments", "players", "leaderboard", "usage", "full"
  * @returns {string} CSV data
  */
 export function exportAnalyticsCSV(guildId, reportType = "tournaments") {
@@ -339,27 +341,76 @@ export function exportAnalyticsCSV(guildId, reportType = "tournaments") {
   }
 
   let csv = "";
+  const guild = loadGuild(guildId);
 
-  if (reportType === "tournaments") {
-    const stats = getTournamentStats(guildId);
-    csv = "Tournament ID,Name,Players,Lifecycle,Created At\n";
-    for (const t of stats.recentTournaments) {
-      csv += `${t.id},"${t.name}",${t.players},${t.lifecycle},${t.createdAt}\n`;
+  if (reportType === "tournaments" || reportType === "full") {
+    const tournaments = Object.values(guild.tournaments || {});
+    csv += "Tournament ID,Name,Status,Players,Max Slots,Groups,Prize,Created At,Started At,Ended At,Public Listing,Banner URL\n";
+    for (const t of tournaments) {
+      const playerCount = (t.players || []).length;
+      const maxSlots = t.maxSlots === 0 ? "Unlimited" : t.maxSlots;
+      const prize = (t.prize || "").replace(/"/g, '""');
+      const name = (t.name || t.id).replace(/"/g, '""');
+      const bannerUrl = t.bannerUrl || "";
+      
+      csv += `${t.id},"${name}",${t.lifecycle},${playerCount},${maxSlots},${t.groups || 0},"${prize}",${t.createdAt || ""},${t.startedAt || ""},${t.endedAt || ""},${t.publicListing || false},${bannerUrl}\n`;
     }
-  } else if (reportType === "leaderboard") {
-    const stats = getLeaderboardStats(guildId);
-    csv = "Rank,User ID,Points\n";
-    for (const p of stats.topPlayers) {
-      csv += `${p.rank},${p.userId},${p.points}\n`;
+    
+    if (reportType === "full") csv += "\n";
+  }
+
+  if (reportType === "players" || reportType === "full") {
+    if (reportType === "full") csv += "Players by Tournament\n";
+    csv += "Tournament ID,Tournament Name,Player User ID,Joined At\n";
+    
+    const tournaments = Object.values(guild.tournaments || {});
+    for (const t of tournaments) {
+      for (const player of t.players || []) {
+        const userId = typeof player === 'string' ? player : player?.userId;
+        const joinedAt = typeof player === 'object' ? player.joinedAt : t.createdAt;
+        const name = (t.name || t.id).replace(/"/g, '""');
+        
+        if (userId) {
+          csv += `${t.id},"${name}",${userId},${joinedAt || ""}\n`;
+        }
+      }
     }
-  } else if (reportType === "usage") {
-    const stats = getUsageAnalytics(guildId);
-    csv = "Metric,Value\n";
-    csv += `Tournaments Created,${stats.tournaments.created}\n`;
-    csv += `Active Tournaments,${stats.tournaments.active}\n`;
-    csv += `Total Players,${stats.players.total}\n`;
-    csv += `Total Points,${stats.points.total}\n`;
-    csv += `Scheduled Tournaments,${stats.scheduling.scheduled}\n`;
+    
+    if (reportType === "full") csv += "\n";
+  }
+
+  if (reportType === "leaderboard" || reportType === "full") {
+    if (reportType === "full") csv += "Points Leaderboard\n";
+    
+    const points = guild.points || {};
+    const sortedPoints = Object.entries(points)
+      .map(([userId, pts]) => ({ userId, points: pts }))
+      .sort((a, b) => b.points - a.points);
+    
+    csv += "Rank,User ID,Points\n";
+    sortedPoints.forEach((p, idx) => {
+      csv += `${idx + 1},${p.userId},${p.points}\n`;
+    });
+    
+    if (reportType === "full") csv += "\n";
+  }
+
+  if (reportType === "usage" || reportType === "full") {
+    if (reportType === "full") csv += "Usage Statistics\n";
+    
+    const { calculateRealTimeUsage } = require('./premiumUtils.js');
+    const usage = calculateRealTimeUsage(guildId);
+    
+    csv += "Metric,Value\n";
+    csv += `Total Tournaments,${usage.tournamentsCreated}\n`;
+    csv += `Active Tournaments,${usage.tournamentsActive}\n`;
+    csv += `Completed Tournaments,${usage.tournamentsCompleted}\n`;
+    csv += `Total Unique Players,${usage.totalPlayers}\n`;
+    csv += `Total Player Slots Used,${usage.totalPlayerSlots}\n`;
+    csv += `Total Points Awarded,${usage.totalPoints}\n`;
+    csv += `Scheduled Tournaments,${usage.scheduledCount}\n`;
+    csv += `Custom Roles,${usage.customRolesCount}\n`;
+    csv += `Verification Channels,${usage.verificationChannels}\n`;
   }
 
   return csv;
