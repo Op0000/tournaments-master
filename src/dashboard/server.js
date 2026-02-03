@@ -156,12 +156,12 @@ app.get('/', (_, res) => {
 
 app.get('/dashboard', (_, res) => {
   res.set('Cache-Control', 'no-store');
-  res.sendFile(path.join(__dirname, 'views', 'dashboard.html'));
+  res.sendFile(path.join(__dirname, 'views', 'dashboard-enhanced.html'));
 });
 
 app.get('/dashboard.html', (_, res) => {
   res.set('Cache-Control', 'no-store');
-  res.sendFile(path.join(__dirname, 'views', 'dashboard.html'));
+  res.sendFile(path.join(__dirname, 'views', 'dashboard-refactored.html'));
 });
 
 app.get('/api/status', (_, res) => {
