@@ -61,14 +61,26 @@ async function saveTournament(event) {
   const prize = document.getElementById('prize').value;
   const description = document.getElementById('description').value;
   const isPaid = !!document.getElementById('isPaid').checked;
+  const publicListing = !!document.getElementById('publicListing').checked;
+  const bannerUrl = document.getElementById('bannerUrl').value || null;
   const pass = document.getElementById('tournamentPass').value || null;
   const rules = document.getElementById('rules').value.split('\n').filter(r => r.trim());
+  
+  // Automation settings
+  const automation = {
+    enabled: !!document.getElementById('automationEnabled').checked,
+    startAt: document.getElementById('startAt').value || null,
+    startWhenFull: !!document.getElementById('startWhenFull').checked,
+    startWhenPlayers: parseInt(document.getElementById('startWhenPlayers').value) || null,
+    endAt: document.getElementById('endAt').value || null,
+    endAfterMinutes: parseInt(document.getElementById('endAfterMinutes').value) || null
+  };
   
   try {
     const res = await fetch(`/api/tournaments?guild=${currentGuildId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, name, maxSlots, groups, prize, description, rules, isPaid, pass })
+      body: JSON.stringify({ id, name, maxSlots, groups, prize, description, rules, isPaid, pass, publicListing, bannerUrl, automation })
     });
     
     if (!res.ok) {
@@ -92,15 +104,27 @@ async function openManageModal(id) {
     const t = await res.json();
     currentTournament = t;
     
+    // Basic info
     document.getElementById('editName').value = t.name || '';
     document.getElementById('editPrize').value = t.prize || '';
     document.getElementById('editMaxSlots').value = t.maxSlots || 0;
     document.getElementById('editGroups').value = t.groups || 0;
     document.getElementById('editDescription').value = t.description || '';
     document.getElementById('editIsPaid').checked = !!t.isPaid;
+    document.getElementById('editPublicListing').checked = !!t.publicListing;
+    document.getElementById('editBannerUrl').value = t.bannerUrl || '';
     document.getElementById('editPass').value = t.pass || '';
     document.getElementById('editRules').value = (t.rules || []).join('\n');
-    document.getElementById('editStatus').value = t.status || 'open';
+    document.getElementById('editStatus').value = t.lifecycle || t.status || 'open';
+    
+    // Automation settings
+    const auto = t.automation || {};
+    document.getElementById('editAutomationEnabled').checked = !!auto.enabled;
+    document.getElementById('editStartAt').value = auto.startAt || '';
+    document.getElementById('editEndAt').value = auto.endAt || '';
+    document.getElementById('editStartWhenFull').checked = !!auto.startWhenFull;
+    document.getElementById('editStartWhenPlayers').value = auto.startWhenPlayers || '';
+    document.getElementById('editEndAfterMinutes').value = auto.endAfterMinutes || '';
     
     renderPlayersList(t.players || []);
     
@@ -126,20 +150,58 @@ function renderPlayersList(players) {
     </div>
   `).join('');
 }
+ublicListing: !!document.getElementById('editPublicListing').checked,
+    bannerUrl: document.getElementById('editBannerUrl').value || null,
+    pass: document.getElementById('editPass').value || null,
+    rules: document.getElementById('editRules').value.split('\n').filter(r => r.trim())
+  };
+  
+  try {
+    const res = await fetch(`/api/tournaments/${currentTournament.id}?guild=${currentGuildId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates)
+    });
+    
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Failed to update tournament');
+    }
+    
+    showAlert('Tournament updated successfully!', 'success');
+    await refreshTournaments();
+    await openManageModal(currentTournament.id); // Refresh the modal
+  } catch (err) {
+    showAlert('Error: ' + err.message, 'error');
+  }
+}
 
-async function updateTournamentDetails(event) {
+async function updateAutomationSettings(event) {
   event.preventDefault();
   if (!currentTournament || !currentGuildId) return;
   
-  const updates = {
-    name: document.getElementById('editName').value,
-    prize: document.getElementById('editPrize').value,
-    maxSlots: parseInt(document.getElementById('editMaxSlots').value) || 0,
-    groups: parseInt(document.getElementById('editGroups').value) || 0,
-    description: document.getElementById('editDescription').value,
-    isPaid: !!document.getElementById('editIsPaid').checked,
-    pass: document.getElementById('editPass').value || null,
-    rules: document.getElementById('editRules').value.split('\n').filter(r => r.trim())
+  const automation = {
+    enabled: !!document.getElementById('editAutomationEnabled').checked,
+    startAt: document.getElementById('editStartAt').value || null,
+    startWhenFull: !!document.getElementById('editStartWhenFull').checked,
+    startWhenPlayers: parseInt(document.getElementById('editStartWhenPlayers').value) || null,
+    endAt: document.getElementById('editEndAt').value || null,
+    endAfterMinutes: parseInt(document.getElementById('editEndAfterMinutes').value) || null
+  };
+  
+  try {
+    const res = await fetch(`/api/tournaments/${currentTournament.id}?guild=${currentGuildId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ automation })
+    });
+    
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Failed to update automation');
+    }
+    
+    showAlert('Automation settings updated).value.split('\n').filter(r => r.trim())
   };
   
   try {
@@ -200,16 +262,19 @@ async function removePlayer(userId) {
 }
 
 async function updateStatus() {
-  const status = document.getElementById('editStatus').value;
+  const lifecycle = document.getElementById('editStatus').value;
   
   try {
     const res = await fetch(`/api/tournaments/${currentTournament.id}?guild=${currentGuildId}`, {
-      method: 'PUT',
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status })
+      body: JSON.stringify({ lifecycle })
     });
     
-    if (!res.ok) throw new Error('Failed to update status');
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Failed to update status');
+    }
     
     showAlert('Status updated!', 'success');
     await refreshTournaments();
@@ -346,34 +411,72 @@ async function refreshAnalytics() {
   if (!currentGuildId) return;
   
   try {
-    const period = document.getElementById('analyticsPeriod')?.value || '7d';
-    const res = await fetch(`/api/analytics/report?guild=${currentGuildId}&period=${period}`);
-    if (!res.ok) throw new Error('Failed to load analytics');
+    // Fetch dashboard overview which includes real-time analytics
+    const overviewRes = await fetch(`/api/dashboard/overview?guild=${currentGuildId}`);
+    if (!overviewRes.ok) throw new Error('Failed to load overview');
+    const overview = await overviewRes.json();
     
-    const data = await res.json();
+    // Update main stats from real data
+    document.getElementById('stat-tournaments').textContent = overview.metrics?.totalTournaments || 0;
+    document.getElementById('stat-players').textContent = overview.metrics?.totalPlayers || 0;
+    document.getElementById('stat-verifications').textContent = overview.metrics?.verifiedUsers || 0;
     
-    // Update stats
-    document.getElementById('stat-tournaments').textContent = data.totals?.tournamentsCreated || 0;
-    document.getElementById('stat-players').textContent = data.totals?.playersJoined || 0;
-    document.getElementById('stat-verifications').textContent = data.totals?.verifications || 0;
+    // Additional analytics stats if elements exist
+    if (document.getElementById('stat-active-tournaments')) {
+      document.getElementById('stat-active-tournaments').textContent = overview.metrics?.activeTournaments || 0;
+    }
+    if (document.getElementById('stat-completed-tournaments')) {
+      document.getElementById('stat-completed-tournaments').textContent = overview.metrics?.completedTournaments || 0;
+    }
+    if (document.getElementById('stat-avg-players')) {
+      document.getElementById('stat-avg-players').textContent = overview.analytics?.avgPlayersPerTournament || 0;
+    }
     
-    // Update chart
-    const chart = document.getElementById('analyticsChart');
-    if (data.series && data.series.length > 0) {
-      const max = Math.max(...data.series.map(s => 
-        (s.tournamentsCreated || 0) + (s.playersJoined || 0) + (s.verifications || 0)
-      ), 1);
-      
-      chart.innerHTML = data.series.map(s => {
-        const val = (s.tournamentsCreated || 0) + (s.playersJoined || 0) + (s.verifications || 0);
-        const height = (val / max) * 100;
-        return `
-          <div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative;">
-            <div style="background: linear-gradient(to top, var(--primary), var(--secondary)); height: ${Math.max(height, 2)}%; border-radius: 4px;"></div>
-            <div style="font-size: 0.6rem; color: var(--text-secondary); text-align: center; margin-top: 5px;">${s.date.split('-').slice(1).join('/')}</div>
-          </div>
-        `;
-      }).join('');
+    // Update lifecycle breakdown
+    if (document.getElementById('lifecycle-open')) {
+      document.getElementById('lifecycle-open').textContent = overview.analytics?.lifecycleBreakdown?.open || 0;
+    }
+    if (document.getElementById('lifecycle-started')) {
+      document.getElementById('lifecycle-started').textContent = overview.analytics?.lifecycleBreakdown?.started || 0;
+    }
+    if (document.getElementById('lifecycle-ended')) {
+      document.getElementById('lifecycle-ended').textContent = overview.analytics?.lifecycleBreakdown?.ended || 0;
+    }
+    
+    // Try to fetch time-series analytics report if available
+    try {
+      const period = document.getElementById('analyticsPeriod')?.value || '7d';
+      const res = await fetch(`/api/analytics/report?guild=${currentGuildId}&period=${period}`);
+      if (res.ok) {
+        const data = await res.json();
+        
+        // Update chart if we have series data
+        const chart = document.getElementById('analyticsChart');
+        if (chart && data.series && data.series.length > 0) {
+          const max = Math.max(...data.series.map(s => 
+            (s.tournamentsCreated || 0) + (s.playersJoined || 0) + (s.verifications || 0)
+          ), 1);
+          
+          chart.innerHTML = data.series.map(s => {
+            const val = (s.tournamentsCreated || 0) + (s.playersJoined || 0) + (s.verifications || 0);
+            const height = (val / max) * 100;
+            return `
+              <div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative;">
+                <div style="background: linear-gradient(to top, var(--primary), var(--secondary)); height: ${Math.max(height, 2)}%; border-radius: 4px;"></div>
+                <div style="font-size: 0.6rem; color: var(--text-secondary); text-align: center; margin-top: 5px;">${s.date.split('-').slice(1).join('/')}</div>
+              </div>
+            `;
+          }).join('');
+        } else {
+          chart.innerHTML = '<div style="color: var(--text-secondary); text-align: center; width: 100%; padding: 4rem;">No time-series data available yet.</div>';
+        }
+      }
+    } catch (e) {
+      console.log('Time-series analytics not available:', e.message);
+      const chart = document.getElementById('analyticsChart');
+      if (chart) {
+        chart.innerHTML = '<div style="color: var(--text-secondary); text-align: center; width: 100%; padding: 4rem;">Analytics history not available on this plan.</div>';
+      }
     }
   } catch (err) {
     console.error('Failed to load analytics:', err);
@@ -383,7 +486,8 @@ async function refreshAnalytics() {
 
 async function exportAnalytics(type) {
   if (!currentGuildId) return;
-  window.open(`/api/premium/export?guild=${currentGuildId}&type=${type}`, '_blank');
+  const report = document.getElementById('exportReport')?.value || 'full';
+  window.open(`/api/premium/export?guild=${currentGuildId}&type=${type}&report=${report}`, '_blank');
 }
 
 // ===== LEADERBOARD SECTION =====

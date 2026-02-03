@@ -139,9 +139,18 @@ export function createTournament(guildId, tournamentData) {
     startedAt: null,
     endedAt: null,
     prize: tournamentData.prize || "",
+    organizerId: tournamentData.organizerId || null,
     // Entry settings
     isPaid: tournamentData.isPaid || false,
     pass: tournamentData.pass || null,
+    // Channel references
+    channelId: tournamentData.channelId || null,
+    infoMessageId: tournamentData.infoMessageId || null,
+    rulesMessageId: tournamentData.rulesMessageId || null,
+    // Premium features
+    publicListing: tournamentData.publicListing || false,
+    bannerUrl: tournamentData.bannerUrl || null,
+    archived: false,
     // automation defaults
     automation: {
       enabled: tournamentData.automation?.enabled || false,
@@ -153,11 +162,6 @@ export function createTournament(guildId, tournamentData) {
     }
   };
 
-  // optional fields for premium features
-  data.tournaments[tournamentId].publicListing = tournamentData.publicListing || false;
-  data.tournaments[tournamentId].bannerUrl = tournamentData.bannerUrl || null;
-  data.tournaments[tournamentId].archived = false;
-
   saveGuild(guildId, data);
 
   // Best-effort analytics: non-blocking and read-only to tournaments state
@@ -165,7 +169,8 @@ export function createTournament(guildId, tournamentData) {
     analyticsUtil.recordEvent(guildId, "tournament_created", { userId: data.tournaments[tournamentId].organizerId });
     logActivity(guildId, 'tournament_created', {
       tournamentId,
-      tournamentName: data.tournaments[tournamentId].name
+      tournamentName: data.tournaments[tournamentId].name,
+      organizerId: data.tournaments[tournamentId].organizerId
     });
   } catch (e) {
     console.error("analytics.recordEvent failed (createTournament):", e);

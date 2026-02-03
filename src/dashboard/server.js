@@ -427,36 +427,81 @@ app.post('/api/customization/upload', requireAuth, requireGuildAccess, upload.si
   }
 });
 
-// Premium: Export analytics (csv or json)
+// Premium: Export analytics (csv or excel)
 app.get('/api/premium/export', requireAuth, requireGuildAccess, (req, res) => {
-  const { guild: guildId, type = 'json', report = 'tournaments' } = req.query;
+  const { guild: guildId, type = 'csv', report = 'tournaments' } = req.query;
   try {
     // Get premium status to check features
     const status = getPremiumStatus(guildId);
     const plan = status?.plan || 'free';
     
-    console.log(`[CSV Export] Guild ${guildId} - Plan: ${plan}, Status:`, status);
+    console.log(`[Analytics Export] Guild ${guildId} - Plan: ${plan}, Type: ${type}, Report: ${report}`);
     
     // Check feature availability based on plan
-    if (type === 'csv' && !['pro', 'elite'].includes(plan)) {
-      return res.status(403).json({ error: 'CSV Export requires Pro or Elite plan', currentPlan: plan });
-    }
-    if (type === 'json' && plan !== 'elite') {
-      return res.status(403).json({ error: 'JSON Export requires Elite plan', currentPlan: plan });
+    if ((type === 'csv' || type === 'excel') && !['pro', 'elite'].includes(plan)) {
+      return res.status(403).json({ error: 'Analytics export requires Pro or Elite plan', currentPlan: plan });
     }
 
+    // Generate export data based on type
     if (type === 'csv') {
       const csv = exportAnalyticsCSV(guildId, report);
       res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', `attachment; filename="analytics-${guildId}-${Date.now()}.csv"`);
+      res.setHeader('Content-Disposition', `attachment; filename="analytics-${report}-${guildId}-${Date.now()}.csv"`);
+      
+      // Log export activity
+      logActivity(guildId, 'analytics_exported', {
+        format: 'csv',
+        report,
+        exportedBy: req.session.user.id,
+        exportedByUsername: req.session.user.username,
+        source: 'dashboard'
+      });
+      
+      return res.send(csv);
+    }
+    
+    if (type === 'excel') {
+      // Generate Excel-compatible CSV (same format, different extension)
+      const csv = exportAnalyticsCSV(guildId, report);
+      res.setHeader('Content-Type', 'application/vnd.ms-excel');
+      res.setHeader('Content-Disposition', `attachment; filename="analytics-${report}-${guildId}-${Date.now()}.xls"`);
+      
+      // Log export activity
+      logActivity(guildId, 'analytics_exported', {
+        format: 'excel',
+        report,
+        exportedBy: req.session.user.id,
+        exportedByUsername: req.session.user.username,
+        source: 'dashboard'
+      });
+      
       return res.send(csv);
     }
 
-    const json = exportAnalyticsJSON(guildId);
-    res.setHeader('Content-Type', 'application/json');
-    res.setHeader('Content-Disposition', `attachment; filename="analytics-${guildId}-${Date.now()}.json"`);
-    return res.send(json);
+    if (type === 'json') {
+      if (plan !== 'elite') {
+        return res.status(403).json({ error: 'JSON Export requires Elite plan', currentPlan: plan });
+      }
+      
+      const json = exportAnalyticsJSON(guildId);
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', `attachment; filename="analytics-${guildId}-${Date.now()}.json"`);
+      
+      // Log export activity
+      logActivity(guildId, 'analytics_exported', {
+        format: 'json',
+        report: 'full',
+        exportedBy: req.session.user.id,
+        exportedByUsername: req.session.user.username,
+        source: 'dashboard'
+      });
+      
+      return res.send(json);
+    }
+    
+    return res.status(400).json({ error: 'Invalid export type. Use csv, excel, or json.' });
   } catch (err) {
+    console.error('Export error:', err);
     res.status(500).json({ error: 'Export failed', details: err.message });
   }
 });
@@ -577,8 +622,33 @@ app.post('/api/tournaments', requireAuth, requireGuildAccess, async (req, res) =
     return res.status(400).json({ error: 'Public listings require Pro or Elite plan' });
   }
 
+  // Check banner permission
+  if (req.body?.bannerUrl && !hasFeature(guildId, 'customBranding')) {
+    return res.status(400).json({ error: 'Custom banners require Pro or Elite plan' });
+  }
+
+  // Check automation permissions
+  if (req.body?.automation) {
+    const { canUseAutomation } = await import('../premium/premiumUtils.js');
+    if (req.body.automation.enabled || req.body.automation.startAt) {
+      if (!canUseAutomation(guildId, 'autoStartTournaments') && !canUseAutomation(guildId, 'autoEndTournaments')) {
+        return res.status(400).json({ error: 'Automation requires an eligible premium plan' });
+      }
+    }
+  }
+
   const t = createTournament(guildId, req.body);
   if (!t) return res.status(400).json({ error: "Tournament already exists or invalid data" });
+  
+  // Log activity
+  logActivity(guildId, 'tournament_created', {
+    tournamentId: t.id,
+    tournamentName: t.name,
+    createdBy: req.session.user.id,
+    createdByUsername: req.session.user.username,
+    source: 'dashboard'
+  });
+  
   res.json(t);
 });
 
@@ -586,6 +656,10 @@ app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, r
   const { guild: guildId } = req.query;
   const { id } = req.params;
   const existing = getTournament(guildId, id);
+  
+  if (!existing) {
+    return res.status(404).json({ error: "Tournament not found" });
+  }
 
   // Handle automation scheduling quota and premium gates
   try {
@@ -603,7 +677,7 @@ app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, r
 
       // If toggling automation enabled=true and guild lacks automation features, reject
       if (automation.enabled) {
-        const { canUseAutomation, logPremiumEvent } = await import('../premium/premiumUtils.js');
+        const { canUseAutomation } = await import('../premium/premiumUtils.js');
         if (!canUseAutomation(guildId, 'autoStartTournaments') && !canUseAutomation(guildId, 'autoEndTournaments')) {
           return res.status(400).json({ error: 'Automation requires an eligible premium plan' });
         }
@@ -614,9 +688,27 @@ app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, r
     if (req.body?.publicListing === true && !hasFeature(guildId, 'publicListings')) {
       return res.status(400).json({ error: 'Public listings require Pro or Elite plan' });
     }
+
+    // Check banner permission
+    if (req.body?.bannerUrl && !hasFeature(guildId, 'customBranding')) {
+      return res.status(400).json({ error: 'Custom banners require Pro or Elite plan' });
+    }
   } catch (err) {
-    console.error('Automation validation error:', err);
+    console.error('Validation error:', err);
   }
+
+  // Track changed fields for activity log
+  const changedFields = [];
+  if (req.body.name && req.body.name !== existing.name) changedFields.push('name');
+  if (req.body.description !== undefined && req.body.description !== existing.description) changedFields.push('description');
+  if (req.body.maxSlots !== undefined && req.body.maxSlots !== existing.maxSlots) changedFields.push('maxSlots');
+  if (req.body.prize !== undefined && req.body.prize !== existing.prize) changedFields.push('prize');
+  if (req.body.bannerUrl !== undefined && req.body.bannerUrl !== existing.bannerUrl) changedFields.push('bannerUrl');
+  if (req.body.rules !== undefined) changedFields.push('rules');
+  if (req.body.groups !== undefined && req.body.groups !== existing.groups) changedFields.push('groups');
+  if (req.body.publicListing !== undefined && req.body.publicListing !== existing.publicListing) changedFields.push('publicListing');
+  if (req.body.automation) changedFields.push('automation');
+  if (req.body.lifecycle && req.body.lifecycle !== existing.lifecycle) changedFields.push('lifecycle');
 
   const t = updateTournament(guildId, id, req.body);
   if (!t) return res.status(404).json({ error: "Tournament not found" });
@@ -626,15 +718,25 @@ app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, r
     const prev = existing?.automation?.startAt;
     const nowVal = t?.automation?.startAt;
     if (!prev && nowVal) {
-      const { incrementUsage } = await import('../premium/premiumUtils.js');
-      incrementUsage(guildId, 'scheduledCount', 1);
+      // Don't use incrementUsage - it's incorrect. scheduledCount is calculated from real data now
     }
     if (prev && !nowVal) {
-      const { incrementUsage } = await import('../premium/premiumUtils.js');
-      incrementUsage(guildId, 'scheduledCount', -1);
+      // Don't use incrementUsage - it's incorrect. scheduledCount is calculated from real data now
     }
   } catch (err) {
     console.error('Failed to update scheduledCount usage:', err);
+  }
+
+  // Log activity for significant changes
+  if (changedFields.length > 0) {
+    logActivity(guildId, 'tournament_edited', {
+      tournamentId: t.id,
+      tournamentName: t.name,
+      fields: changedFields.join(', '),
+      editedBy: req.session.user.id,
+      editedByUsername: req.session.user.username,
+      source: 'dashboard'
+    });
   }
 
   res.json(t);
@@ -643,7 +745,25 @@ app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, r
 app.delete('/api/tournaments/:id', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   const { id } = req.params;
+  
+  // Get tournament info before deleting for activity log
+  const tournament = getTournament(guildId, id);
+  
   const success = deleteTournament(guildId, id);
+  
+  if (success && tournament) {
+    // Log deletion activity
+    logActivity(guildId, 'tournament_deleted', {
+      tournamentId: id,
+      tournamentName: tournament.name,
+      lifecycle: tournament.lifecycle,
+      playerCount: (tournament.players || []).length,
+      deletedBy: req.session.user.id,
+      deletedByUsername: req.session.user.username,
+      source: 'dashboard'
+    });
+  }
+  
   res.json({ success });
 });
 
@@ -808,8 +928,24 @@ app.post('/api/tournaments/:id/players', requireAuth, requireGuildAccess, (req, 
   const { guild: guildId } = req.query;
   const { id } = req.params;
   const { userId } = req.body;
+  
+  const tournament = getTournament(guildId, id);
+  if (!tournament) {
+    return res.status(404).json({ error: "Tournament not found" });
+  }
+  
   const success = addPlayerToTournament(guildId, id, userId);
   if (!success) return res.status(400).json({ error: "Failed to add player (full or already exists)" });
+  
+  // Log player join activity
+  logActivity(guildId, 'player_joined', {
+    tournamentId: id,
+    tournamentName: tournament.name,
+    userId,
+    addedBy: req.session.user.id,
+    source: 'dashboard'
+  });
+  
   res.json(getTournament(guildId, id));
 });
 
@@ -1206,9 +1342,11 @@ app.get('/api/dashboard/overview', requireAuth, requireGuildAccess, (req, res) =
     const effectiveConfig = getEffectiveConfig(premiumStatus);
     
     // Determine the actual plan to display
-    // Show the stored plan if it's not free, otherwise show 'free'
-    // isActive checks expiration - but we want to show the plan they have
     const displayPlan = premiumStatus.plan || 'free';
+    
+    // Import and calculate real-time usage from actual tournament data
+    const { calculateRealTimeUsage } = await import('../premium/premiumUtils.js');
+    const realTimeUsage = calculateRealTimeUsage(guildId);
     
     res.json({
       metrics: {
@@ -1225,7 +1363,19 @@ app.get('/api/dashboard/overview', requireAuth, requireGuildAccess, (req, res) =
         isPremium: premiumStatus.isPremium,
         expiresAt: premiumStatus.expiresAt,
         limits: effectiveConfig.limits || {},
-        usage: guildData.premium?.usageTracking?.activeUsageData || {}
+        usage: realTimeUsage
+      },
+      analytics: {
+        totalTournaments,
+        activeTournaments,
+        completedTournaments,
+        totalPlayers: allPlayers.size,
+        avgPlayersPerTournament: totalTournaments > 0 ? Math.round(allPlayers.size / totalTournaments) : 0,
+        lifecycleBreakdown: {
+          open: tournaments.filter(t => t.lifecycle === 'open').length,
+          started: tournaments.filter(t => t.lifecycle === 'started').length,
+          ended: tournaments.filter(t => t.lifecycle === 'ended').length
+        }
       }
     });
   } catch (err) {

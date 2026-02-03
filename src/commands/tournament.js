@@ -27,6 +27,7 @@ import {
 import { getPremiumStatus, hasFeature, canUseAutomation, logPremiumEvent, incrementUsage } from "../premium/premiumUtils.js";
 import analyticsUtil from "../utils/analytics.js";
 import { triggerWebhooks } from "../premium/webhooks.js";
+import { logActivity } from "../storage/activityLog.js";
 
 /* =======================
    COMMAND DEFINITION
