@@ -444,8 +444,6 @@ app.post('/api/customization/upload', requireAuth, requireGuildAccess, auditFeat
         });
       }
     }
-
-  try {
     if (!req.file) return res.status(400).json({ error: 'Missing file' });
     const mimetype = req.file.mimetype;
     if (!/^(image\/(png|jpeg|webp|gif))$/.test(mimetype)) return res.status(400).json({ error: 'Unsupported file type' });
@@ -1410,7 +1408,7 @@ app.delete('/api/activity', requireAuth, requireGuildAccess, auditFeatureAccess(
 /* -------------------- */
 import { getVerifiedUsersCount } from '../storage/verifiedUsers.js';
 
-app.get('/api/dashboard/overview', requireAuth, requireGuildAccess, (req, res) => {
+app.get('/api/dashboard/overview', requireAuth, requireGuildAccess, async (req, res) => {
   const { guild: guildId } = req.query;
   
   try {
