@@ -1687,16 +1687,22 @@ app.get('/verify/callback', async (req, res) => {
   stateMap.delete(state);
 
   try {
+    // Discord requires client credentials in Authorization header as Basic Auth
+    const credentials = Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
+
     const tokenRes = await axios.post(
       'https://discord.com/api/v10/oauth2/token',
       new URLSearchParams({
-        client_id: CLIENT_ID,
-        client_secret: CLIENT_SECRET,
         grant_type: 'authorization_code',
         code,
         redirect_uri: VERIFY_REDIRECT_URI
-      }),
-      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      }).toString(),
+      { 
+        headers: { 
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': `Basic ${credentials}`
+        } 
+      }
     );
 
     const userRes = await axios.get(

@@ -42,17 +42,23 @@ export function getAuthUrl(state = '') {
 export async function exchangeCode(code) {
   try {
     const body = new URLSearchParams({
-      client_id: CLIENT_ID(),
-      client_secret: CLIENT_SECRET(),
       grant_type: 'authorization_code',
       code,
       redirect_uri: REDIRECT_URI()
     });
 
+    // Discord requires client credentials in Authorization header as Basic Auth
+    const credentials = Buffer.from(`${CLIENT_ID()}:${CLIENT_SECRET()}`).toString('base64');
+
     const res = await axios.post(
       `${DISCORD_API}/oauth2/token`,
-      body,
-      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      body.toString(),
+      { 
+        headers: { 
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': `Basic ${credentials}`
+        } 
+      }
     );
 
     return { success: true, data: res.data };
@@ -99,15 +105,21 @@ export async function getUserGuilds(accessToken) {
 export async function revokeToken(token) {
   try {
     const body = new URLSearchParams({
-      client_id: CLIENT_ID(),
-      client_secret: CLIENT_SECRET(),
       token
     });
 
+    // Discord requires client credentials in Authorization header as Basic Auth
+    const credentials = Buffer.from(`${CLIENT_ID()}:${CLIENT_SECRET()}`).toString('base64');
+
     await axios.post(
       `${DISCORD_API}/oauth2/token/revoke`,
-      body,
-      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
+      body.toString(),
+      { 
+        headers: { 
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': `Basic ${credentials}`
+        } 
+      }
     );
 
     return { success: true };
