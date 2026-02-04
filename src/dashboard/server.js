@@ -148,6 +148,15 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 /* -------------------- */
+/* CHANGELOG CACHE     */
+/* -------------------- */
+let changelogCache = {
+  data: null,
+  timestamp: 0,
+  cacheDuration: 60 * 60 * 1000 // 1 hour
+};
+
+/* -------------------- */
 /* PUBLIC              */
 /* -------------------- */
 app.get('/', (_, res) => {
@@ -194,7 +203,15 @@ app.get('/pricing', (_, res) => {
 
 app.get('/api/changelog', async (_, res) => {
   try {
-    // Note: Replace with your actual repo details if different
+    const now = Date.now();
+    
+    // Return cached data if still valid
+    if (changelogCache.data && (now - changelogCache.timestamp) < changelogCache.cacheDuration) {
+      console.log('Returning cached changelog data');
+      return res.json(changelogCache.data);
+    }
+    
+    // Fetch fresh data from GitHub
     const GITHUB_REPO = "vgteam416/tournaments-bot"; 
     const headers = { 'User-Agent': 'Tournaments-Master-Bot' };
     
@@ -203,12 +220,28 @@ app.get('/api/changelog', async (_, res) => {
     }
 
     const response = await axios.get(`https://api.github.com/repos/${GITHUB_REPO}/releases`, {
-      headers
+      headers,
+      timeout: 10000 // 10 second timeout
     });
+    
+    // Update cache with fresh data
+    changelogCache.data = response.data;
+    changelogCache.timestamp = now;
+    
+    console.log(`Fetched ${response.data.length} releases from GitHub`);
     res.json(response.data);
   } catch (err) {
     console.error("GitHub API error:", err.message);
-    res.status(500).json({ error: "Failed to fetch changelog" });
+    
+    // If we have cached data, return it even if expired
+    if (changelogCache.data) {
+      console.log('Returning stale cached data due to API error');
+      return res.json(changelogCache.data);
+    }
+    
+    // Return empty array instead of error to prevent frontend breakage
+    console.log('No cached data available, returning empty array');
+    res.json([]);
   }
 });
 
