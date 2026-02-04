@@ -65,10 +65,19 @@
         async function loadChangelog() {
             try {
                 const response = await fetch('/api/changelog');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
                 const releases = await response.json();
                 
                 if (!releases || releases.length === 0) {
-                    document.getElementById('changelogContainer').innerHTML = '<div style="text-align:center;">No updates found yet.</div>';
+                    document.getElementById('changelogContainer').innerHTML = `
+                        <div style="text-align:center; padding: 3rem;">
+                            <p style="font-size: 1.25rem; margin-bottom: 1rem;">📦 No releases yet</p>
+                            <p style="color: var(--text-secondary);">Check back soon for updates!</p>
+                        </div>`;
                     return;
                 }
 
@@ -91,7 +100,12 @@
                     easing: 'easeOutExpo'
                 });
             } catch (err) {
-                document.getElementById('changelogContainer').innerHTML = '<div style="color:#ef4444; text-align:center;">Failed to connect to update server.</div>';
+                console.error('Changelog error:', err);
+                document.getElementById('changelogContainer').innerHTML = `
+                    <div style="text-align:center; padding: 3rem;">
+                        <p style="color:#ef4444; font-size: 1.25rem; margin-bottom: 1rem;">⚠️ Unable to load updates</p>
+                        <p style="color: var(--text-secondary);">Please try again later.</p>
+                    </div>`;
             }
         }
         loadChangelog();
