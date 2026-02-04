@@ -100,6 +100,12 @@ const REDIRECT_URI = `${BASE_URL}/api/auth/callback`;
 const VERIFY_REDIRECT_URI = `${BASE_URL}/verify/callback`;
 
 /* -------------------- */
+/* CHANGELOG CONFIG    */
+/* -------------------- */
+const CHANGELOG_CACHE_DURATION_MS = 60 * 60 * 1000; // 1 hour
+const GITHUB_API_TIMEOUT_MS = 10000; // 10 seconds
+
+/* -------------------- */
 /* SESSION             */
 /* -------------------- */
 app.set('trust proxy', 1);
@@ -153,7 +159,7 @@ setInterval(() => {
 let changelogCache = {
   data: null,
   timestamp: 0,
-  cacheDuration: 60 * 60 * 1000 // 1 hour
+  cacheDuration: CHANGELOG_CACHE_DURATION_MS
 };
 
 /* -------------------- */
@@ -221,7 +227,7 @@ app.get('/api/changelog', async (_, res) => {
 
     const response = await axios.get(`https://api.github.com/repos/${GITHUB_REPO}/releases`, {
       headers,
-      timeout: 10000 // 10 second timeout
+      timeout: GITHUB_API_TIMEOUT_MS
     });
     
     // Update cache with fresh data
