@@ -15,8 +15,12 @@ import {
 import { generateToken } from '../storage/verificationTokens.js';
 import {
   setVerifiedRole,
-  getVerifiedRole
+  getVerificationRoles,
+  addVerificationRole,
+  removeVerificationRole
 } from '../storage/guildStore.js';
+
+import { hasFeature, getPremiumStatus } from '../premium/premiumUtils.js';
 
 export const data = new SlashCommandBuilder()
   .setName('verify')
@@ -36,6 +40,24 @@ export const data = new SlashCommandBuilder()
       )
   )
   .addSubcommand(sub =>
+    sub.setName('add-role').setDescription('Add another verification role (Pro+)')
+      .addRoleOption(opt =>
+        opt
+          .setName('role')
+          .setDescription('Additional verification role')
+          .setRequired(true)
+      )
+  )
+  .addSubcommand(sub =>
+    sub.setName('remove-role').setDescription('Remove a verification role')
+      .addRoleOption(opt =>
+        opt
+          .setName('role')
+          .setDescription('Verification role to remove')
+          .setRequired(true)
+      )
+  )
+  .addSubcommand(sub =>
     sub.setName('status').setDescription('Check verification system status')
   )
   .addSubcommand(sub =>
@@ -49,7 +71,7 @@ export async function execute(interaction) {
   /* VERIFY LINK (USER)        */
   /* ========================= */
   if (sub === 'link') {
-    await interaction.deferReply({ ephemeral: true });
+    await interaction.deferReply({ flags: 1 << 6 });
 
     const userId = interaction.user.id;
     const username = interaction.user.username;
@@ -82,7 +104,7 @@ export async function execute(interaction) {
         new EmbedBuilder()
           .setColor('#5865F2')
           .setTitle('🔐 Account Verification')
-          .setDescription('Click the button hint below to verify your account.')
+          .setDescription('Click the button below to verify your account.')
           .addFields(
             { name: 'User', value: username, inline: true },
             { name: 'Expires', value: '10 minutes', inline: true }
@@ -120,6 +142,99 @@ export async function execute(interaction) {
   }
 
   /* ========================= */
+  /* ADD VERIFICATION ROLE     */
+  /* ========================= */
+  if (sub === 'add-role') {
+    if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
+      return interaction.reply({
+        content: '❌ You need **Manage Server** permission.',
+        ephemeral: true
+      });
+    }
+
+    // Check if advanced verification is available
+    if (!hasFeature(interaction.guildId, 'advancedVerification')) {
+      return interaction.reply({
+        content: '❌ Multiple verification roles require a Pro or Elite plan.',
+        ephemeral: true
+      });
+    }
+
+    const role = interaction.options.getRole('role');
+    const status = getPremiumStatus(interaction.guildId);
+    const roles = getVerificationRoles(interaction.guildId);
+    const maxRoles = status.config.limits.maxVerificationRoles;
+    
+    // Check limit
+    if (maxRoles !== null && roles.length >= maxRoles) {
+      return interaction.reply({
+        content: `❌ You've reached the maximum verification roles limit (${maxRoles}).`,
+        ephemeral: true
+      });
+    }
+    
+    const success = addVerificationRole(interaction.guildId, role.id);
+    if (!success) {
+      return interaction.reply({
+        content: '❌ This role is already a verification role.',
+        ephemeral: true
+      });
+    }
+
+    const updatedRoles = getVerificationRoles(interaction.guildId);
+
+    return interaction.reply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor('#57f287')
+          .setTitle('✅ Verification Role Added')
+          .addFields(
+            { name: 'Role Added', value: `${role}`, inline: true },
+            { name: 'Total Roles', value: `${updatedRoles.length}/${maxRoles || '∞'}`, inline: true }
+          )
+      ],
+      ephemeral: true
+    });
+  }
+
+  /* ========================= */
+  /* REMOVE VERIFICATION ROLE  */
+  /* ========================= */
+  if (sub === 'remove-role') {
+    if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
+      return interaction.reply({
+        content: '❌ You need **Manage Server** permission.',
+        ephemeral: true
+      });
+    }
+
+    const role = interaction.options.getRole('role');
+    
+    const success = removeVerificationRole(interaction.guildId, role.id);
+    if (!success) {
+      return interaction.reply({
+        content: '❌ This role is not a verification role.',
+        ephemeral: true
+      });
+    }
+
+    const roles = getVerificationRoles(interaction.guildId);
+
+    return interaction.reply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor('#ed4245')
+          .setTitle('✅ Verification Role Removed')
+          .addFields(
+            { name: 'Role Removed', value: `${role}`, inline: true },
+            { name: 'Remaining Roles', value: `${roles.length}`, inline: true }
+          )
+      ],
+      ephemeral: true
+    });
+  }
+
+  /* ========================= */
   /* VERIFY STATUS             */
   /* ========================= */
   if (sub === 'status') {
@@ -131,7 +246,8 @@ export async function execute(interaction) {
     }
 
     const users = getAllVerifiedUsers();
-    const roleId = getVerifiedRole(interaction.guildId);
+    const roles = getVerificationRoles(interaction.guildId);
+    const status = getPremiumStatus(interaction.guildId);
 
     return interaction.reply({
       embeds: [
@@ -140,8 +256,9 @@ export async function execute(interaction) {
           .setTitle('📊 Verification Status')
           .addFields(
             { name: 'Verified Users', value: `${users.length}`, inline: true },
-            { name: 'Role', value: roleId ? `<@&${roleId}>` : 'Not set', inline: true },
-            { name: 'System', value: '🟢 Online', inline: true }
+            { name: 'Verification Roles', value: `${roles.length}/${status.config.limits.maxVerificationRoles || '∞'}`, inline: true },
+            { name: 'System', value: '🟢 Online', inline: true },
+            { name: 'Roles', value: roles.map(r => `<@&${r}>`).join('\n') || 'None set', inline: false }
           )
       ],
       ephemeral: true
@@ -183,4 +300,4 @@ export async function execute(interaction) {
       ephemeral: true
     });
   }
-    }
+}

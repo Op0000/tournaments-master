@@ -3,5 +3,36 @@
   "tournaments": {},
   "points": {},
   "createdAt": "2026-01-24T04:24:55.898Z",
-  "verifiedRoleId": "1455235164228686034"
+  "verifiedRoleId": "1455235164228686034",
+  "premium": {
+    "plan": "free",
+    "since": null,
+    "expiresAt": null,
+    "billingCycle": "monthly",
+    "autoRenew": true,
+    "customization": {
+      "embedColor": null,
+      "footerText": null,
+      "bannerUrl": null,
+      "customEmoji": {}
+    },
+    "limits": {},
+    "usageTracking": {
+      "activeUsageData": {
+        "tournamentsCreated": 0,
+        "tournamentsActive": 0,
+        "totalPlayers": 0,
+        "totalPoints": 0,
+        "scheduledCount": 0,
+        "customRolesCount": 0,
+        "verificationChannels": 0
+      },
+      "lastReset": "2026-01-30T04:16:32.953Z"
+    },
+    "analytics": {
+      "enabled": false,
+      "trackingId": null,
+      "dataRetention": 7
+    }
+  }
 }

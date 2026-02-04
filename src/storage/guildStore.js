@@ -1,6 +1,8 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import analyticsUtil from "../utils/analytics.js";
+import { logActivity } from "./activityLog.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, "../../data");
@@ -136,15 +138,44 @@ export function createTournament(guildId, tournamentData) {
     createdAt: new Date().toISOString(),
     startedAt: null,
     endedAt: null,
-    prize: tournamentData.prize || ""
+    prize: tournamentData.prize || "",
+    organizerId: tournamentData.organizerId || null,
+    // Entry settings
+    isPaid: tournamentData.isPaid || false,
+    pass: tournamentData.pass || null,
+    // Channel references
+    channelId: tournamentData.channelId || null,
+    infoMessageId: tournamentData.infoMessageId || null,
+    rulesMessageId: tournamentData.rulesMessageId || null,
+    // Premium features
+    publicListing: tournamentData.publicListing || false,
+    bannerUrl: tournamentData.bannerUrl || null,
+    archived: false,
+    // automation defaults
+    automation: {
+      enabled: tournamentData.automation?.enabled || false,
+      startAt: tournamentData.automation?.startAt || null,
+      startWhenPlayers: tournamentData.automation?.startWhenPlayers || null,
+      startWhenFull: tournamentData.automation?.startWhenFull || false,
+      endAt: tournamentData.automation?.endAt || null,
+      endAfterMinutes: tournamentData.automation?.endAfterMinutes || null
+    }
   };
 
-  // optional fields for premium features
-  data.tournaments[tournamentId].publicListing = tournamentData.publicListing || false;
-  data.tournaments[tournamentId].bannerUrl = tournamentData.bannerUrl || null;
-  data.tournaments[tournamentId].archived = false;
-
   saveGuild(guildId, data);
+
+  // Best-effort analytics: non-blocking and read-only to tournaments state
+  try {
+    analyticsUtil.recordEvent(guildId, "tournament_created", { userId: data.tournaments[tournamentId].organizerId });
+    logActivity(guildId, 'tournament_created', {
+      tournamentId,
+      tournamentName: data.tournaments[tournamentId].name,
+      organizerId: data.tournaments[tournamentId].organizerId
+    });
+  } catch (e) {
+    console.error("analytics.recordEvent failed (createTournament):", e);
+  }
+
   return data.tournaments[tournamentId];
 }
 
@@ -161,6 +192,7 @@ export function updateTournament(guildId, tournamentId, updates) {
 
   if (!tournament) return null;
 
+  const prevLifecycle = tournament.lifecycle;
   Object.assign(tournament, updates);
 
   if (updates.lifecycle === "started" && !tournament.startedAt) {
@@ -171,6 +203,29 @@ export function updateTournament(guildId, tournamentId, updates) {
   }
 
   saveGuild(guildId, data);
+{
+        analyticsUtil.recordEvent(guildId, "tournament_started", {});
+        logActivity(guildId, 'tournament_started', {
+          tournamentId,
+          tournamentName: tournament.name
+        });
+      }
+      if (updates.lifecycle === "ended") {
+        analyticsUtil.recordEvent(guildId, "tournament_ended", {});
+        logActivity(guildId, 'tournament_ended', {
+          tournamentId,
+          tournamentName: tournament.name
+        });
+      }
+  try {
+    if (prevLifecycle !== updates.lifecycle) {
+      if (updates.lifecycle === "started") analyticsUtil.recordEvent(guildId, "tournament_started", {});
+      if (updates.lifecycle === "ended") analyticsUtil.recordEvent(guildId, "tournament_ended", {});
+    }
+  } catch (e) {
+    console.error("analytics.recordEvent failed (updateTournament):", e);
+  }
+
   return tournament;
 }
 
@@ -183,7 +238,20 @@ export function updateTournament(guildId, tournamentId, updates) {
 export function deleteTournament(guildId, tournamentId) {
   const data = loadGuild(guildId);
 
-  if (!data.tournaments?.[tournamentId]) return false;
+  const tournament = data.tournaments?.[tournamentId];
+  if (!tournament) return false;
+
+  // If it had a scheduled start, decrement scheduled usage tracking safely
+  try {
+    if (tournament.automation?.startAt) {
+      import("../premium/premiumUtils.js").then(m => m.incrementUsage(guildId, "scheduledCount", -1)).catch(e => {
+        console.error("Failed to decrement scheduledCount on delete:", e);
+      });
+    }
+  } catch (e) {
+    // Best-effort; don't fail delete on tracking error
+    console.error("Failed to update scheduledCount on delete:", e);
+  }
 
   delete data.tournaments[tournamentId];
   saveGuild(guildId, data);
@@ -202,14 +270,29 @@ export function addPlayerToTournament(guildId, tournamentId, userId) {
   const tournament = data.tournaments?.[tournamentId];
 
   if (!tournament) return false;
-  if (tournament.players.includes(userId)) return false;
-
+  // Support legacy string entries and new object entries
+  if (tournament.players.some(p => (typeof p === 'string' ? p === userId : p && p.userId === userId))) return false;
+  logActivity(guildId, 'player_joined', {
+      tournamentId,
+      tournamentName: tournament.name,
+      userId
+    });
+  
   if (tournament.maxSlots && tournament.players.length >= tournament.maxSlots) {
     return false; // Tournament full
   }
 
+  // Preserve legacy behaviour for this helper by adding a string ID if called
   tournament.players.push(userId);
   saveGuild(guildId, data);
+
+  // Record analytics (best-effort)
+  try {
+    analyticsUtil.recordEvent(guildId, "player_joined", { userId });
+  } catch (e) {
+    console.error("analytics.recordEvent failed (addPlayerToTournament):", e);
+  }
+
   return true;
 }
 
@@ -227,10 +310,27 @@ export function removePlayerFromTournament(guildId, tournamentId, userId) {
   if (!tournament) return false;
 
   const initialLength = tournament.players.length;
-  tournament.players = tournament.players.filter(id => id !== userId);
+  tournament.players = tournament.players.filter(p => {
+    if (typeof p === 'string') return p !== userId;
+    if (p && typeof p === 'object' && p.userId) return p.userId !== userId;
+    return true;
+  });
 
   if (tournament.players.length < initialLength) {
     saveGuild(guildId, data);
+
+    // Record analytics (best-effort)
+    try {
+      analyticsUtil.recordEvent(guildId, "player_left", { userId });
+      logActivity(guildId, 'player_left', {
+        tournamentId,
+        tournamentName: tournament.name,
+        userId
+      });
+    } catch (e) {
+      console.error("analytics.recordEvent failed (removePlayerFromTournament):", e);
+    }
+
     return true;
   }
 
@@ -311,6 +411,11 @@ export function addUserPoints(guildId, userId, points) {
 export function setVerifiedRole(guildId, roleId) {
   const guild = loadGuild(guildId);
   guild.verifiedRoleId = roleId;
+  // Also add to verifiedRoles array for multi-role support
+  if (!guild.verifiedRoles) guild.verifiedRoles = [];
+  if (!guild.verifiedRoles.includes(roleId)) {
+    guild.verifiedRoles.push(roleId);
+  }
   saveGuild(guildId, guild);
 }
 
@@ -318,3 +423,58 @@ export function getVerifiedRole(guildId) {
   const guild = loadGuild(guildId);
   return guild.verifiedRoleId || null;
 }
+
+/**
+ * Add an additional verification role (Pro+ feature)
+ * @param {string} guildId - Guild ID
+ * @param {string} roleId - Role ID to add
+ * @returns {boolean} Success
+ */
+export function addVerificationRole(guildId, roleId) {
+  const guild = loadGuild(guildId);
+  if (!guild.verifiedRoles) guild.verifiedRoles = [];
+  
+  if (guild.verifiedRoles.includes(roleId)) {
+    return false; // Already exists
+  }
+
+  // For now, don't enforce limit check here - defer to caller
+  // (to avoid circular import, implement check in command)
+
+  guild.verifiedRoles.push(roleId);
+  saveGuild(guildId, guild);
+  return true;
+}
+
+/**
+ * Get all verification roles for a guild
+ * @param {string} guildId - Guild ID
+ * @returns {array} Array of role IDs
+ */
+export function getVerificationRoles(guildId) {
+  const guild = loadGuild(guildId);
+  return guild.verifiedRoles || [guild.verifiedRoleId].filter(Boolean);
+}
+
+/**
+ * Remove a verification role
+ * @param {string} guildId - Guild ID
+ * @param {string} roleId - Role ID to remove
+ * @returns {boolean} Success
+ */
+export function removeVerificationRole(guildId, roleId) {
+  const guild = loadGuild(guildId);
+  if (!guild.verifiedRoles) guild.verifiedRoles = [];
+  
+  const idx = guild.verifiedRoles.indexOf(roleId);
+  if (idx === -1) return false;
+
+  guild.verifiedRoles.splice(idx, 1);
+  
+  // If removing the primary role, set a new primary
+  if (guild.verifiedRoleId === roleId) {
+    guild.verifiedRoleId = guild.verifiedRoles[0] || null;
+  }
+
+  saveGuild(guildId, guild);
+  return true;}

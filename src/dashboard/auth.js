@@ -15,7 +15,7 @@ function CLIENT_SECRET() {
 }
 
 function REDIRECT_URI() {
-  return process.env.DASHBOARD_REDIRECT_URI;
+  return process.env.DASHBOARD_REDIRECT_URI || `${process.env.VERIFICATION_URL || 'http://bot.vgtournaments.games:9016'}/api/auth/callback`;
 }
 
 /* ------------------------------------------------ */

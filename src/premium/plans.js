@@ -24,10 +24,11 @@ export const PLAN_CONFIG = {
       maxActiveTournaments: 3,
       maxPlayersPerTournament: 50,
       maxVerificationRoles: 1,
-      analyticsHistoryDays: null, // None
+      analyticsHistoryDays: 7, // Basic short-term history for Free tier
       maxCustomRoles: 0,
       storageGB: 0.5
     },
+
 
     features: {
       // Core features
@@ -37,11 +38,14 @@ export const PLAN_CONFIG = {
       roleAssignment: true,
       channelCreation: true,
       verificationSystem: true,
+      automaticVerifiedRoles: true, // Auto-assign verified roles
       
       // Branding
       defaultBranding: true,
       customEmbedColor: false,
       customBranding: false, // No custom footer/banner
+      customEmojis: false, // No custom emojis
+      premiumDashboardThemes: false,
       
       // Automation
       autoRegistrationClose: false,
@@ -49,12 +53,23 @@ export const PLAN_CONFIG = {
       autoEndTournaments: false,
       fullAutomation: false,
       advancedVerification: false, // Only 1 verification role
+      scheduledTournaments: false, // No scheduling
       
       // Analytics & Data
-      basicAnalytics: false,
+      basicAnalytics: false, // No analytics for free
       detailedAnalytics: false,
+      advancedReports: false,
       csvExport: false,
+      jsonExport: false,
       dashboardAccess: true, // Basic dashboard only
+      basicDashboardFilters: false,
+      advancedDashboardFilters: false,
+      
+      // Integrations
+      webhookIntegrations: false,
+      
+      // History & Records
+      tournamentHistory: false, // No tournament history
       
       // Support
       prioritySupport: false
@@ -104,11 +119,14 @@ export const PLAN_CONFIG = {
       roleAssignment: true,
       channelCreation: true,
       verificationSystem: true,
+      automaticVerifiedRoles: true, // Auto-assign verified roles
       
       // Branding
       defaultBranding: true,
       customEmbedColor: true, // Can customize embed color
       customBranding: false,
+      customEmojis: false, // No custom emojis
+      premiumDashboardThemes: false,
       
       // Automation
       autoRegistrationClose: true,
@@ -116,12 +134,23 @@ export const PLAN_CONFIG = {
       autoEndTournaments: false,
       fullAutomation: false,
       advancedVerification: false,
+      scheduledTournaments: true, // Limited scheduling (start/end time only)
       
       // Analytics & Data
       basicAnalytics: true,
       detailedAnalytics: false,
+      advancedReports: false,
       csvExport: false,
+      jsonExport: false,
       dashboardAccess: true,
+      basicDashboardFilters: true, // Limited filters
+      advancedDashboardFilters: false,
+      
+      // Integrations
+      webhookIntegrations: false, // Not available in Starter
+      
+      // History & Records
+      tournamentHistory: true, // Basic history available
       
       // Support
       prioritySupport: true // Standard priority support
@@ -172,11 +201,14 @@ export const PLAN_CONFIG = {
       roleAssignment: true,
       channelCreation: true,
       verificationSystem: true,
+      automaticVerifiedRoles: true, // Auto-assign verified roles
       
       // Branding
       defaultBranding: true,
       customEmbedColor: true,
       customBranding: true, // Custom footer text and banner
+      customEmojis: false, // Not available in Pro
+      premiumDashboardThemes: false,
       
       // Automation
       autoRegistrationClose: true,
@@ -184,12 +216,23 @@ export const PLAN_CONFIG = {
       autoEndTournaments: true,
       fullAutomation: true,
       advancedVerification: true, // Multiple verification roles
+      scheduledTournaments: true, // Full scheduling capabilities
       
       // Analytics & Data
       basicAnalytics: true,
       detailedAnalytics: true, // Detailed analytics
+      advancedReports: true, // Advanced reports
       csvExport: true, // Dashboard exports (CSV)
+      jsonExport: false, // JSON export only in Elite
       dashboardAccess: true,
+      basicDashboardFilters: true,
+      advancedDashboardFilters: true, // Advanced filters
+      
+      // Integrations
+      webhookIntegrations: true, // Custom webhook support
+      
+      // History & Records
+      tournamentHistory: true, // Full tournament history with filters
       
       // Support
       prioritySupport: true // Faster priority support
@@ -240,11 +283,14 @@ export const PLAN_CONFIG = {
       roleAssignment: true,
       channelCreation: true,
       verificationSystem: true,
+      automaticVerifiedRoles: true, // Auto-assign verified roles
       
       // Branding
       defaultBranding: true,
       customEmbedColor: true,
       customBranding: true,
+      customEmojis: true, // Custom emojis for Elite
+      premiumDashboardThemes: true, // Premium dashboard themes
       
       // Automation
       autoRegistrationClose: true,
@@ -252,14 +298,28 @@ export const PLAN_CONFIG = {
       autoEndTournaments: true,
       fullAutomation: true,
       advancedVerification: true,
+      scheduledTournaments: true, // Full scheduling
       
       // Analytics & Data
       basicAnalytics: true,
       detailedAnalytics: true,
-      csvExport: true,
+      advancedReports: true,
+      csvExport: true, // Full data export (CSV)
+      jsonExport: true, // Full data export (JSON) - Elite only
       dashboardAccess: true,
+      basicDashboardFilters: true,
+      advancedDashboardFilters: true,
       advancedDashboard: true, // Advanced dashboard controls
-      publicListings: true, // Public tournament listings (future-ready)
+      publicListings: true, // Public tournament listings
+      
+      // Integrations
+      webhookIntegrations: true, // Unlimited custom webhook support
+      
+      // History & Records
+      tournamentHistory: true, // Unlimited history
+      
+      // Future Features
+      earlyAccess: true, // Access to experimental features
       
       // Support
       prioritySupport: true // Top-priority support

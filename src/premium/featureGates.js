@@ -43,6 +43,7 @@ export function checkFeatureGate(guildId, featureName) {
  * @returns {object} { allowed: boolean, message?: string, remaining?: number }
  */
 export function checkLimitGate(guildId, limitName, currentUsage = null) {
+  // Always recalculate usage if not provided to ensure accuracy
   const check = checkLimit(guildId, limitName, currentUsage);
   const status = getPremiumStatus(guildId);
 

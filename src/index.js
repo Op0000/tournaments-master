@@ -5,6 +5,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { Client, Collection, GatewayIntentBits, EmbedBuilder } from "discord.js";
 import { handleButtons } from "./interactions/buttons.js";
+import { handleModals } from "./interactions/modals.js";
 import { startStatusSystem, sendShutdownNotice } from "./utils/statusNotifier.js";
 import { markRestart } from "./utils/statusNotifier.js";
 import { startDashboard } from "./dashboard/server.js";
@@ -36,12 +37,14 @@ client.on("interactionCreate", async (i) => {
       if (c) await c.execute(i);
     } else if (i.isButton() || i.isStringSelectMenu()) {
       await handleButtons(i);
+    } else if (i.isModalSubmit()) {
+      await handleModals(i);
     }
   } catch (e) {
     console.error("Interaction error:", e);
     try {
       if (!i.replied && !i.deferred) {
-        await i.reply({ content: "❌ Interaction failed.", ephemeral: true });
+        await i.reply({ content: "❌ Interaction failed.", flags: 1 << 6 });
       } else if (i.deferred && !i.replied) {
         await i.editReply({ content: "❌ Interaction failed." });
       }
@@ -54,13 +57,21 @@ client.on("interactionCreate", async (i) => {
 client.once("ready", async () => {
   console.log(`🤖 Logged in as ${client.user.tag}`);
   await startStatusSystem(client);
-  const port = process.env.PORT || 9016;
+  const port = process.env.PORT || 9099;
   startDashboard(client, port);
 
   // Cleanup expired verification tokens every 5 minutes
   setInterval(() => {
     cleanupExpiredTokens();
   }, 5 * 60 * 1000);
+
+  // Start tournament automation scheduler (non-blocking background job)
+  try {
+    const { startScheduler } = await import("./utils/tournamentScheduler.js");
+    startScheduler(client);
+  } catch (e) {
+    console.error("Failed to start tournament scheduler:", e);
+  }
 });
 
 client.on("guildCreate", async (guild) => {
@@ -105,6 +116,7 @@ client.on('messageCreate', async message => {
 
 process.on("SIGTERM", async () => {
   console.log("SIGTERM (host restart)");
+  try { const { stopScheduler } = await import("./utils/tournamentScheduler.js"); stopScheduler(); } catch (e) { }
   markRestart();
   await sendShutdownNotice(client, "Restarting", true);
   process.exit(0);
@@ -112,6 +124,7 @@ process.on("SIGTERM", async () => {
 
 process.on("SIGINT", async () => {
   console.log("SIGINT (manual restart)");
+  try { const { stopScheduler } = await import("./utils/tournamentScheduler.js"); stopScheduler(); } catch (e) { }
   markRestart();
   await sendShutdownNotice(client, "Restarting", true);
   process.exit(0);

@@ -10,6 +10,7 @@ export * from "./plans.js";
 export {
   initializePremium,
   getPremiumStatus,
+  getEffectiveConfig,
   setPremiumPlan,
   hasFeature,
   checkLimit,
@@ -57,6 +58,15 @@ export {
   getSubscriptionStats,
   applyPromoCode
 } from "./billing.js";
+
+// Branding (customization)
+export {
+  saveImageFromUrl,
+  validateAndSetCustomization,
+  getCustomization,
+  getEmoji,
+  clearGuildBrandingOnDowngrade
+} from "./branding.js";
 
 // Analytics
 export {

@@ -16,10 +16,13 @@ import {
   removePlayerFromTournament,
   getPointsLeaderboard,
   setUserPoints,
-  loadGuild
+  loadGuild,
+  saveGuild
 } from '../storage/guildStore.js';
 
 import { getTokenData, validateAndConsumeToken } from '../storage/verificationTokens.js';
+import fs from 'fs';
+import mime from 'mime-types';
 import { markUserVerified } from '../storage/verifiedUsers.js';
 
 // Auth
@@ -38,12 +41,41 @@ import {
   createTournamentChannel,
   grantPlayerAccess,
   revokePlayerAccess,
-  updateTournamentInfo
+  updateTournamentInfo,
+  sendTournamentAnnouncement
 } from '../utils/tournamentChannel.js';
-import { getPremiumStatus } from '../premium/premiumUtils.js';
+import { getPremiumStatus, hasFeature, getEffectiveConfig } from '../premium/premiumUtils.js';
+import { getPlanConfig, PLANS } from '../premium/plans.js';
 import { getAnalyticsReport, exportAnalyticsCSV, exportAnalyticsJSON, getAdvancedReport } from '../premium/analytics.js';
+import { 
+  requireFeature, 
+  checkFeatureAccess, 
+  validateTournamentData, 
+  validateCustomizationData,
+  getFeatureAvailability,
+  auditFeatureAccess,
+  sanitizeAutomationConfig
+} from './premiumEnforcement.js';
+import analyticsUtil from '../utils/analytics.js';
 import { logPremiumEvent } from '../premium/premiumUtils.js';
 import { archiveTournament, getArchivedTournaments } from '../storage/guildStore.js';
+import {
+  addWebhook,
+  updateWebhook,
+  removeWebhook,
+  getWebhooks,
+  testWebhook,
+  getWebhookLogs,
+  clearWebhookLogs,
+  getWebhookStats
+} from '../premium/webhooks.js';
+import {
+  generateTournamentCSV,
+  generateTournamentExcel,
+  generateExportFilename,
+  validateExportRequest,
+  getExportStats
+} from '../utils/tournamentExport.js';
 
 const app = express();
 
@@ -88,6 +120,16 @@ app.use(
 );
 
 app.use(express.json());
+app.use('/dashboard.html', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+app.use('/dashboard', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
 app.use(express.static(path.join(__dirname, 'views')));
 
 /* -------------------- */
@@ -112,6 +154,16 @@ app.get('/', (_, res) => {
   res.sendFile(path.join(__dirname, 'views', 'index.html'));
 });
 
+app.get('/dashboard', (_, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'views', 'dashboard.html'));
+});
+
+app.get('/dashboard.html', (_, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'views', 'dashboard.html'));
+});
+
 app.get('/api/status', (_, res) => {
   const client = app.get('discordClient');
   res.json({
@@ -134,6 +186,10 @@ app.get('/terms-conditions', (_, res) => {
 
 app.get('/changelog', (_, res) => {
   res.sendFile(path.join(__dirname, 'views', 'changelog.html'));
+});
+
+app.get('/pricing', (_, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'pricing.html'));
 });
 
 app.get('/api/changelog', async (_, res) => {
@@ -169,18 +225,38 @@ app.get('/api/auth/callback', async (req, res) => {
 
   try {
     const token = await exchangeCode(code);
+    if (!token?.success || !token?.data?.access_token) {
+      console.error("Auth error: token exchange failed", token?.error || token);
+      return res.status(400).send("Authentication failed");
+    }
+
     const user = await getUserInfo(token.data.access_token);
+    if (!user?.success || !user?.data?.id) {
+      console.error("Auth error: failed to fetch user info");
+      return res.status(400).send("Authentication failed");
+    }
+
     const guilds = await getUserGuilds(token.data.access_token);
 
     req.session.user = user.data;
     req.session.accessToken = token.data.access_token;
-    // Standardize guild data structure for consistency
-    req.session.guilds = (guilds.data || []).map(g => ({
-      ...g,
-      permissions: g.permissions ? g.permissions.toString() : '0'
-    }));
+    
+    // Filter guilds to only show those where user has Manage Server or Administrator permissions
+    const ADMINISTRATOR = 0x8n;
+    const MANAGE_GUILD = 0x20n;
+    
+    req.session.guilds = (guilds?.data || [])
+      .filter(g => {
+        if (g.owner === true) return true;
+        const perms = BigInt(g.permissions || '0');
+        return (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
+      })
+      .map(g => ({
+        ...g,
+        permissions: g.permissions ? g.permissions.toString() : '0'
+      }));
 
-    res.redirect('/dashboard.html');
+    res.redirect('/dashboard');
   } catch (err) {
     console.error("Auth error:", err);
     res.status(500).send("Authentication failed");
@@ -194,6 +270,39 @@ app.get('/api/auth/logout', async (req, res) => {
 
 app.get('/api/auth/me', requireAuth, (req, res) => {
   res.json({ user: req.session.user, guilds: req.session.guilds });
+});
+
+// Debug endpoint for premium status (helpful for troubleshooting)
+app.get('/api/debug/premium', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const guild = loadGuild(guildId);
+    const status = getPremiumStatus(guildId);
+    
+    res.json({
+      guildId,
+      premiumData: guild.premium || null,
+      computedStatus: status,
+      planDetected: status?.plan || 'free',
+      isActive: status?.isActive || false
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/* -------------------- */
+/* FEATURE AVAILABILITY */
+/* -------------------- */
+// Get feature availability for UI layer control
+app.get('/api/features/availability', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const availability = getFeatureAvailability(guildId);
+    res.json(availability);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to get feature availability' });
+  }
 });
 
 /* -------------------- */
@@ -219,45 +328,300 @@ app.get('/api/guild', requireAuth, requireGuildAccess, (req, res) => {
   });
 });
 
+// Verification stats endpoint
+app.get('/api/verification/stats', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  
+  try {
+    // Count verified users for this guild
+    // Since verification is global, we'll return a simple count
+    // In a production system, you'd filter by guild members
+    const verifiedUsersPath = path.join(process.cwd(), 'data', 'verifiedUsers.json');
+    let count = 0;
+    
+    if (fs.existsSync(verifiedUsersPath)) {
+      const data = JSON.parse(fs.readFileSync(verifiedUsersPath, 'utf-8'));
+      count = Object.keys(data).length;
+    }
+    
+    res.json({ count, guildId });
+  } catch (err) {
+    console.error('Verification stats error:', err);
+    res.json({ count: 0, guildId });
+  }
+});
+
 app.get('/api/tournaments', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   res.json(getTournaments(guildId));
 });
 
 // Premium: Get guild premium status
+import multer from 'multer';
+import branding from '../premium/branding.js';
+
+app.use('/uploads', express.static(path.join(__dirname, '../../data/uploads')));
+
+// Premium: Get guild premium status
 app.get('/api/premium/status', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
     const status = getPremiumStatus(guildId);
-    const guildData = loadGuild(guildId);
-    res.json({ premium: guildData.premium || {}, status });
+    const effectiveConfig = getEffectiveConfig(status);
+    
+    // Return status with effective config (respects expiration)
+    res.json({ 
+      status: {
+        ...status,
+        config: effectiveConfig,
+        // Also include original plan info for reference
+        originalPlan: status.plan,
+        effectivePlan: status.isActive ? status.plan : PLANS.FREE
+      }
+    });
   } catch (err) {
     res.status(500).json({ error: 'Failed to get premium status' });
   }
 });
 
-// Premium: Export analytics (csv or json)
-app.get('/api/premium/export', requireAuth, requireGuildAccess, (req, res) => {
-  const { guild: guildId, type = 'json', report = 'tournaments' } = req.query;
+// Premium: Get current plan info with features
+app.get('/api/premium/plan', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
   try {
+    const status = getPremiumStatus(guildId);
+    const planConfig = getEffectiveConfig(status);
+    const effectivePlan = status.isActive ? status.plan : PLANS.FREE;
+    
+    res.json({
+      plan: effectivePlan,
+      originalPlan: status.plan,
+      displayName: planConfig.displayName,
+      color: planConfig.color,
+      isActive: status.isActive,
+      expiresAt: status.expiresAt,
+      features: planConfig.features || {},
+      limits: planConfig.limits || {}
+    });
+  } catch (err) {
+    console.error('Premium plan fetch error:', err);
+    res.status(500).json({ error: 'Failed to get plan info' });
+  }
+});
+
+
+const upload = multer({ limits: { fileSize: 2 * 1024 * 1024 } }); // 2MB general limit
+
+// Get current customization
+app.get('/api/customization', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const customization = branding.getCustomization(guildId);
+    res.json({ customization });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to get customization', details: err.message });
+  }
+});
+
+// Set customization (json fields)
+app.post('/api/customization', requireAuth, requireGuildAccess, auditFeatureAccess('customBranding'), (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    // Layer 2 & 3: Validate and sanitize customization data based on plan
+    const validation = validateCustomizationData(guildId, req.body || {});
+    
+    if (!validation.valid) {
+      return res.status(403).json({ 
+        error: 'Customization not allowed on current plan',
+        details: validation.errors,
+        currentPlan: getPremiumStatus(guildId).plan
+      });
+    }
+    
+    // Use sanitized data to ensure premium-only fields are not saved
+    const updated = branding.validateAndSetCustomization(guildId, validation.sanitizedData);
+    logPremiumEvent(guildId, 'customization_updated', { by: req.session.user.id });
+    res.json({ success: true, customization: updated });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Upload image (banner or logo)
+app.post('/api/customization/upload', requireAuth, requireGuildAccess, auditFeatureAccess('customBranding'), upload.single('file'), async (req, res) => {
+  const { guild: guildId, type } = req.query; // type=banner|logo|emoji
+  if (!type || !['banner', 'logo', 'emoji'].includes(type)) return res.status(400).json({ error: 'Invalid type' });
+  
+  try {
+    // Layer 2: API Validation - Check feature access based on upload type
+    if (type === 'banner' || type === 'logo') {
+      const access = checkFeatureAccess(guildId, 'customBranding');
+      if (!access.allowed) {
+        return res.status(403).json({ 
+          error: access.message,
+          currentPlan: access.currentPlan,
+          requiredPlans: access.requiredPlans
+        });
+      }
+    }
+    
+    if (type === 'emoji') {
+      const access = checkFeatureAccess(guildId, 'customEmojis');
+      if (!access.allowed) {
+        return res.status(403).json({ 
+          error: access.message,
+          currentPlan: access.currentPlan,
+          requiredPlans: access.requiredPlans
+        });
+      }
+    }
+    if (!req.file) return res.status(400).json({ error: 'Missing file' });
+    const mimetype = req.file.mimetype;
+    if (!/^(image\/(png|jpeg|webp|gif))$/.test(mimetype)) return res.status(400).json({ error: 'Unsupported file type' });
+
+    // size limits per type
+    const max = type === 'emoji' ? 256 * 1024 : type === 'logo' ? 512 * 1024 : 1024 * 1024;
+    if (req.file.size > max) return res.status(400).json({ error: 'File too large for this type' });
+
+    // Save file
+    const ext = mime.extension(mimetype) || 'png';
+    const dir = path.join(process.cwd(), 'data', 'uploads', guildId);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    const fileName = `${type}.${ext}`;
+    const filePath = path.join(dir, fileName);
+    fs.writeFileSync(filePath, req.file.buffer);
+
+    // update guild
+    const guild = loadGuild(guildId);
+    guild.premium = guild.premium || {};
+    guild.premium.customization = guild.premium.customization || {};
+
+    const publicPath = `/uploads/${guildId}/${fileName}`;
+    if (type === 'banner') guild.premium.customization.bannerUrl = publicPath;
+    if (type === 'logo') guild.premium.customization.logoUrl = publicPath;
+    if (type === 'emoji') {
+      guild.premium.customization.emojiUrl = publicPath;
+      // store fallback default emoji slot too
+      guild.premium.customization.customEmoji = guild.premium.customization.customEmoji || {};
+      guild.premium.customization.customEmoji.uploaded = publicPath;
+    }
+
+    saveGuild(guildId, guild);
+    logPremiumEvent(guildId, 'upload_customization', { type, by: req.session.user.id });
+    res.json({ success: true, url: publicPath });
+  } catch (err) {
+    console.error('Upload error:', err);
+    res.status(500).json({ error: 'Upload failed', details: err.message });
+  }
+});
+
+// Premium: Export analytics (csv or excel)
+app.get('/api/premium/export', requireAuth, requireGuildAccess, auditFeatureAccess('csvExport'), (req, res) => {
+  const { guild: guildId, type = 'csv', report = 'tournaments' } = req.query;
+  try {
+    // Get premium status to check features
+    const status = getPremiumStatus(guildId);
+    const plan = status?.plan || 'free';
+    
+    console.log(`[Analytics Export] Guild ${guildId} - Plan: ${plan}, Type: ${type}, Report: ${report}`);
+    
+    // Layer 2: API Validation - Check feature availability based on plan
+    if (type === 'csv' || type === 'excel') {
+      const access = checkFeatureAccess(guildId, 'csvExport');
+      if (!access.allowed) {
+        return res.status(403).json({ 
+          error: access.message,
+          currentPlan: access.currentPlan,
+          requiredPlans: access.requiredPlans
+        });
+      }
+    }
+    
+    // Layer 2: JSON Export requires Elite only
+    if (type === 'json') {
+      const access = checkFeatureAccess(guildId, 'jsonExport');
+      if (!access.allowed) {
+        return res.status(403).json({ 
+          error: access.message,
+          currentPlan: access.currentPlan,
+          requiredPlans: access.requiredPlans
+        });
+      }
+    }
+
+    // Generate export data based on type
     if (type === 'csv') {
       const csv = exportAnalyticsCSV(guildId, report);
       res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="analytics-${report}-${guildId}-${Date.now()}.csv"`);
+      
+      // Log export activity
+      logActivity(guildId, 'analytics_exported', {
+        format: 'csv',
+        report,
+        exportedBy: req.session.user.id,
+        exportedByUsername: req.session.user.username,
+        source: 'dashboard'
+      });
+      
+      return res.send(csv);
+    }
+    
+    if (type === 'excel') {
+      // Generate Excel-compatible CSV (same format, different extension)
+      const csv = exportAnalyticsCSV(guildId, report);
+      res.setHeader('Content-Type', 'application/vnd.ms-excel');
+      res.setHeader('Content-Disposition', `attachment; filename="analytics-${report}-${guildId}-${Date.now()}.xls"`);
+      
+      // Log export activity
+      logActivity(guildId, 'analytics_exported', {
+        format: 'excel',
+        report,
+        exportedBy: req.session.user.id,
+        exportedByUsername: req.session.user.username,
+        source: 'dashboard'
+      });
+      
       return res.send(csv);
     }
 
-    const json = exportAnalyticsJSON(guildId);
-    res.setHeader('Content-Type', 'application/json');
-    return res.send(json);
+    if (type === 'json') {
+      const json = exportAnalyticsJSON(guildId);
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', `attachment; filename="analytics-${guildId}-${Date.now()}.json"`);
+      
+      // Log export activity
+      logActivity(guildId, 'analytics_exported', {
+        format: 'json',
+        report: 'full',
+        exportedBy: req.session.user.id,
+        exportedByUsername: req.session.user.username,
+        source: 'dashboard'
+      });
+      
+      return res.send(json);
+    }
+    
+    return res.status(400).json({ error: 'Invalid export type. Use csv, excel, or json.' });
   } catch (err) {
+    console.error('Export error:', err);
     res.status(500).json({ error: 'Export failed', details: err.message });
   }
 });
 
 // Premium: Get analytics report
-app.get('/api/analytics/report', requireAuth, requireGuildAccess, (req, res) => {
+app.get('/api/analytics/report', requireAuth, requireGuildAccess, auditFeatureAccess('basicAnalytics'), (req, res) => {
   const { guild: guildId, period = '7d' } = req.query;
   try {
+    // Layer 2: API Validation - Check if analytics is available
+    const access = checkFeatureAccess(guildId, 'basicAnalytics');
+    if (!access.allowed) {
+      return res.status(403).json({ 
+        error: access.message,
+        currentPlan: access.currentPlan,
+        requiredPlans: access.requiredPlans
+      });
+    }
+
     const report = getAnalyticsReport(guildId, period);
     res.json(report);
   } catch (err) {
@@ -266,9 +630,19 @@ app.get('/api/analytics/report', requireAuth, requireGuildAccess, (req, res) => 
 });
 
 // Premium: Advanced report (Pro/Elite)
-app.get('/api/analytics/advanced', requireAuth, requireGuildAccess, (req, res) => {
+app.get('/api/analytics/advanced', requireAuth, requireGuildAccess, auditFeatureAccess('advancedReports'), (req, res) => {
   const { guild: guildId } = req.query;
   try {
+    // Layer 2: API Validation - Check if advanced analytics is available
+    const access = checkFeatureAccess(guildId, 'advancedReports');
+    if (!access.allowed) {
+      return res.status(403).json({ 
+        error: access.message,
+        currentPlan: access.currentPlan,
+        requiredPlans: access.requiredPlans
+      });
+    }
+
     const report = getAdvancedReport(guildId);
     res.json(report);
   } catch (err) {
@@ -277,9 +651,19 @@ app.get('/api/analytics/advanced', requireAuth, requireGuildAccess, (req, res) =
 });
 
 // Archives: list and archive a tournament
-app.get('/api/archives', requireAuth, requireGuildAccess, (req, res) => {
+app.get('/api/archives', requireAuth, requireGuildAccess, auditFeatureAccess('tournamentHistory'), (req, res) => {
   const { guild: guildId } = req.query;
   try {
+    // Layer 2: API Validation - Tournament history is a Starter+ feature
+    const access = checkFeatureAccess(guildId, 'tournamentHistory');
+    if (!access.allowed) {
+      return res.status(403).json({ 
+        error: access.message,
+        currentPlan: access.currentPlan,
+        requiredPlans: access.requiredPlans
+      });
+    }
+
     const archives = getArchivedTournaments(guildId);
     res.json(archives);
   } catch (err) {
@@ -291,6 +675,11 @@ app.post('/api/tournaments/:id/archive', requireAuth, requireGuildAccess, (req, 
   const { guild: guildId } = req.query;
   const { id } = req.params;
   try {
+    // Tournament history is a Starter+ feature
+    if (!hasFeature(guildId, 'tournamentHistory')) {
+      return res.status(403).json({ error: 'Tournament archiving requires Starter or higher plan' });
+    }
+
     const success = archiveTournament(guildId, id);
     if (success) {
       logPremiumEvent(guildId, 'tournament_archived', { id });
@@ -301,34 +690,383 @@ app.post('/api/tournaments/:id/archive', requireAuth, requireGuildAccess, (req, 
   }
 });
 
-app.get('/api/tournaments/:id', requireAuth, requireGuildAccess, (req, res) => {
+app.get('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, res) => {
   const { guild: guildId } = req.query;
   const { id } = req.params;
   const t = getTournament(guildId, id);
   if (!t) return res.status(404).json({ error: "Tournament not found" });
+
+  // Enrich trigger info with display name when possible
+  try {
+    const client = app.get('discordClient');
+    const last = t.lastTriggeredBy;
+    if (last && last.id && client) {
+      const guild = client.guilds.cache.get(guildId);
+      if (guild) {
+        try {
+          const member = await guild.members.fetch(last.id).catch(() => null);
+          if (member) {
+            t.lastTriggeredBy.displayName = member.user.username || `${member.user.tag}`;
+          }
+        } catch (e) {
+          // ignore failures
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Failed to enrich trigger info:', err);
+  }
+
   res.json(t);
 });
 
-app.post('/api/tournaments', requireAuth, requireGuildAccess, (req, res) => {
-  const { guild: guildId } = req.query;
-  const t = createTournament(guildId, req.body);
-  if (!t) return res.status(400).json({ error: "Tournament already exists or invalid data" });
-  res.json(t);
-});
-
-app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, (req, res) => {
+// Export tournament registrations (CSV or Excel)
+app.get('/api/tournaments/:id/export', requireAuth, requireGuildAccess, async (req, res) => {
   const { guild: guildId } = req.query;
   const { id } = req.params;
-  const t = updateTournament(guildId, id, req.body);
+  const format = req.query.format || 'csv'; // 'csv' or 'excel'
+
+  try {
+    const t = getTournament(guildId, id);
+    if (!t) {
+      return res.status(404).json({ error: "Tournament not found" });
+    }
+
+    // Validate export request (security check)
+    const validation = validateExportRequest(t, guildId);
+    if (!validation.valid) {
+      return res.status(403).json({ error: validation.error });
+    }
+
+    // Generate export content
+    let exportContent;
+    let contentType;
+    let filename;
+
+    if (format === 'excel') {
+      exportContent = generateTournamentExcel(t, guildId);
+      contentType = 'text/csv; charset=utf-8';
+      filename = generateExportFilename(t, 'excel');
+    } else {
+      exportContent = generateTournamentCSV(t, guildId);
+      contentType = 'text/csv; charset=utf-8';
+      filename = generateExportFilename(t, 'csv');
+    }
+
+    // Log export activity
+    try {
+      const stats = getExportStats(t);
+      analyticsUtil.recordEvent(guildId, "tournament_exported", { 
+        tournamentId: t.id, 
+        format,
+        playerCount: stats.playerCount,
+        source: 'dashboard'
+      });
+    } catch (err) {
+      console.error("Failed to log export activity:", err);
+    }
+
+    // Set headers for file download
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-cache');
+    
+    // Send the file
+    res.send(exportContent);
+
+  } catch (err) {
+    console.error("Export failed:", err);
+    res.status(500).json({ error: "Export failed", message: err.message });
+  }
+});
+
+app.post('/api/tournaments', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+
+  // Check tournament creation limit
+  try {
+    const { checkLimitGate } = await import('../premium/featureGates.js');
+    const limitCheck = checkLimitGate(guildId, 'maxActiveTournaments');
+    if (!limitCheck.allowed) {
+      return res.status(400).json({ error: limitCheck.message });
+    }
+  } catch (err) {
+    console.error('Limit check error:', err);
+  }
+
+  // Layer 2 & 3: Validate and sanitize tournament data
+  const validation = validateTournamentData(guildId, req.body);
+  if (!validation.valid) {
+    return res.status(403).json({ 
+      error: 'Tournament configuration not allowed on current plan',
+      details: validation.errors,
+      currentPlan: validation.plan
+    });
+  }
+  
+  // Use sanitized data to create tournament
+  const t = createTournament(guildId, validation.sanitizedData);
+  if (!t) return res.status(400).json({ error: "Tournament already exists or invalid data" });
+  
+  // Log activity
+  logActivity(guildId, 'tournament_created', {
+    tournamentId: t.id,
+    tournamentName: t.name,
+    createdBy: req.session.user.id,
+    createdByUsername: req.session.user.username,
+    source: 'dashboard'
+  });
+  
+  res.json(t);
+});
+
+app.patch('/api/tournaments/:id', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const existing = getTournament(guildId, id);
+  
+  if (!existing) {
+    return res.status(404).json({ error: "Tournament not found" });
+  }
+
+  // Layer 2 & 3: Validate and sanitize tournament update data
+  const validation = validateTournamentData(guildId, req.body);
+  if (!validation.valid) {
+    return res.status(403).json({ 
+      error: 'Tournament configuration not allowed on current plan',
+      details: validation.errors,
+      currentPlan: validation.plan
+    });
+  }
+
+  // Handle automation scheduling quota and premium gates
+  try {
+    const sanitizedData = validation.sanitizedData;
+    if (sanitizedData?.automation) {
+      const { automation } = sanitizedData;
+
+      // If attempting to set a startAt where none existed, check scheduled limits
+      if (automation.startAt && !(existing?.automation?.startAt)) {
+        const { checkLimitGate } = await import('../premium/featureGates.js');
+        const limitCheck = checkLimitGate(guildId, 'maxScheduledTournaments');
+        if (!limitCheck.allowed) {
+          return res.status(400).json({ error: limitCheck.message });
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Validation error:', err);
+  }
+
+  // Track changed fields for activity log
+  const changedFields = [];
+  const sanitizedBody = validation.sanitizedData;
+  if (sanitizedBody.name && sanitizedBody.name !== existing.name) changedFields.push('name');
+  if (sanitizedBody.description !== undefined && sanitizedBody.description !== existing.description) changedFields.push('description');
+  if (sanitizedBody.maxSlots !== undefined && sanitizedBody.maxSlots !== existing.maxSlots) changedFields.push('maxSlots');
+  if (sanitizedBody.prize !== undefined && sanitizedBody.prize !== existing.prize) changedFields.push('prize');
+  if (sanitizedBody.bannerUrl !== undefined && sanitizedBody.bannerUrl !== existing.bannerUrl) changedFields.push('bannerUrl');
+  if (sanitizedBody.rules !== undefined) changedFields.push('rules');
+  if (sanitizedBody.groups !== undefined && sanitizedBody.groups !== existing.groups) changedFields.push('groups');
+  if (sanitizedBody.publicListing !== undefined && sanitizedBody.publicListing !== existing.publicListing) changedFields.push('publicListing');
+  if (sanitizedBody.automation) changedFields.push('automation');
+  if (sanitizedBody.lifecycle && sanitizedBody.lifecycle !== existing.lifecycle) changedFields.push('lifecycle');
+
+  const t = updateTournament(guildId, id, sanitizedBody);
   if (!t) return res.status(404).json({ error: "Tournament not found" });
+
+  // Adjust scheduled usage tracking when startAt is added/removed by dashboard
+  try {
+    const prev = existing?.automation?.startAt;
+    const nowVal = t?.automation?.startAt;
+    if (!prev && nowVal) {
+      // Don't use incrementUsage - it's incorrect. scheduledCount is calculated from real data now
+    }
+    if (prev && !nowVal) {
+      // Don't use incrementUsage - it's incorrect. scheduledCount is calculated from real data now
+    }
+  } catch (err) {
+    console.error('Failed to update scheduledCount usage:', err);
+  }
+
+  // Log activity for significant changes
+  if (changedFields.length > 0) {
+    logActivity(guildId, 'tournament_edited', {
+      tournamentId: t.id,
+      tournamentName: t.name,
+      fields: changedFields.join(', '),
+      editedBy: req.session.user.id,
+      editedByUsername: req.session.user.username,
+      source: 'dashboard'
+    });
+  }
+
   res.json(t);
 });
 
 app.delete('/api/tournaments/:id', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   const { id } = req.params;
+  
+  // Get tournament info before deleting for activity log
+  const tournament = getTournament(guildId, id);
+  
   const success = deleteTournament(guildId, id);
+  
+  if (success && tournament) {
+    // Log deletion activity
+    logActivity(guildId, 'tournament_deleted', {
+      tournamentId: id,
+      tournamentName: tournament.name,
+      lifecycle: tournament.lifecycle,
+      playerCount: (tournament.players || []).length,
+      deletedBy: req.session.user.id,
+      deletedByUsername: req.session.user.username,
+      source: 'dashboard'
+    });
+  }
+  
   res.json({ success });
+});
+
+/**
+ * Automations API (Premium/Admin only)
+ */
+app.get('/api/automations', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const guild = loadGuild(guildId);
+    const automations = guild.automations || [];
+    // Also include tournament automations
+    const tournaments = getTournaments(guildId).filter(t => t?.automation && (t.automation.enabled || t.automation.startAt));
+    const tournamentAutomations = tournaments.map(t => ({
+      id: `tournament_${t.id}`,
+      name: `Tournament: ${t.name}`,
+      trigger: t.automation.startAt ? 'scheduled' : 'manual',
+      action: 'start_tournament',
+      tournamentId: t.id,
+      active: t.automation.enabled,
+      config: t.automation
+    }));
+    res.json([...automations, ...tournamentAutomations]);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch automations' });
+  }
+});
+
+// Create new automation
+app.post('/api/automations', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { name, trigger, action, config } = req.body;
+  
+  try {
+    // Check premium access
+    const status = getPremiumStatus(guildId);
+    const plan = status?.plan || 'free';
+    
+    console.log(`[Automation Create] Guild ${guildId} - Plan: ${plan}`);
+    
+    if (!plan || plan === 'free') {
+      return res.status(403).json({ error: 'Automations require a Premium plan', currentPlan: plan });
+    }
+    
+    const guild = loadGuild(guildId);
+    if (!guild.automations) guild.automations = [];
+    
+    const newAutomation = {
+      id: `auto_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      name: name || 'New Automation',
+      trigger: trigger || 'manual',
+      action: action || 'notify',
+      config: config || {},
+      active: true,
+      createdAt: Date.now(),
+      createdBy: req.session.user.id
+    };
+    
+    guild.automations.push(newAutomation);
+    saveGuild(guildId, guild);
+    
+    res.json({ success: true, automation: newAutomation });
+  } catch (err) {
+    console.error('Create automation error:', err);
+    res.status(500).json({ error: 'Failed to create automation' });
+  }
+});
+
+app.post('/api/automations/:id/cancel', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  try {
+    const t = getTournament(guildId, id);
+    if (!t) return res.status(404).json({ error: 'Tournament not found' });
+
+    // Premium gate
+    const { checkAutomationGate } = await import('../premium/featureGates.js');
+    const gate = checkAutomationGate(guildId, 'autoStartTournaments');
+    if (!gate.allowed) return res.status(403).json({ error: gate.message });
+
+    // Clear schedule and disable automation
+    const hadStart = !!t.automation?.startAt;
+    t.automation.startAt = null;
+    t.automation.enabled = false;
+
+    const updated = updateTournament(guildId, id, { automation: t.automation });
+
+    // decrement scheduledCount if applicable
+    if (hadStart) {
+      try { const { incrementUsage } = await import('../premium/premiumUtils.js'); incrementUsage(guildId, 'scheduledCount', -1); } catch (e) { console.error('Failed to decrement scheduledCount', e); }
+    }
+
+    // Log
+    try { logPremiumEvent(guildId, 'automation_cancelled', { id, by: req.session.user.id }); } catch (e) {}
+
+    res.json(updated);
+  } catch (err) {
+    console.error('Cancel automation error:', err);
+    res.status(500).json({ error: 'Cancel failed' });
+  }
+});
+
+app.post('/api/automations/:id/trigger', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const { action } = req.body; // 'start' | 'end'
+
+  try {
+    const t = getTournament(guildId, id);
+    if (!t) return res.status(404).json({ error: 'Tournament not found' });
+
+    // Premium gate
+    const { checkAutomationGate } = await import('../premium/featureGates.js');
+    const gate = checkAutomationGate(guildId, 'autoStartTournaments');
+    if (!gate.allowed) return res.status(403).json({ error: gate.message });
+
+    // use scheduler to trigger safely
+    const sched = await import('../utils/tournamentScheduler.js');
+    const client = app.get('discordClient');
+
+    let ok = false;
+    if (action === 'start') {
+      ok = await sched.default._tryStart(guildId, t, client, 'manual_admin', req.session.user.id);
+    } else if (action === 'end') {
+      ok = await sched.default._tryEnd(guildId, t, client, 'manual_admin', req.session.user.id);
+    } else {
+      return res.status(400).json({ error: 'Invalid action' });
+    }
+
+    if (!ok) return res.status(400).json({ error: 'Action did not complete (state may not allow transition)' });
+
+    // Log
+    try { logPremiumEvent(guildId, 'automation_triggered', { id, action, by: req.session.user.id }); } catch (e) {}
+
+    // Return fresh tournament
+    const updated = getTournament(guildId, id);
+    res.json(updated);
+  } catch (err) {
+    console.error('Trigger automation error:', err);
+    res.status(500).json({ error: 'Trigger failed' });
+  }
 });
 
 app.get('/api/leaderboard', requireAuth, requireGuildAccess, (req, res) => {
@@ -352,15 +1090,41 @@ app.post('/api/tournaments/:id/players', requireAuth, requireGuildAccess, (req, 
   const { guild: guildId } = req.query;
   const { id } = req.params;
   const { userId } = req.body;
+  
+  const tournament = getTournament(guildId, id);
+  if (!tournament) {
+    return res.status(404).json({ error: "Tournament not found" });
+  }
+  
   const success = addPlayerToTournament(guildId, id, userId);
   if (!success) return res.status(400).json({ error: "Failed to add player (full or already exists)" });
+  
+  // Log player join activity
+  logActivity(guildId, 'player_joined', {
+    tournamentId: id,
+    tournamentName: tournament.name,
+    userId,
+    addedBy: req.session.user.id,
+    source: 'dashboard'
+  });
+  
   res.json(getTournament(guildId, id));
 });
 
-// Public listings (future-ready) - returns tournaments with publicListing=true for a guild
-app.get('/api/public/listings', (req, res) => {
+// Public listings (Pro/Elite only) - returns tournaments with publicListing=true for a guild
+app.get('/api/public/listings', auditFeatureAccess('publicListings'), (req, res) => {
   const { guild: guildId } = req.query;
   try {
+    // Layer 2: API Validation - Require Pro+ for public listings
+    const access = checkFeatureAccess(guildId, 'publicListings');
+    if (!access.allowed) {
+      return res.status(403).json({ 
+        error: access.message,
+        currentPlan: access.currentPlan,
+        requiredPlans: access.requiredPlans
+      });
+    }
+
     const tournaments = getTournaments(guildId).filter(t => t.publicListing === true && !t.archived);
     res.json(tournaments);
   } catch (err) {
@@ -375,6 +1139,519 @@ app.delete('/api/tournaments/:id/players/:userId', requireAuth, requireGuildAcce
   const success = removePlayerFromTournament(guildId, id, userId);
   if (!success) return res.status(400).json({ error: "Failed to remove player" });
   res.json(getTournament(guildId, id));
+});
+
+// Share tournament password with channel and players (admin action)
+app.post('/api/tournaments/:id/share-pass', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const t = getTournament(guildId, id);
+  if (!t) return res.status(404).json({ error: 'Tournament not found' });
+
+  if (!t.pass) return res.status(400).json({ error: 'No password set for this tournament' });
+
+  try {
+    const client = app.get('discordClient');
+    // Announce in tournament channel if available
+    if (t.channelId) {
+      await sendTournamentAnnouncement(client.guilds.cache.get(guildId), t.channelId, `🔐 **Tournament Password for ${t.name}:**\n\n**Password:** \`${t.pass}\``, 'info');
+    }
+
+    // Attempt DMs
+    if (t.players && t.players.length) {
+      for (const p of t.players) {
+        try {
+          const userId = typeof p === 'string' ? p : (p && p.userId) ? p.userId : null;
+          if (!userId) continue;
+          const user = await client.users.fetch(userId);
+          if (user) {
+            await user.send({ content: `🔐 **Password for ${t.name}:** \`${t.pass}\`\nJoin the tournament channel: ${t.channelId ? `<#${t.channelId}>` : 'N/A'}` });
+          }
+        } catch (err) {
+          // ignore errors (no DM permission etc.)
+        }
+      }
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Share password error:', err);
+    res.status(500).json({ error: 'Failed to share password' });
+  }
+});
+
+/* -------------------- */
+/* WEBHOOKS            */
+/* -------------------- */
+
+// Get all webhooks for guild
+app.get('/api/webhooks', requireAuth, requireGuildAccess, auditFeatureAccess('webhookIntegrations'), (req, res) => {
+  const { guild: guildId } = req.query;
+
+  // Layer 2: API Validation - Check feature access
+  const access = checkFeatureAccess(guildId, 'webhookIntegrations');
+  if (!access.allowed) {
+    return res.json({ webhooks: [], stats: {}, hasFeature: false, error: access.message });
+  }
+
+  try {
+    const webhooks = getWebhooks(guildId);
+    const stats = getWebhookStats(guildId);
+
+    res.json({ webhooks, stats, hasFeature: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch webhooks' });
+  }
+});
+
+// Create a new webhook
+app.post('/api/webhooks', requireAuth, requireGuildAccess, auditFeatureAccess('webhookIntegrations'), (req, res) => {
+  const { guild: guildId } = req.query;
+  const { url, events } = req.body;
+
+  // Layer 2: API Validation - Check feature access
+  const access = checkFeatureAccess(guildId, 'webhookIntegrations');
+  if (!access.allowed) {
+    return res.status(403).json({ 
+      error: access.message,
+      currentPlan: access.currentPlan,
+      requiredPlans: access.requiredPlans
+    });
+  }
+
+  if (!url || !events) {
+    return res.status(400).json({ error: 'URL and events are required' });
+  }
+
+  // Validate HTTPS
+  try {
+    const urlObj = new URL(url);
+    if (!url.startsWith('https://')) {
+      return res.status(400).json({ error: 'Webhook URL must use HTTPS' });
+    }
+  } catch {
+    return res.status(400).json({ error: 'Invalid webhook URL format' });
+  }
+
+  // Parse events
+  const eventList = Array.isArray(events) ? events : events.split(',').map(e => e.trim()).filter(e => e);
+  if (eventList.length === 0) {
+    return res.status(400).json({ error: 'At least one event is required' });
+  }
+
+  try {
+    const webhook = addWebhook(guildId, url, eventList);
+    logPremiumEvent(guildId, 'webhook_created', { webhookId: webhook.id });
+    res.status(201).json(webhook);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get specific webhook
+app.get('/api/webhooks/:webhookId', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { webhookId } = req.params;
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  try {
+    const webhooks = getWebhooks(guildId);
+    const webhook = webhooks.find(w => w.id === webhookId);
+
+    if (!webhook) {
+      return res.status(404).json({ error: 'Webhook not found' });
+    }
+
+    res.json(webhook);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch webhook' });
+  }
+});
+
+// Update a webhook
+app.patch('/api/webhooks/:webhookId', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { webhookId } = req.params;
+  const { url, events, enabled } = req.body;
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  const updates = {};
+
+  if (url !== undefined) {
+    try {
+      new URL(url);
+      if (!url.startsWith('https://')) {
+        return res.status(400).json({ error: 'Webhook URL must use HTTPS' });
+      }
+      updates.url = url;
+    } catch {
+      return res.status(400).json({ error: 'Invalid webhook URL format' });
+    }
+  }
+
+  if (events !== undefined) {
+    const eventList = Array.isArray(events) ? events : events.split(',').map(e => e.trim()).filter(e => e);
+    if (eventList.length === 0) {
+      return res.status(400).json({ error: 'At least one event is required' });
+    }
+    updates.events = eventList;
+  }
+
+  if (enabled !== undefined) {
+    updates.enabled = Boolean(enabled);
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return res.status(400).json({ error: 'No fields to update' });
+  }
+
+  try {
+    const webhook = updateWebhook(guildId, webhookId, updates);
+    logPremiumEvent(guildId, 'webhook_updated', { webhookId });
+    res.json(webhook);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Delete a webhook
+app.delete('/api/webhooks/:webhookId', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { webhookId } = req.params;
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  try {
+    const removed = removeWebhook(guildId, webhookId);
+
+    if (!removed) {
+      return res.status(404).json({ error: 'Webhook not found' });
+    }
+
+    logPremiumEvent(guildId, 'webhook_deleted', { webhookId });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Test a webhook
+app.post('/api/webhooks/:webhookId/test', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { webhookId } = req.params;
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  try {
+    const result = await testWebhook(guildId, webhookId);
+    logPremiumEvent(guildId, 'webhook_tested', { webhookId, success: result.success });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get webhook logs
+app.get('/api/webhooks/:webhookId/logs', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { webhookId } = req.params;
+  const limit = Math.min(parseInt(req.query.limit || '20'), 100);
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  try {
+    const logs = getWebhookLogs(guildId, webhookId, limit);
+    res.json({ logs, total: logs.length });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch logs' });
+  }
+});
+
+// Clear webhook logs
+app.post('/api/webhooks/:webhookId/logs/clear', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { webhookId } = req.params;
+
+  if (!hasFeature(guildId, 'webhookIntegrations')) {
+    return res.status(403).json({ error: 'Webhooks require Pro or Elite plan' });
+  }
+
+  try {
+    const cleared = clearWebhookLogs(guildId, webhookId);
+    logPremiumEvent(guildId, 'webhook_logs_cleared', { webhookId, count: cleared });
+    res.json({ success: true, cleared });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/* -------------------- */
+/* ONBOARDING          */
+/* -------------------- */
+import { 
+  getOnboardingStatus, 
+  completeOnboardingStep, 
+  dismissOnboarding, 
+  shouldShowOnboarding 
+} from '../storage/onboarding.js';
+
+app.get('/api/onboarding', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const status = getOnboardingStatus(guildId);
+    const shouldShow = shouldShowOnboarding(guildId);
+    res.json({ status, shouldShow });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to get onboarding status' });
+  }
+});
+
+app.post('/api/onboarding/step', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { step } = req.body;
+  
+  if (!step) {
+    return res.status(400).json({ error: 'Step is required' });
+  }
+
+  try {
+    completeOnboardingStep(guildId, step);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to complete step' });
+  }
+});
+
+app.post('/api/onboarding/dismiss', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  
+  try {
+    dismissOnboarding(guildId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to dismiss onboarding' });
+  }
+});
+
+/* -------------------- */
+/* ACTIVITY LOG        */
+/* -------------------- */
+import { logActivity, getActivityLog, clearActivityLog } from '../storage/activityLog.js';
+
+app.get('/api/activity', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const limit = Math.min(parseInt(req.query.limit || '50'), 100);
+  
+  try {
+    // Activity log is available for all users (basic feature)
+    // Premium users get longer history retention
+    const premiumStatus = getPremiumStatus(guildId);
+    const config = getEffectiveConfig(guildId);
+    
+    // Free users get last 10 activities, premium users get more
+    const maxLimit = config.limits?.activityLogHistory || 10;
+    const effectiveLimit = Math.min(limit, maxLimit);
+    
+    const log = getActivityLog(guildId, effectiveLimit);
+    res.json({ 
+      log, 
+      total: log.length,
+      limit: effectiveLimit,
+      isPremium: premiumStatus.isPremium
+    });
+  } catch (err) {
+    console.error('Activity log error:', err);
+    // Return empty log instead of error to avoid breaking UI
+    res.json({ log: [], total: 0 });
+  }
+});
+
+app.delete('/api/activity', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  
+  try {
+    // Allow all users to clear their activity log
+    
+    clearActivityLog(guildId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to clear activity log' });
+  }
+});
+
+/* -------------------- */
+/* UNIFIED ANALYTICS   */
+/* -------------------- */
+import { getVerifiedUsersCount } from '../storage/verifiedUsers.js';
+
+app.get('/api/dashboard/overview', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  
+  try {
+    const guildData = loadGuild(guildId);
+    const tournaments = Object.values(guildData.tournaments || {});
+    
+    // Calculate metrics
+    const totalTournaments = tournaments.length;
+    const activeTournaments = tournaments.filter(t => t.lifecycle === 'open' || t.lifecycle === 'started').length;
+    const completedTournaments = tournaments.filter(t => t.lifecycle === 'ended').length;
+    
+    // Get unique players across all tournaments
+    const allPlayers = new Set();
+    tournaments.forEach(t => {
+      (t.players || []).forEach(p => {
+        const userId = typeof p === 'string' ? p : p?.userId;
+        if (userId) allPlayers.add(userId);
+      });
+    });
+    
+    const totalPlayers = allPlayers.size;
+    
+    // Get verified users count (best effort)
+    let verifiedUsersCount = 0;
+    try {
+      verifiedUsersCount = getVerifiedUsersCount();
+    } catch (e) {
+      console.error('Failed to get verified users count:', e);
+    }
+    
+    // Get recent activity
+    const recentActivity = getActivityLog(guildId, 10);
+    
+    // Get premium status and usage
+    const premiumStatus = getPremiumStatus(guildId);
+    const effectiveConfig = getEffectiveConfig(premiumStatus);
+    
+    // Determine the actual plan to display
+    const displayPlan = premiumStatus.plan || 'free';
+    
+    // Import and calculate real-time usage from actual tournament data
+    const { calculateRealTimeUsage } = await import('../premium/premiumUtils.js');
+    const realTimeUsage = calculateRealTimeUsage(guildId);
+    
+    res.json({
+      metrics: {
+        totalTournaments,
+        activeTournaments,
+        completedTournaments,
+        totalPlayers,
+        verifiedUsers: verifiedUsersCount
+      },
+      recentActivity,
+      premium: {
+        plan: displayPlan,
+        isActive: premiumStatus.isActive,
+        isPremium: premiumStatus.isPremium,
+        expiresAt: premiumStatus.expiresAt,
+        limits: effectiveConfig.limits || {},
+        usage: realTimeUsage
+      },
+      analytics: {
+        totalTournaments,
+        activeTournaments,
+        completedTournaments,
+        totalPlayers: allPlayers.size,
+        avgPlayersPerTournament: totalTournaments > 0 ? Math.round(allPlayers.size / totalTournaments) : 0,
+        lifecycleBreakdown: {
+          open: tournaments.filter(t => t.lifecycle === 'open').length,
+          started: tournaments.filter(t => t.lifecycle === 'started').length,
+          ended: tournaments.filter(t => t.lifecycle === 'ended').length
+        }
+      }
+    });
+  } catch (err) {
+    console.error('Dashboard overview error:', err);
+    res.status(500).json({ error: 'Failed to get dashboard overview' });
+  }
+});
+
+/* -------------------- */
+/* TOURNAMENT CONTROL  */
+/* -------------------- */
+app.get('/api/tournaments/:id/players', requireAuth, requireGuildAccess, async (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id } = req.params;
+  const client = app.get('discordClient');
+  
+  try {
+    const tournament = getTournament(guildId, id);
+    if (!tournament) {
+      return res.status(404).json({ error: 'Tournament not found' });
+    }
+    
+    const guild = client?.guilds.cache.get(guildId);
+    const enrichedPlayers = [];
+    
+    for (const player of tournament.players || []) {
+      const userId = typeof player === 'string' ? player : player?.userId;
+      if (!userId) continue;
+      
+      let username = userId;
+      let avatar = null;
+      let joinedAt = typeof player === 'object' ? player.joinedAt : null;
+      
+      // Try to fetch user info
+      if (guild) {
+        try {
+          const member = await guild.members.fetch(userId).catch(() => null);
+          if (member) {
+            username = member.user.username || member.user.tag;
+            avatar = member.user.displayAvatarURL({ size: 64 });
+          }
+        } catch (e) {
+          // Ignore
+        }
+      }
+      
+      enrichedPlayers.push({
+        userId,
+        username,
+        avatar,
+        joinedAt: joinedAt || tournament.createdAt
+      });
+    }
+    
+    res.json({ players: enrichedPlayers, total: enrichedPlayers.length });
+  } catch (err) {
+    console.error('Failed to get tournament players:', err);
+    res.status(500).json({ error: 'Failed to get players' });
+  }
+});
+
+app.delete('/api/tournaments/:id/players/:playerId', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  const { id, playerId } = req.params;
+  
+  try {
+    const success = removePlayerFromTournament(guildId, id, playerId);
+    
+    if (success) {
+      // Log activity
+      const tournament = getTournament(guildId, id);
+      logActivity(guildId, 'player_removed', {
+        tournamentId: id,
+        tournamentName: tournament?.name || id,
+        userId: playerId,
+        removedBy: req.session.user.id
+      });
+    }
+    
+    res.json({ success });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to remove player' });
+  }
 });
 
 /* -------------------- */
@@ -443,11 +1720,17 @@ app.get('/verify/callback', async (req, res) => {
           userId: userRes.data.id,
           username: userRes.data.username
         });
+
+        // Also update analytics time-series store (non-blocking)
+        try {
+          analyticsUtil.recordEvent(tokenData.guildId, 'verification', { userId: userRes.data.id });
+        } catch (err) {
+          console.error('Failed to record verification analytics:', err);
+        }
       }
     } catch (e) {
       console.error('Failed to log verification event:', e);
     }
-
     res.send(`
 <!DOCTYPE html>
 <html lang="en">
@@ -565,9 +1848,7 @@ app.get('/verify/callback', async (req, res) => {
   }
 });
 
-/* -------------------- */
-/* START DASHBOARD     */
-/* -------------------- */
+// Ready Notif
 export function startDashboard(client, port = 9016) {
   app.set('discordClient', client);
   app.listen(port, "0.0.0.0", () => {

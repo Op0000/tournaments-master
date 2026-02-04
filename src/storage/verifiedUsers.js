@@ -89,3 +89,11 @@ export function removeVerification(userId) {
   saveVerified(verified);
   return true;
 }
+
+/**
+ * Get count of verified users
+ */
+export function getVerifiedUsersCount() {
+  const verified = loadVerified();
+  return Object.keys(verified).length;
+}

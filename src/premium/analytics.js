@@ -5,6 +5,7 @@
 
 import { loadGuild, saveGuild } from "../storage/guildStore.js";
 import { hasFeature, getPremiumStatus } from "./premiumUtils.js";
+import analyticsUtil from "../utils/analytics.js";
 
 /**
  * Log an analytics event
@@ -17,6 +18,18 @@ export function logAnalyticsEvent(guildId, eventType, data = {}) {
     return; // Analytics not enabled for this guild
   }
 
+  // Map direct events to aggregated time-series analytics
+  const mapping = new Set(["tournament_created", "player_joined", "player_left", "tournament_started", "tournament_ended", "verification"]);
+  try {
+    if (mapping.has(eventType)) {
+      // best-effort, non-blocking
+      analyticsUtil.recordEvent(guildId, eventType, { userId: data.userId });
+    }
+  } catch (e) {
+    console.error("Failed to record time-series analytics event:", e);
+  }
+
+  // Backward-compatible event log (premium event timeline) stored in guild file
   const guild = loadGuild(guildId);
   const premium = guild.premium || {};
 
@@ -29,6 +42,8 @@ export function logAnalyticsEvent(guildId, eventType, data = {}) {
   }
 
   if (!premium.analytics.enabled) {
+    // do not store event timeline if analytics isn't enabled
+    guild.premium = premium;
     return;
   }
 
@@ -61,36 +76,65 @@ export function logAnalyticsEvent(guildId, eventType, data = {}) {
  * @returns {object} Analytics report
  */
 export function getAnalyticsReport(guildId, period = "7d") {
-  const guild = loadGuild(guildId);
-  const premium = guild.premium || {};
-
   if (!hasFeature(guildId, "basicAnalytics")) {
     return { error: "Analytics not available on your plan" };
   }
 
-  const events = premium.analyticsEvents || [];
+  // Prefer the optimized time-series store (utils/analytics.js)
+  try {
+    const summary = analyticsUtil.getSummary(guildId);
 
-  // Filter by period
-  const periodMs = getPeriodMs(period);
-  const cutoffDate = new Date(Date.now() - periodMs);
-  const filteredEvents = events.filter(e => new Date(e.timestamp) > cutoffDate);
+    // Convert period into cutoff and filter series
+    const periodMs = getPeriodMs(period);
+    const cutoff = period === 'all' ? new Date(0) : new Date(Date.now() - periodMs);
 
-  // Generate report
-  const report = {
-    period,
-    startDate: cutoffDate.toISOString(),
-    endDate: new Date().toISOString(),
-    totalEvents: filteredEvents.length,
-    eventsByType: aggregateEventsByType(filteredEvents),
-    eventTimeline: createTimeline(filteredEvents, period),
-    summary: generateSummary(filteredEvents),
-    metadata: {
-      generatedAt: new Date().toISOString(),
-      plan: getPremiumStatus(guildId).plan
-    }
-  };
+    const series = (summary.series || []).filter(s => new Date(s.date) >= cutoff);
 
-  return report;
+    const totals = {
+      tournamentsCreated: series.reduce((s, x) => s + (x.tournamentsCreated || 0), 0),
+      playersJoined: series.reduce((s, x) => s + (x.playersJoined || 0), 0),
+      playersLeft: series.reduce((s, x) => s + (x.playersLeft || 0), 0),
+      verifications: series.reduce((s, x) => s + (x.verifications || 0), 0),
+      activeUsers: series.reduce((s, x) => s + (x.uniqueUsers || 0), 0)
+    };
+
+    return {
+      period,
+      startDate: series.length ? series[0].date : new Date().toISOString(),
+      endDate: series.length ? series[series.length - 1].date : new Date().toISOString(),
+      totals,
+      series,
+      metadata: {
+        generatedAt: new Date().toISOString(),
+        plan: getPremiumStatus(guildId).plan
+      }
+    };
+  } catch (e) {
+    console.error("Failed to generate analytics report using time-series store:", e);
+    // Fallback to historical premium events if available
+    const guild = loadGuild(guildId);
+    const events = guild.premium?.analyticsEvents || [];
+
+    const periodMs = getPeriodMs(period);
+    const cutoffDate = new Date(Date.now() - periodMs);
+    const filteredEvents = events.filter(e => new Date(e.timestamp) > cutoffDate);
+
+    const report = {
+      period,
+      startDate: cutoffDate.toISOString(),
+      endDate: new Date().toISOString(),
+      totalEvents: filteredEvents.length,
+      eventsByType: aggregateEventsByType(filteredEvents),
+      eventTimeline: createTimeline(filteredEvents, period),
+      summary: generateSummary(filteredEvents),
+      metadata: {
+        generatedAt: new Date().toISOString(),
+        plan: getPremiumStatus(guildId).plan
+      }
+    };
+
+    return report;
+  }
 }
 
 /**
@@ -203,22 +247,24 @@ export function getLeaderboardStats(guildId) {
 }
 
 /**
- * Get usage analytics
+ * Get usage analytics (calculated from real data)
  * @param {string} guildId - Guild ID
  * @returns {object} Usage analytics
  */
 export function getUsageAnalytics(guildId) {
-  const guild = loadGuild(guildId);
-  const premium = guild.premium || {};
-  const usage = premium.usageTracking?.activeUsageData || {};
+  // Import calculateRealTimeUsage to get actual data
+  const { calculateRealTimeUsage } = require('./premiumUtils.js');
+  const usage = calculateRealTimeUsage(guildId);
 
   return {
     tournaments: {
       created: usage.tournamentsCreated || 0,
-      active: usage.tournamentsActive || 0
+      active: usage.tournamentsActive || 0,
+      completed: usage.tournamentsCompleted || 0
     },
     players: {
-      total: usage.totalPlayers || 0
+      total: usage.totalPlayers || 0,
+      totalSlots: usage.totalPlayerSlots || 0
     },
     points: {
       total: usage.totalPoints || 0
@@ -241,7 +287,7 @@ export function getUsageAnalytics(guildId) {
 export function getAdvancedReport(guildId) {
   const status = getPremiumStatus(guildId);
 
-  if (!status.config.features.advancedReports) {
+  if (!status.config.features.detailedAnalytics) {
     return { error: "Advanced reports require Pro plan or higher" };
   }
 
@@ -263,8 +309,8 @@ export function getAdvancedReport(guildId) {
 export function exportAnalyticsJSON(guildId) {
   const status = getPremiumStatus(guildId);
 
-  if (!status.config.features.exportData) {
-    throw new Error("Data export requires a premium plan");
+  if (!status.config.features.jsonExport) {
+    throw new Error("JSON export requires Elite plan");
   }
 
   const data = {
@@ -284,38 +330,87 @@ export function exportAnalyticsJSON(guildId) {
 /**
  * Export analytics data as CSV
  * @param {string} guildId - Guild ID
- * @param {string} reportType - "tournaments", "leaderboard", "usage"
+ * @param {string} reportType - "tournaments", "players", "leaderboard", "usage", "full"
  * @returns {string} CSV data
  */
 export function exportAnalyticsCSV(guildId, reportType = "tournaments") {
   const status = getPremiumStatus(guildId);
 
-  if (!status.config.features.exportData) {
-    throw new Error("Data export requires a premium plan");
+  if (!status.config.features.csvExport) {
+    throw new Error("CSV export requires Pro or Elite plan");
   }
 
   let csv = "";
+  const guild = loadGuild(guildId);
 
-  if (reportType === "tournaments") {
-    const stats = getTournamentStats(guildId);
-    csv = "Tournament ID,Name,Players,Lifecycle,Created At\n";
-    for (const t of stats.recentTournaments) {
-      csv += `${t.id},"${t.name}",${t.players},${t.lifecycle},${t.createdAt}\n`;
+  if (reportType === "tournaments" || reportType === "full") {
+    const tournaments = Object.values(guild.tournaments || {});
+    csv += "Tournament ID,Name,Status,Players,Max Slots,Groups,Prize,Created At,Started At,Ended At,Public Listing,Banner URL\n";
+    for (const t of tournaments) {
+      const playerCount = (t.players || []).length;
+      const maxSlots = t.maxSlots === 0 ? "Unlimited" : t.maxSlots;
+      const prize = (t.prize || "").replace(/"/g, '""');
+      const name = (t.name || t.id).replace(/"/g, '""');
+      const bannerUrl = t.bannerUrl || "";
+      
+      csv += `${t.id},"${name}",${t.lifecycle},${playerCount},${maxSlots},${t.groups || 0},"${prize}",${t.createdAt || ""},${t.startedAt || ""},${t.endedAt || ""},${t.publicListing || false},${bannerUrl}\n`;
     }
-  } else if (reportType === "leaderboard") {
-    const stats = getLeaderboardStats(guildId);
-    csv = "Rank,User ID,Points\n";
-    for (const p of stats.topPlayers) {
-      csv += `${p.rank},${p.userId},${p.points}\n`;
+    
+    if (reportType === "full") csv += "\n";
+  }
+
+  if (reportType === "players" || reportType === "full") {
+    if (reportType === "full") csv += "Players by Tournament\n";
+    csv += "Tournament ID,Tournament Name,Player User ID,Joined At\n";
+    
+    const tournaments = Object.values(guild.tournaments || {});
+    for (const t of tournaments) {
+      for (const player of t.players || []) {
+        const userId = typeof player === 'string' ? player : player?.userId;
+        const joinedAt = typeof player === 'object' ? player.joinedAt : t.createdAt;
+        const name = (t.name || t.id).replace(/"/g, '""');
+        
+        if (userId) {
+          csv += `${t.id},"${name}",${userId},${joinedAt || ""}\n`;
+        }
+      }
     }
-  } else if (reportType === "usage") {
-    const stats = getUsageAnalytics(guildId);
-    csv = "Metric,Value\n";
-    csv += `Tournaments Created,${stats.tournaments.created}\n`;
-    csv += `Active Tournaments,${stats.tournaments.active}\n`;
-    csv += `Total Players,${stats.players.total}\n`;
-    csv += `Total Points,${stats.points.total}\n`;
-    csv += `Scheduled Tournaments,${stats.scheduling.scheduled}\n`;
+    
+    if (reportType === "full") csv += "\n";
+  }
+
+  if (reportType === "leaderboard" || reportType === "full") {
+    if (reportType === "full") csv += "Points Leaderboard\n";
+    
+    const points = guild.points || {};
+    const sortedPoints = Object.entries(points)
+      .map(([userId, pts]) => ({ userId, points: pts }))
+      .sort((a, b) => b.points - a.points);
+    
+    csv += "Rank,User ID,Points\n";
+    sortedPoints.forEach((p, idx) => {
+      csv += `${idx + 1},${p.userId},${p.points}\n`;
+    });
+    
+    if (reportType === "full") csv += "\n";
+  }
+
+  if (reportType === "usage" || reportType === "full") {
+    if (reportType === "full") csv += "Usage Statistics\n";
+    
+    const { calculateRealTimeUsage } = require('./premiumUtils.js');
+    const usage = calculateRealTimeUsage(guildId);
+    
+    csv += "Metric,Value\n";
+    csv += `Total Tournaments,${usage.tournamentsCreated}\n`;
+    csv += `Active Tournaments,${usage.tournamentsActive}\n`;
+    csv += `Completed Tournaments,${usage.tournamentsCompleted}\n`;
+    csv += `Total Unique Players,${usage.totalPlayers}\n`;
+    csv += `Total Player Slots Used,${usage.totalPlayerSlots}\n`;
+    csv += `Total Points Awarded,${usage.totalPoints}\n`;
+    csv += `Scheduled Tournaments,${usage.scheduledCount}\n`;
+    csv += `Custom Roles,${usage.customRolesCount}\n`;
+    csv += `Verification Channels,${usage.verificationChannels}\n`;
   }
 
   return csv;
@@ -357,7 +452,7 @@ function getPeriodMs(period) {
     "24h": 24 * 60 * 60 * 1000,
     "7d": 7 * 24 * 60 * 60 * 1000,
     "30d": 30 * 24 * 60 * 60 * 1000,
-    all: Infinity
+    "all": Infinity
   };
   return periods[period] || periods["7d"];
 }

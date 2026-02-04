@@ -59,6 +59,16 @@ export const data = new SlashCommandBuilder()
     sub
       .setName("limits")
       .setDescription("Check your server's usage limits and remaining quota")
+  )
+  .addSubcommand(sub =>
+    sub
+      .setName("view")
+      .setDescription("View your current plan details and usage")
+  )
+  .addSubcommand(sub =>
+    sub
+      .setName("list")
+      .setDescription("View all available premium plans and pricing")
   );
 
 export async function execute(interaction) {
@@ -79,6 +89,10 @@ export async function execute(interaction) {
         return handleFeatures(interaction, guildId);
       case "limits":
         return handleLimits(interaction, guildId);
+      case "view":
+        return handleView(interaction, guildId);
+      case "list":
+        return handleList(interaction, guildId);
       default:
         return interaction.reply({ content: "Unknown subcommand.", ephemeral: true });
     }
@@ -186,7 +200,7 @@ async function handlePlans(interaction, guildId) {
   return interaction.reply({ embeds, ephemeral: true });
 }
 
-async function handleUpgrade(interaction, guildId) {
+export async function handleUpgrade(interaction, guildId) {
   const planType = interaction.options.getString("plan");
   const currentStatus = getPremiumStatus(guildId);
 
@@ -253,7 +267,7 @@ async function handleUpgrade(interaction, guildId) {
   }
 }
 
-async function handleDowngrade(interaction, guildId) {
+export async function handleDowngrade(interaction, guildId) {
   const currentStatus = getPremiumStatus(guildId);
 
   if (currentStatus.plan === "free") {
@@ -290,51 +304,81 @@ async function handleDowngrade(interaction, guildId) {
 
 async function handleFeatures(interaction, guildId) {
   const status = getPremiumStatus(guildId);
-  const config = status.config;
+  const config = status.config || {};
 
-  const featureCategories = {
-    "Core Features": [
-      "basicTournaments",
-      "pointsTracking",
-      "leaderboards",
-      "roleAssignment"
-    ],
-    "Customization": [
-      "customEmoji",
-      "bannersAndLogos",
-      "basicEmbed"
-    ],
-    "Analytics & Tracking": [
-      "basicAnalytics",
-      "tournamantHistory",
-      "advancedReports",
-      "apiAccess"
-    ],
-    "Automation": [
-      "scheduledTournaments",
-      "autoRoleAssignment",
-      "advancedFilters"
-    ],
-    "Data & Integration": [
-      "webhookIntegrations",
-      "exportData"
-    ]
-  };
+  // Map of feature keys to user-friendly labels and where to read them
+  const categories = [
+    {
+      name: "Core Features",
+      items: [
+        { key: "basicTournaments", label: "Basic Tournaments" },
+        { key: "pointsTracking", label: "Points & Scoring" },
+        { key: "basicLeaderboard", label: "Leaderboards" },
+        { key: "roleAssignment", label: "Role Assignment" },
+        { key: "channelCreation", label: "Auto Channel Creation" },
+        { key: "verificationSystem", label: "Verification System" }
+      ]
+    },
+    {
+      name: "Branding & Customization",
+      items: [
+        { key: "defaultBranding", label: "Default Branding" },
+        { key: "customEmbedColor", label: "Custom Embed Color" },
+        { key: "customBranding", label: "Custom Branding (banners & footer)" }
+      ]
+    },
+    {
+      name: "Automation",
+      items: [
+        { key: "autoRegistrationClose", label: "Auto Registration Close" },
+        { key: "autoStartTournaments", label: "Auto Start (scheduled & triggers)" },
+        { key: "autoEndTournaments", label: "Auto End (duration/finish)" },
+        { key: "autoAnnouncements", label: "Auto Announcements" },
+        { key: "autoRoleManagement", label: "Auto Role Management" },
+        { key: "fullAutomation", label: "Full Lifecycle Automation" },
+        { key: "customNotifications", label: "Custom Notifications / Webhooks" }
+      ]
+    },
+    {
+      name: "Analytics & Data",
+      items: [
+        { key: "basicAnalytics", label: "Basic Analytics" },
+        { key: "detailedAnalytics", label: "Detailed Analytics" },
+        { key: "csvExport", label: "CSV Export" },
+        { key: "dashboardAccess", label: "Dashboard Access" },
+        { key: "advancedDashboard", label: "Advanced Dashboard Controls" },
+        { key: "publicListings", label: "Public Tournament Listings" }
+      ]
+    },
+    {
+      name: "Support & Integrations",
+      items: [
+        { key: "prioritySupport", label: "Priority Support" },
+        { key: "email", label: "Email Support" }
+      ]
+    }
+  ];
 
   const embed = new EmbedBuilder()
     .setColor(status.config.color)
     .setTitle(`${status.config.displayName} - Features`)
-    .setDescription(`Available on your ${status.config.name} plan`);
+    .setDescription(`Available on your **${status.config.name}** plan`);
 
-  for (const [category, features] of Object.entries(featureCategories)) {
-    const featureList = features
-      .map(feat => {
-        const hasIt = config.features[feat];
-        return `${hasIt ? "✅" : "❌"} ${feat.replace(/([A-Z])/g, " $1").trim()}`;
-      })
-      .join("\n");
+  for (const cat of categories) {
+    const lines = cat.items.map(item => {
+      // Read feature from features block first, then automation block, then support block
+      const hasFeatureFlag = (config.features && config.features[item.key]) !== undefined
+        ? config.features[item.key]
+        : (config.automation && config.automation[item.key]) !== undefined
+          ? config.automation[item.key]
+          : (config.support && config.support[item.key]) !== undefined
+            ? config.support[item.key]
+            : false;
 
-    embed.addFields({ name: category, value: featureList, inline: true });
+      return `${hasFeatureFlag ? "✅" : "❌"} ${item.label}`;
+    });
+
+    embed.addFields({ name: cat.name, value: lines.join("\n"), inline: true });
   }
 
   return interaction.reply({ embeds: [embed], ephemeral: true });
@@ -345,11 +389,7 @@ async function handleLimits(interaction, guildId) {
   const config = status.config;
 
   const limitNames = Object.keys(config.limits);
-  const limitChecks = limitNames.map(name => ({
-    name,
-    check: checkLimit(guildId, name)
-  }));
-
+  
   const embed = new EmbedBuilder()
     .setColor(status.config.color)
     .setTitle(`${status.config.displayName} - Limits & Usage`)
@@ -357,6 +397,7 @@ async function handleLimits(interaction, guildId) {
 
   const limitDisplay = limitNames
     .map(name => {
+      // Calculate usage inside the loop for accuracy
       const check = checkLimit(guildId, name);
       const statusIcon =
         check.allowed && !check.isWarning
@@ -371,10 +412,10 @@ async function handleLimits(interaction, guildId) {
         .trim();
 
       if (check.limit === null || check.limit === 999) {
-        return `${statusIcon} ${displayName}: Unlimited`;
+        return `${statusIcon} **${displayName}**: Unlimited`;
       }
 
-      return `${statusIcon} ${displayName}: ${check.message}`;
+      return `${statusIcon} **${displayName}**: ${check.usage}/${check.limit}`;
     })
     .join("\n");
 
@@ -421,3 +462,124 @@ function getFeaturesList(config) {
 
   return featuresArray.slice(0, 5).join(" • ");
 }
+
+/**
+ * Enhanced /premium view - Show current plan details with full info
+ */
+async function handleView(interaction, guildId) {
+  const status = getPremiumStatus(guildId);
+  const config = status.config;
+
+  const embed = new EmbedBuilder()
+    .setColor(config.color)
+    .setTitle(`📊 ${config.displayName} - Plan Overview`)
+    .setDescription(config.description)
+    .addFields(
+      {
+        name: "Current Status",
+        value: status.isActive ? `✅ Active - Expires ${new Date(status.expiresAt).toLocaleDateString()}` : "⏰ Expired / Free Tier",
+        inline: false
+      },
+      {
+        name: "Tournaments Limit",
+        value: `${status.currentTournaments}/${config.limits.tournaments} tournaments`,
+        inline: true
+      },
+      {
+        name: "Players Limit",
+        value: `${status.currentPlayers}/${config.limits.maxPlayers} players`,
+        inline: true
+      },
+      {
+        name: "Storage",
+        value: `${config.limits.storageGB}GB available`,
+        inline: true
+      },
+      {
+        name: "Analytics Retention",
+        value: config.limits.analyticsHistoryDays === null ? "Unlimited" : `${config.limits.analyticsHistoryDays} days`,
+        inline: true
+      },
+      {
+        name: "Key Features",
+        value: getFeaturesList(config) || "All basic features",
+        inline: false
+      }
+    );
+
+  if (!status.isActive && status.plan !== "free") {
+    embed.addFields({
+      name: "Action Required",
+      value: "Your premium plan has expired. Use `/premium upgrade` to renew.",
+      inline: false
+    });
+  }
+
+  embed.setFooter({ text: "💡 Tip: Use /premium list to compare all plans" });
+
+  return interaction.reply({ embeds: [embed], ephemeral: true });
+}
+
+/**
+ * Enhanced /premium list - Show all plans with comparison
+ */
+async function handleList(interaction, guildId) {
+  const currentStatus = getPremiumStatus(guildId);
+  const plans = getAllPlans();
+
+  const embeds = plans.map(planType => {
+    const config = PLAN_CONFIG[planType];
+    const isCurrent = currentStatus.plan === planType;
+
+    return new EmbedBuilder()
+      .setColor(config.color)
+      .setTitle(`${config.displayName}${isCurrent ? " (Current)" : ""} ${config.displayName === "Elite" ? "👑" : ""}`)
+      .setDescription(config.description)
+      .addFields(
+        {
+          name: "Price",
+          value: `₹${config.price}${config.billingCycle ? `/${config.billingCycle}` : ""}`,
+          inline: true
+        },
+        {
+          name: "Tournaments",
+          value: config.limits.tournaments === Infinity ? "Unlimited" : config.limits.tournaments.toString(),
+          inline: true
+        },
+        {
+          name: "Players",
+          value: config.limits.maxPlayers === Infinity ? "Unlimited" : config.limits.maxPlayers.toString(),
+          inline: true
+        },
+        {
+          name: "Key Benefits",
+          value: getFeaturesList(config) || "All basic features",
+          inline: false
+        },
+        {
+          name: "Best For",
+          value: planType === "free" ? "Learning & Small servers" : 
+                 planType === "starter" ? "Growing communities" :
+                 planType === "pro" ? "Professional organizers" :
+                 "Large-scale tournaments",
+          inline: false
+        }
+      );
+  });
+
+  const row = new ActionRowBuilder()
+    .addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId('plan_select')
+        .setPlaceholder('Select a plan to learn more')
+        .addOptions(
+          { label: 'Free', value: 'free', description: 'No cost, all core features' },
+          { label: 'Starter', value: 'starter', description: '₹100/month, advanced features' },
+          { label: 'Pro', value: 'pro', description: '₹199/month, professional tools' },
+          { label: 'Elite', value: 'elite', description: '₹299/month, unlimited everything' }
+        )
+    );
+
+  return interaction.reply({ embeds, components: [row], ephemeral: true });
+}
+

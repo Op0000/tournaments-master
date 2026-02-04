@@ -243,15 +243,32 @@ console.log(status.config.features.basicAnalytics); // true
 
 #### 6. Embed Branding
 
+Branding now includes: **custom emojis**, **banners**, **logos**, **embed colors**, **footer text**, and **layout preferences**. These are stored per-guild under `premium.customization` and are validated and cached for performance.
+
+Use helpers:
+
 ```javascript
 import { getEmbedColor, getEmbedFooter } from "../premium/premiumUtils.js";
+import branding from "../premium/branding.js";
 import { EmbedBuilder } from "discord.js";
 
 const embed = new EmbedBuilder()
   .setColor(getEmbedColor(guildId))
   .setTitle("Tournament Results")
   .setFooter(getEmbedFooter(guildId));
+
+const emoji = branding.getEmoji(guildId, 'status_open');
 ```
+
+Dashboard and API:
+
+- `GET /api/customization` → Returns the current customization object (requires dashboard auth)
+- `POST /api/customization` → Updates customization fields (JSON)
+- `POST /api/customization/upload?type=banner|logo|emoji` → Upload an image file via multipart form (field name `file`)
+
+Uploads are saved under `/data/uploads/{guildId}/` and served at `/uploads/{guildId}/{file}` on the dashboard server. Files are validated for type and size by plan.
+
+When a guild downgrades, disallowed branding fields are cleared automatically; all operations fall back to safe defaults to ensure messages never fail to render.
 
 #### 7. Check Automation Features
 
@@ -454,6 +471,8 @@ The system automatically tracks these events:
 ## Future Enhancements
 
 1. **Webhook Integrations** - Send tournament events to external services
+
+   See `src/premium/WEBHOOKS.md` for payload structure, signing headers, and delivery guarantees.
 2. **API Rate Limiting** - Per-guild API rate limits based on plan
 3. **Advanced Scheduling** - Cron-based tournament scheduling
 4. **Custom Webhooks** - User-defined webhook workflows

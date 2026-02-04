@@ -25,6 +25,7 @@
 - **Bot Status Monitoring** - Real-time metrics
 - **Guild Isolation** - Each guild manages independently
 - **Data Persistence** - Automatic JSON file storage
+- **Analytics & Tracking** - Built-in time-series analytics per guild (basic analytics available on Free tier; detailed reports for Pro/Elite)
 
 ### 📚 Full Documentation
 - 110KB of comprehensive guides

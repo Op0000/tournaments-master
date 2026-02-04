@@ -14,7 +14,11 @@ import { PLANS, getPlanConfig } from "./plans.js";
 export function initializePremium(guildId) {
   const guild = loadGuild(guildId);
 
-  if (!guild.premium) {
+  // Initialize if premium doesn't exist OR if it's missing the required plan field
+  if (!guild.premium || guild.premium.plan === undefined || guild.premium.plan === null) {
+    // Preserve any existing customization data
+    const existingCustomization = guild.premium?.customization || {};
+    
     guild.premium = {
       plan: PLANS.FREE,
       since: null,
@@ -22,10 +26,10 @@ export function initializePremium(guildId) {
       billingCycle: "monthly", // monthly or weekly
       autoRenew: true,
       customization: {
-        embedColor: null, // Use plan default
-        footerText: null,
-        bannerUrl: null,
-        customEmoji: {}
+        embedColor: existingCustomization.embedColor || null,
+        footerText: existingCustomization.footerText || null,
+        bannerUrl: existingCustomization.bannerUrl || null,
+        customEmoji: existingCustomization.customEmoji || {}
       },
       limits: {},
       usageTracking: {
@@ -59,16 +63,29 @@ export function initializePremium(guildId) {
  */
 export function getPremiumStatus(guildId) {
   const guild = loadGuild(guildId);
-  const premium = guild.premium || initializePremium(guildId);
+  
+  // Ensure premium data exists and has required fields
+  // If premium doesn't exist or is missing the plan field, initialize it
+  let premium = guild.premium;
+  if (!premium || premium.plan === undefined || premium.plan === null) {
+    premium = initializePremium(guildId);
+  }
+  
   const planConfig = getPlanConfig(premium.plan);
 
   const now = new Date();
   const expiresAt = premium.expiresAt ? new Date(premium.expiresAt) : null;
-  const isActive = premium.plan !== PLANS.FREE && (!expiresAt || expiresAt > now);
+  
+  // isActive: Plan is active if:
+  // 1. Plan is not FREE, AND
+  // 2. Either no expiration date is set (lifetime/unlimited), OR expiration is in the future
+  const isPremiumPlan = premium.plan && premium.plan !== PLANS.FREE;
+  const isExpired = expiresAt && expiresAt <= now;
+  const isActive = isPremiumPlan && !isExpired;
 
   return {
-    plan: premium.plan,
-    isPremium: premium.plan !== PLANS.FREE,
+    plan: premium.plan || PLANS.FREE,
+    isPremium: isPremiumPlan,
     isActive,
     since: premium.since,
     expiresAt: premium.expiresAt,
@@ -79,15 +96,34 @@ export function getPremiumStatus(guildId) {
 }
 
 /**
+ * Get the effective plan config, considering expiration status
+ * If the plan is expired, returns free plan config
+ * @param {object} status - Premium status object from getPremiumStatus
+ * @returns {object} Effective plan config
+ */
+export function getEffectiveConfig(status) {
+  // If premium plan is expired, use free plan config
+  if (!status.isActive && status.plan !== PLANS.FREE) {
+    return getPlanConfig(PLANS.FREE);
+  }
+  return status.config;
+}
+
+/**
  * Set guild premium plan
  * @param {string} guildId - Discord guild ID
  * @param {string} planType - Plan type (free, starter, pro, elite)
  * @param {object} options - Optional billing info
  * @returns {object} Updated premium data
  */
+import branding from "./branding.js";
+
 export function setPremiumPlan(guildId, planType, options = {}) {
   const guild = loadGuild(guildId);
   const premium = guild.premium || initializePremium(guildId);
+
+  // track old plan to detect downgrades
+  const oldPlan = premium.plan;
 
   premium.plan = planType;
   premium.since = options.since || new Date().toISOString();
@@ -97,6 +133,18 @@ export function setPremiumPlan(guildId, planType, options = {}) {
 
   guild.premium = premium;
   saveGuild(guildId, guild);
+
+  // If downgraded, remove forbidden branding fields
+  const order = ["free", "starter", "pro", "elite"];
+  const oldIdx = order.indexOf(oldPlan);
+  const newIdx = order.indexOf(planType);
+  if (newIdx < oldIdx) {
+    try {
+      branding.clearGuildBrandingOnDowngrade(guildId);
+    } catch (e) {
+      console.error("Failed to clear branding on downgrade:", e?.message || e);
+    }
+  }
 
   return premium;
 }
@@ -109,7 +157,8 @@ export function setPremiumPlan(guildId, planType, options = {}) {
  */
 export function hasFeature(guildId, featureName) {
   const status = getPremiumStatus(guildId);
-  const features = status.config.features || {};
+  const config = getEffectiveConfig(status);
+  const features = config.features || {};
   return features[featureName] === true;
 }
 
@@ -122,48 +171,115 @@ export function hasFeature(guildId, featureName) {
  */
 export function checkLimit(guildId, limitName, currentUsage = null) {
   const status = getPremiumStatus(guildId);
-  const limit = status.config.limits[limitName];
+  const config = getEffectiveConfig(status);
+  
+  const limit = config.limits[limitName];
 
   if (limit === null || limit === undefined) {
-    return { allowed: true, limit: null, usage: currentUsage, message: "No limit" };
+    return { allowed: true, limit: null, usage: currentUsage || 0, message: "No limit" };
   }
 
   const usage = currentUsage !== null ? currentUsage : getActualUsage(guildId, limitName);
 
   return {
-    allowed: usage < limit,
+    allowed: limit === 0 ? false : usage < limit,
     limit,
     usage,
-    remaining: limit - usage,
+    remaining: Math.max(0, limit - usage),
     message: `${usage}/${limit}`,
-    isWarning: usage >= limit * 0.8, // 80% threshold
-    isSoftLimit: false // Soft limits are defined elsewhere
+    isWarning: limit > 0 && usage >= limit * 0.8,
+    isSoftLimit: false
   };
 }
 
 /**
- * Get actual usage for a limit
+ * Get actual usage for a limit (calculated from real data)
  * @param {string} guildId - Discord guild ID
  * @param {string} limitName - Limit name
  * @returns {number} Current usage
  */
 export function getActualUsage(guildId, limitName) {
   const guild = loadGuild(guildId);
+  const tournaments = Object.values(guild.tournaments || {});
+  
+  // Always calculate from actual data, not cached counters
+  if (limitName === "maxActiveTournaments") {
+    return tournaments.filter(t => t?.lifecycle === "open" || t?.lifecycle === "started").length;
+  }
+  
+  if (limitName === "maxTournaments") {
+    return tournaments.length;
+  }
+  
+  if (limitName === "maxScheduledTournaments") {
+    return tournaments.filter(t => t?.automation?.startAt).length;
+  }
+  
+  // For per-tournament limits, return 0 (checked differently)
+  if (limitName === "maxPlayersPerTournament" || limitName === "maxTournamentGroups" || limitName === "maxTournamentRules") {
+    return 0;
+  }
+  
+  // For custom roles and verification channels, use stored values
   const premium = guild.premium || initializePremium(guildId);
   const usage = premium.usageTracking?.activeUsageData || {};
-
-  // Map limit names to usage tracking keys
+  
   const usageMap = {
-    maxTournaments: "tournamentsCreated",
-    maxPlayersPerTournament: null, // Per-tournament, need to calculate
-    maxTournamentGroups: null, // Per-tournament
-    maxTournamentRules: null, // Per-tournament
-    maxScheduledTournaments: "scheduledCount",
     maxCustomRoles: "customRolesCount",
     maxVerificationChannels: "verificationChannels"
   };
+  
+  const key = usageMap[limitName];
+  if (!key) return 0;
+  
+  return usage[key] || 0;
+}
 
-  return usage[usageMap[limitName]] || 0;
+/**
+ * Calculate real-time usage snapshot from actual tournament data
+ * This is the source of truth for dashboard display
+ * @param {string} guildId - Discord guild ID
+ * @returns {object} Real-time usage data
+ */
+export function calculateRealTimeUsage(guildId) {
+  const guild = loadGuild(guildId);
+  const tournaments = Object.values(guild.tournaments || {});
+  
+  // Calculate from actual data
+  const tournamentsActive = tournaments.filter(t => t?.lifecycle === "open" || t?.lifecycle === "started").length;
+  const tournamentsCompleted = tournaments.filter(t => t?.lifecycle === "ended").length;
+  const scheduledCount = tournaments.filter(t => t?.automation?.startAt).length;
+  
+  // Count unique players across all tournaments
+  const allPlayers = new Set();
+  let totalPlayerSlots = 0;
+  tournaments.forEach(t => {
+    (t.players || []).forEach(p => {
+      const userId = typeof p === 'string' ? p : p?.userId;
+      if (userId) allPlayers.add(userId);
+    });
+    totalPlayerSlots += (t.players || []).length;
+  });
+  
+  // Get points total
+  const pointsData = guild.points || {};
+  const totalPoints = Object.values(pointsData).reduce((sum, pts) => sum + pts, 0);
+  
+  // Get custom roles/verification from stored premium data
+  const premium = guild.premium || {};
+  const storedUsage = premium.usageTracking?.activeUsageData || {};
+  
+  return {
+    tournamentsCreated: tournaments.length,
+    tournamentsActive,
+    tournamentsCompleted,
+    totalPlayers: allPlayers.size,
+    totalPlayerSlots,
+    totalPoints,
+    scheduledCount,
+    customRolesCount: storedUsage.customRolesCount || 0,
+    verificationChannels: storedUsage.verificationChannels || 0
+  };
 }
 
 /**
@@ -243,17 +359,15 @@ export function setCustomBranding(guildId, branding) {
  * @param {string} guildId - Discord guild ID
  * @returns {number} Embed color
  */
-export function getEmbedColor(guildId) {
-  const guild = loadGuild(guildId);
-  const premium = guild.premium || initializePremium(guildId);
-  const status = getPremiumStatus(guildId);
 
-  // Return custom color if set and premium
-  if (premium.customization?.embedColor && status.isPremium) {
-    return parseInt(premium.customization.embedColor.replace("#", "0x"));
+export function getEmbedColor(guildId) {
+  const status = getPremiumStatus(guildId);
+  const custom = branding.getCustomization(guildId);
+
+  if (custom?.embedColor && status.isPremium) {
+    return parseInt(custom.embedColor.replace("#", "0x"));
   }
 
-  // Return plan default color
   return status.config.color;
 }
 
@@ -263,14 +377,13 @@ export function getEmbedColor(guildId) {
  * @returns {object} Footer config
  */
 export function getEmbedFooter(guildId) {
-  const guild = loadGuild(guildId);
-  const premium = guild.premium || initializePremium(guildId);
   const status = getPremiumStatus(guildId);
+  const custom = branding.getCustomization(guildId);
 
-  if (premium.customization?.footerText && status.isPremium) {
+  if (custom?.footerText && status.isPremium) {
     return {
-      text: premium.customization.footerText,
-      iconURL: premium.customization.bannerUrl || undefined
+      text: custom.footerText,
+      iconURL: custom.bannerUrl || custom.logoUrl || undefined
     };
   }
 
@@ -311,7 +424,8 @@ export function enableAnalytics(guildId) {
  */
 export function getSupportTier(guildId) {
   const status = getPremiumStatus(guildId);
-  return status.config.support || { community: true };
+  const config = getEffectiveConfig(status);
+  return config.support || { community: true };
 }
 
 /**
@@ -322,7 +436,8 @@ export function getSupportTier(guildId) {
  */
 export function canUseAutomation(guildId, automationName) {
   const status = getPremiumStatus(guildId);
-  const automations = status.config.automation || {};
+  const config = getEffectiveConfig(status);
+  const automations = config.automation || {};
   return automations[automationName] === true;
 }
 
@@ -358,6 +473,7 @@ export function logPremiumEvent(guildId, eventType, data = {}) {
 export default {
   initializePremium,
   getPremiumStatus,
+  getEffectiveConfig,
   setPremiumPlan,
   hasFeature,
   checkLimit,

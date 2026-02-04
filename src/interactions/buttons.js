@@ -13,6 +13,8 @@ import {
   updateTournamentInfo
 } from "../utils/tournamentChannel.js";
 import { markUserVerified, isUserVerified } from "../storage/verifiedUsers.js";
+import analyticsUtil from "../utils/analytics.js";
+import { triggerWebhooks } from "../premium/webhooks.js";
 
 const COMMAND_CATEGORIES = {
   tournament: {
@@ -171,6 +173,20 @@ export async function handleButtons(interaction) {
       .setTimestamp();
 
     await interaction.reply({ embeds: [embed], ephemeral: true });
+
+    // Analytics: record verification for guild (non-blocking)
+    try {
+      analyticsUtil.recordEvent(interaction.guildId, "verification", { userId: interaction.user.id });
+    } catch (e) {
+      console.error("analytics.recordEvent failed (verify_button):", e);
+    }
+
+    // Fire webhook: verification.success (non-blocking)
+    try {
+      triggerWebhooks(interaction.guildId, "verification.verified", { userId: interaction.user.id, username }).catch(e => console.error("Webhook trigger failed (verification.verified):", e));
+    } catch (e) {
+      console.error("Failed to dispatch verification.verified webhook:", e);
+    }
   }
 
   /* ===== HELP MENU INTERACTIONS ===== */
@@ -178,7 +194,7 @@ export async function handleButtons(interaction) {
     const category = interaction.values?.[0];
     if (!category || !COMMAND_CATEGORIES[category]) {
       if (!interaction.replied && !interaction.deferred) {
-        await interaction.reply({ content: "❌ Category not found.", ephemeral: true });
+        await interaction.reply({ content: "❌ Category not found.", flags: 1 << 6 });
       }
       return;
     }
@@ -443,7 +459,9 @@ export async function handleButtons(interaction) {
       });
     }
 
-    if (t.players && t.players.includes(interaction.user.id)) {
+    // Support legacy and new player formats when checking registration
+    const alreadyRegistered = t.players && t.players.some(p => (typeof p === 'string' ? p === interaction.user.id : p && p.userId === interaction.user.id));
+    if (alreadyRegistered) {
       return interaction.reply({
         content: `❌ You are already registered for **${t.name}**.${t.channelId ? ` Check <#${t.channelId}> for tournament info.` : ""}`,
         ephemeral: true,
@@ -457,49 +475,64 @@ export async function handleButtons(interaction) {
       });
     }
 
-    // Defer as channel operations may take time
-    await interaction.deferReply({ ephemeral: true });
+    // Show a modal to collect join details (In-Game ID, Rank, Mode, Teammates)
+    try {
+      const { ModalBuilder, TextInputBuilder, TextInputStyle } = await import('discord.js');
 
-    // Add player
-    if (!t.players) t.players = [];
-    t.players.push(interaction.user.id);
-    saveGuild(interaction.guildId, guildData);
+      const modal = new ModalBuilder()
+        .setCustomId(`tournament_join_modal_${tournamentId}`)
+        .setTitle(`Join: ${t.name}`);
 
-    // Grant channel access
-    if (t.channelId) {
-      try {
-        await grantPlayerAccess(interaction.guild, t.channelId, interaction.user.id);
-      } catch (err) {
-        console.error("Error granting channel access via button:", err);
+      const ingameInput = new TextInputBuilder()
+        .setCustomId('ingame_id')
+        .setLabel('In-Game ID')
+        .setStyle(TextInputStyle.Short)
+        .setMaxLength(100)
+        .setRequired(true);
+
+      const rankInput = new TextInputBuilder()
+        .setCustomId('rank')
+        .setLabel('Rank / Level')
+        .setStyle(TextInputStyle.Short)
+        .setMaxLength(50)
+        .setRequired(true);
+
+      const modeInput = new TextInputBuilder()
+        .setCustomId('mode')
+        .setLabel('Mode (Solo/Duo/Squad)')
+        .setStyle(TextInputStyle.Short)
+        .setMaxLength(20)
+        .setRequired(true);
+
+      const teammatesInput = new TextInputBuilder()
+        .setCustomId('teammates')
+        .setLabel('Teammates (comma separated, optional)')
+        .setStyle(TextInputStyle.Short)
+        .setMaxLength(200)
+        .setRequired(false);
+
+      const passInput = new TextInputBuilder()
+        .setCustomId('pass')
+        .setLabel('Tournament Password (if required)')
+        .setStyle(TextInputStyle.Short)
+        .setMaxLength(200)
+        .setRequired(false);
+
+      const row1 = new ActionRowBuilder().addComponents(ingameInput);
+      const row2 = new ActionRowBuilder().addComponents(rankInput);
+      const row3 = new ActionRowBuilder().addComponents(modeInput);
+      const row4 = new ActionRowBuilder().addComponents(teammatesInput);
+
+      // If tournament is password protected, include the password field in the modal
+      if (t.pass) {
+        const row5 = new ActionRowBuilder().addComponents(passInput);
+        await interaction.showModal(modal.addComponents(row1, row2, row3, row4, row5));
+      } else {
+        await interaction.showModal(modal.addComponents(row1, row2, row3, row4));
       }
-
-      // Update pinned info
-      if (t.infoMessageId) {
-        try {
-          await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
-        } catch (err) {
-          console.error("Error updating tournament info via button:", err);
-        }
-      }
+    } catch (err) {
+      console.error('Failed to show join modal:', err);
+      return interaction.reply({ content: '❌ Failed to open join form. Try again later.', ephemeral: true });
     }
-
-    const embed = new EmbedBuilder()
-      .setTitle("✅ Joined Tournament")
-      .setColor(0x57f287)
-      .setDescription(`You have successfully joined **${t.name}**!`)
-      .addFields(
-        { name: "Tournament", value: t.name, inline: true },
-        { name: "Total Players", value: `${t.players.length}/${t.maxSlots === 0 ? "∞" : t.maxSlots}`, inline: true }
-      )
-      .setTimestamp();
-
-    if (t.channelId) {
-      embed.addFields({
-        name: "🔓 Channel Access",
-        value: `You now have access to <#${t.channelId}>`
-      });
-    }
-
-    await interaction.editReply({ embeds: [embed] });
   }
 }

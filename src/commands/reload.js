@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+export const ownerOnly = true;
 export const data = new SlashCommandBuilder()
   .setName('reload')
   .setDescription('Reload bot commands (developer only)')

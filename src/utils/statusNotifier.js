@@ -1,6 +1,7 @@
 import { EmbedBuilder, ActivityType } from "discord.js";
 import fs from "fs";
 import path from "path";
+import branding from "../premium/branding.js";
 
 /* =========================
    RESTART FLAG
@@ -40,12 +41,14 @@ export async function startStatusSystem(client) {
   const wasRestart = consumeRestartFlag();
 
   /* ---------- RESTARTED ---------- */
+
   if (wasRestart) {
+    const emoji = branding.getEmoji(guildId, "bot_restart") || process.env.EMOJI_RESTART || "🔁";
     await channel.send({
       embeds: [
         new EmbedBuilder()
           .setColor(0xfee75c)
-          .setTitle(`${process.env.EMOJI_RESTART} Bot Restarted`)
+          .setTitle(`${emoji} Bot Restarted`)
           .setDescription("Tournaments Master has **restarted** successfully.")
           .setAuthor({ name: 'Status Logging'})
           .setTimestamp()
@@ -54,11 +57,12 @@ export async function startStatusSystem(client) {
 
     // Delay ONLINE after restart
     setTimeout(async () => {
+      const emojiOnline = branding.getEmoji(guildId, "bot_online") || process.env.EMOJI_ONLINE || "🟢";
       await channel.send({
         embeds: [
           new EmbedBuilder()
             .setColor(0x57f287)
-            .setTitle(`${process.env.EMOJI_ONLINE} Bot Online`)
+            .setTitle(`${emojiOnline} Bot Online`)
             .setDescription("Tournaments Master is now online.")
             .setAuthor({ name: 'Status Logging'})
             .setTimestamp()
@@ -67,11 +71,12 @@ export async function startStatusSystem(client) {
     }, 6000);
   } else {
     /* ---------- COLD START ---------- */
+    const emojiOnline = branding.getEmoji(guildId, "bot_online") || process.env.EMOJI_ONLINE || "🟢";
     await channel.send({
       embeds: [
         new EmbedBuilder()
           .setColor(0x57f287)
-          .setTitle(`${process.env.EMOJI_ONLINE} Bot Online`)
+          .setTitle(`${emojiOnline} Bot Online`)
           .setDescription("Tournaments Master is now online.")
           .setAuthor({ name: 'Status Logging'})    
           .setTimestamp()
@@ -116,11 +121,12 @@ export async function sendShutdownNotice(
 
     // 🟡 Restarting (NOT offline)
     if (isRestart) {
+      const emoji = branding.getEmoji(guildId, "bot_restart") || process.env.EMOJI_RESTART || "🔁";
       await channel.send({
         embeds: [
           new EmbedBuilder()
             .setColor(0xfee75c)
-            .setTitle(`${process.env.EMOJI_RESTART} Bot Restarting`)
+            .setTitle(`${emoji} Bot Restarting`)
             .setDescription("Tournaments Master is restarting…")
             .setAuthor({ name: 'Status Logging'})
             .setTimestamp()
@@ -130,11 +136,12 @@ export async function sendShutdownNotice(
     }
 
     // 🔴 True Offline (crash / shutdown)
+    const emojiOff = branding.getEmoji(guildId, "bot_offline") || process.env.EMOJI_OFFLINE || "🔴";
     await channel.send({
       embeds: [
         new EmbedBuilder()
           .setColor(0xed4245)
-          .setTitle(`${process.env.EMOJI_OFFLINE} Bot Offline`)
+          .setTitle(`${emojiOff} Bot Offline`)
           .setDescription(`Bot is offline.\nReason: **${reason}** \nOur team has been already notified about this and will try to get the bot online as soon as possible.`)
           .setAuthor({ name: 'Status Logging'})
           .setTimestamp()

@@ -64,6 +64,7 @@
       font-weight: 800;
       font-size: 1.25rem;
       background: linear-gradient(135deg, var(--primary), var(--secondary));
+      background-clip: text;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       letter-spacing: -1px;
@@ -72,6 +73,7 @@
     .sidebar-nav {
       padding: 1.5rem 1rem;
       flex: 1;
+      overflow-y: auto;
     }
 
     .sidebar-item {
@@ -98,8 +100,10 @@
     }
 
     .sidebar-item.active {
-      background: var(--primary);
-      color: white;
+      background: rgba(99, 102, 241, 0.15);
+      color: var(--primary);
+      border-left: 3px solid var(--primary);
+      padding-left: calc(1rem - 3px);
     }
 
     .sidebar-footer {
@@ -128,13 +132,21 @@
     .main-wrapper {
       margin-left: 280px;
       flex: 1;
-      padding: 2rem;
-      max-width: 1200px;
+      display: flex;
+      flex-direction: column;
+      max-width: 1400px;
       width: 100%;
     }
 
     header {
-      margin-bottom: 3rem;
+      background: rgba(17, 24, 39, 0.5);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 1.5rem 2rem;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      margin-bottom: 2rem;
       animation: fadeInDown 0.8s ease-out;
     }
 
@@ -280,6 +292,11 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
     @keyframes fadeInDown {
       from { opacity: 0; transform: translateY(-20px); }
       to { opacity: 1; transform: translateY(0); }
@@ -298,9 +315,41 @@
       color: white;
     }
 
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.6);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+      z-index: 150;
+      display: none;
+    }
+
+    .sidebar-backdrop.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      width: 100%;
+    }
+
+    .guild-select-row {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
     @media (max-width: 1024px) {
       .sidebar {
         transform: translateX(-100%);
+        width: 75vw;
+        max-width: 320px;
       }
       .sidebar.open {
         transform: translateX(0);
@@ -308,7 +357,9 @@
       }
       .main-wrapper {
         margin-left: 0;
-        padding-top: 5rem;
+      }
+      header {
+        padding: 1rem 1.5rem;
       }
       .menu-trigger {
         display: flex;
@@ -318,30 +369,230 @@
         height: 44px;
         font-size: 1.5rem;
       }
+      .sidebar-backdrop {
+        display: block;
+      }
+      .onboarding-steps {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .main-wrapper {
+        padding: 0;
+      }
+      .main-wrapper > div {
+        padding: 1.25rem !important;
+      }
+      header {
+        padding: 1rem;
+      }
+      .header-row {
+        flex-direction: row;
+        align-items: center;
+      }
+      h1 {
+        font-size: 1.75rem;
+      }
+      .card {
+        padding: 1.25rem;
+        border-radius: 1rem;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+      .tournament-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+      }
+      .btn {
+        padding: 0.625rem 1rem;
+        font-size: 0.875rem;
+      }
+      .guild-select-row {
+        flex-direction: column;
+      }
+      .guild-select-row select,
+      .guild-select-row button {
+        width: 100%;
+      }
+      #alertContainer {
+        right: 1rem !important;
+        left: 1rem !important;
+        top: 5rem !important;
+      }
+      .onboarding-banner {
+        padding: 1.5rem;
+      }
+    }
+
+    @media (max-width: 480px) {
+      h1 {
+        font-size: 1.5rem;
+      }
+      .card {
+        padding: 1rem;
+      }
+      .stat-value {
+        font-size: 1.5rem;
+      }
+      .modal-content {
+        padding: 1.5rem;
+      }
+    }
+
+    /* ===== ONBOARDING BANNER ===== */
+    .onboarding-banner {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(236, 72, 153, 0.15));
+      border: 1px solid var(--border);
+      border-radius: 1.5rem;
+      padding: 2rem;
+      margin-bottom: 2rem;
+      position: relative;
+    }
+
+    .onboarding-banner.hidden {
+      display: none;
+    }
+
+    .onboarding-close {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      border-radius: 0.5rem;
+      color: var(--text-secondary);
+      font-size: 1.25rem;
+      width: 32px;
+      height: 32px;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .onboarding-close:hover {
+      background: rgba(255, 255, 255, 0.2);
+      color: white;
+    }
+
+    .onboarding-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.5rem;
+      margin-top: 1.5rem;
+    }
+
+    .onboarding-step {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 1.5rem;
+      text-align: center;
+      transition: var(--transition);
+    }
+
+    .onboarding-step.completed {
+      border-color: var(--success);
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    .onboarding-step:not(.completed) {
+      opacity: 0.6;
+    }
+
+    /* ===== ACTIVITY LOG ===== */
+    .activity-item {
+      background: rgba(99, 102, 241, 0.05);
+      border-left: 3px solid var(--primary);
+      border-radius: 0.5rem;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: var(--transition);
+    }
+
+    .activity-item:hover {
+      background: rgba(99, 102, 241, 0.1);
+    }
+
+    .activity-time {
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+
+    /* ===== USAGE BARS ===== */
+    .usage-bar {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .usage-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      border-radius: 999px;
+      transition: width 0.5s ease;
+    }
+
+    .usage-fill.warning {
+      background: var(--warning);
+    }
+
+    .usage-fill.danger {
+      background: var(--danger);
+    }
+
+    .text-muted {
+      color: var(--text-secondary);
     }
   </style>
 </head>
 <body>
-  <button class="menu-trigger" onclick="toggleSidebar()">☰</button>
-
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <div class="sidebar-logo">TOURNAMENTS MASTER</div>
     </div>
     
     <div class="sidebar-nav">
-      <button class="sidebar-item active" data-section="tournaments" onclick="switchSection('tournaments')">
+      <button class="sidebar-item active" data-section="overview" onclick="navigateToSection('overview')">
+        <span>🏠</span> Overview
+      </button>
+      <button class="sidebar-item" data-section="tournaments" onclick="navigateToSection('tournaments')">
         <span>⚔️</span> Tournaments
       </button>
-      <button class="sidebar-item" data-section="leaderboard" onclick="switchSection('leaderboard')">
+      <button class="sidebar-item" data-section="automations" onclick="navigateToSection('automations')">
+        <span>⚙️</span> Automations
+      </button>
+      <button class="sidebar-item" data-section="leaderboard" onclick="navigateToSection('leaderboard')">
         <span>🏅</span> Leaderboard
       </button>
-      <button class="sidebar-item" data-section="bot-status" onclick="switchSection('bot-status')">
+      <button class="sidebar-item" data-section="analytics" onclick="navigateToSection('analytics')">
+        <span>📊</span> Analytics
+      </button>
+      <button class="sidebar-item" data-section="activity" onclick="navigateToSection('activity')">
+        <span>📜</span> Activity Log
+      </button>
+      <button class="sidebar-item" data-section="bot-status" onclick="navigateToSection('bot-status')">
         <span>🤖</span> Bot Status
+      </button>
+      <button class="sidebar-item" data-section="premium" onclick="navigateToSection('premium')">
+        <span>💎</span> Premium Plans
+      </button>
+      <button class="sidebar-item" data-section="webhooks" onclick="navigateToSection('webhooks')">
+        <span>🪝</span> Webhooks
       </button>
     </div>
 
     <div class="sidebar-footer">
+      <div id="planBadge" style="background: rgba(99, 102, 241, 0.1); border: 1px solid var(--border); padding: 0.75rem; border-radius: 0.75rem; margin-bottom: 1rem; text-align: center; font-size: 0.85rem; font-weight: 600; display: none;">
+        <div style="color: var(--primary);" id="planName">Free Plan</div>
+        <a href="/pricing" target="_blank" style="color: var(--text-secondary); text-decoration: none; font-size: 0.75rem;">View Plans →</a>
+      </div>
       <div class="user-profile" id="userProfile" style="display: none;">
         <img id="userAvatar" src="" alt="">
         <div style="flex: 1; min-width: 0;">
@@ -352,16 +603,50 @@
     </div>
   </aside>
 
+  <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="closeSidebar()"></div>
+
   <main class="main-wrapper">
     <header>
-      <h1>Control Center</h1>
-      <p id="guildNameHeader" style="color: var(--text-secondary); font-weight: 600;">Loading server data...</p>
+      <div class="header-row">
+        <div>
+          <h1>Control Center</h1>
+          <p id="guildNameHeader" style="color: var(--text-secondary); font-weight: 600;">Loading server data...</p>
+        </div>
+        <button id="sidebarToggle" class="menu-trigger" aria-label="Toggle sidebar" title="Toggle sidebar">☰</button>
+      </div>
     </header>
+
+    <div style="flex: 1; overflow-y: auto; padding: 0 2rem 2rem 2rem;">
+
+    <!-- ONBOARDING BANNER -->
+    <div id="onboardingBanner" class="onboarding-banner hidden">
+      <button class="onboarding-close" onclick="dismissOnboarding()">✕</button>
+      <h2 style="font-size: 1.5rem; margin-bottom: 0.5rem;">🚀 Welcome to Tournaments Master!</h2>
+      <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">Let's get you started with these essential setup steps:</p>
+      
+      <div class="onboarding-steps">
+        <div class="onboarding-step completed" id="onboarding-bot-invite">
+          <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">🤖</div>
+          <div style="font-weight: 700; margin-bottom: 0.25rem;">Bot Invited</div>
+          <div style="font-size: 0.875rem; color: var(--text-secondary);">Bot is active in your server</div>
+        </div>
+        <div class="onboarding-step" id="onboarding-verification">
+          <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">✅</div>
+          <div style="font-weight: 700; margin-bottom: 0.25rem;">Setup Verification</div>
+          <div style="font-size: 0.875rem; color: var(--text-secondary);">Configure verification role</div>
+        </div>
+        <div class="onboarding-step" id="onboarding-tournament">
+          <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">⚔️</div>
+          <div style="font-weight: 700; margin-bottom: 0.25rem;">Create Tournament</div>
+          <div style="font-size: 0.875rem; color: var(--text-secondary);">Create your first tournament</div>
+        </div>
+      </div>
+    </div>
 
     <div class="card" style="margin-bottom: 3rem;">
       <div class="form-group">
         <label style="margin-bottom: 1rem; display: block; font-weight: 700;">Select Server to Manage</label>
-        <div style="display: flex; gap: 1rem;">
+        <div class="guild-select-row">
           <select id="guildSelect" style="flex: 1; padding: 1rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 1rem; outline: none;">
             <option value="">Fetching servers...</option>
           </select>
@@ -373,10 +658,49 @@
     <div id="alertContainer" style="position: fixed; top: 2rem; right: 2rem; z-index: 2000;"></div>
 
     <!-- SECTIONS -->
-    <section id="tournaments" class="section active">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <section id="overview" class="section active">
+      <h2 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 2rem;">Dashboard Overview</h2>
+      
+      <div class="grid" style="margin-bottom: 3rem;">
+        <div class="card">
+          <div class="stat-label">Total Tournaments</div>
+          <div id="stat-total-tournaments" class="stat-value">0</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Active Tournaments</div>
+          <div id="stat-active-tournaments" class="stat-value">0</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Total Players</div>
+          <div id="stat-total-players" class="stat-value">0</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Verified Users</div>
+          <div id="stat-verified-users" class="stat-value">0</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1.5rem; font-weight: 700;">Recent Activity</h3>
+        <div id="recent-activity-container" style="max-height: 400px; overflow-y: auto;">
+          <p class="text-muted">No recent activity</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom: 1.5rem; font-weight: 700;">Quick Actions</h3>
+        <div style="display: flex; flex-wrap: wrap; gap: 1rem;">
+          <button class="btn btn-primary" onclick="switchSection('tournaments'); setTimeout(() => openCreateModal(), 300);">⚔️ Create Tournament</button>
+          <button class="btn btn-secondary" onclick="switchSection('analytics')">📊 View Analytics</button>
+          <button class="btn btn-secondary" onclick="switchSection('premium')">💎 Upgrade Plan</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tournaments" class="section">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 0.75rem;">
         <h2 style="font-size: 1.5rem; font-weight: 800;">Tournaments</h2>
-        <div style="display: flex; gap: 0.75rem;">
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
           <button class="btn btn-primary" onclick="openCreateModal()">+ Create New</button>
           <button class="btn btn-secondary" onclick="refreshTournaments()">Refresh</button>
         </div>
@@ -384,9 +708,70 @@
       <div id="tournamentsContainer"></div>
     </section>
 
+    <section id="automations" class="section">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+        <h2 style="font-size: 1.5rem; font-weight: 800;">Automations & Triggers</h2>
+        <div style="display:flex; gap:0.5rem;">
+          <button class="btn btn-primary" onclick="refreshAutomations()">Refresh</button>
+        </div>
+      </div>
+
+      <div id="automationsContainer"></div>
+
+      <div style="margin-top: 1rem; color: var(--text-secondary);">Automations are a <strong>Premium</strong> feature and require appropriate plan privileges. Only server admins can manage automations.</div>
+    </section>
+
     <section id="leaderboard" class="section">
       <h2 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 2rem;">Global Leaderboard</h2>
       <div id="leaderboardContainer" class="card"></div>
+    </section>
+
+    <section id="analytics" class="section">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h2 style="font-size: 1.5rem; font-weight: 800;">Analytics Dashboard</h2>
+        <div style="display: flex; gap: 0.75rem;">
+          <select id="analyticsPeriod" class="btn btn-secondary" onchange="refreshAnalytics()">
+            <option value="24h">Last 24 Hours</option>
+            <option value="7d" selected>Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+          </param>
+          <button class="btn btn-secondary" onclick="exportAnalytics('csv')" id="csvExportBtn">Export CSV</button>
+          <button class="btn btn-secondary" onclick="exportAnalytics('json')" id="jsonExportBtn" style="display: none;">Export JSON</button>
+        </div>
+      </div>
+      
+      <div id="analyticsStats" class="grid" style="margin-bottom: 3rem;">
+        <div class="card">
+          <div class="stat-label">Tournaments</div>
+          <div id="stat-tournaments" class="stat-value">0</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Players Joined</div>
+          <div id="stat-players" class="stat-value">0</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Verifications</div>
+          <div id="stat-verifications" class="stat-value">0</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1.5rem;">Activity Overview</h3>
+        <div id="analyticsChart" style="height: 300px; display: flex; align-items: flex-end; gap: 10px; padding-bottom: 20px;">
+          <!-- Simple CSS bars for activity -->
+        </div>
+      </div>
+    </section>
+
+    <section id="activity" class="section">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+        <h2 style="font-size: 1.5rem; font-weight: 800;">Activity Log</h2>
+        <button class="btn btn-secondary" onclick="clearActivityLog()">Clear Log</button>
+      </div>
+      
+      <div id="activity-log-container" class="card" style="max-height: 600px; overflow-y: auto;">
+        <p class="text-muted">No activity recorded yet</p>
+      </div>
     </section>
 
     <section id="bot-status" class="section">
@@ -394,7 +779,76 @@
       <div id="botStatusContainer" class="grid"></div>
     </section>
 
-    <footer style="margin-top: 6rem; padding-top: 2rem; border-top: 1px solid var(--border); text-align: center; color: var(--text-secondary);">
+    <section id="premium" class="section">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h2 style="font-size: 1.5rem; font-weight: 800;">Premium Subscription</h2>
+        <div id="currentPlanBadge" class="beta" style="background: var(--primary); color: white; padding: 0.5rem 1.5rem; font-size: 1rem;">Free Tier</div>
+      </div>
+      
+      <div id="premiumStats" class="grid" style="margin-bottom: 3rem;">
+        <!-- Filled by JS -->
+      </div>
+
+      <h3 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 1.5rem;">Available Plans</h3>
+      <div id="plansGrid" class="grid">
+        <!-- Filled by JS -->
+      </div>
+    </section>
+
+    <section id="webhooks" class="section">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+          <h2 style="font-size: 1.5rem; font-weight: 800;">🪝 Webhooks</h2>
+          <p style="color: var(--text-secondary); font-size: 0.95rem; margin-top: 0.5rem;">Send tournament events to external services</p>
+        </div>
+        <button class="btn btn-primary" id="webhookCreateBtn" onclick="openWebhookCreateModal()" style="display: none;">+ Create Webhook</button>
+      </div>
+
+      <div id="webhookFeatureNotice" class="card" style="background: rgba(251, 146, 60, 0.1); border: 1px solid rgba(251, 146, 60, 0.3); margin-bottom: 2rem; display: none;">
+        <div style="display: flex; gap: 1rem; align-items: center;">
+          <div style="font-size: 1.5rem;">🔒</div>
+          <div>
+            <div style="font-weight: 700; margin-bottom: 0.25rem;">Premium Feature</div>
+            <p style="color: var(--text-secondary); font-size: 0.9rem;">Webhooks are available on Pro and Elite plans. <a href="#" onclick="switchSection('premium'); return false;" style="color: var(--primary); text-decoration: none;">Upgrade now</a></p>
+          </div>
+        </div>
+      </div>
+
+      <div id="webhookStats" class="grid" style="margin-bottom: 2rem; display: none;">
+        <div class="card">
+          <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Total Webhooks</div>
+          <div style="font-size: 2rem; font-weight: 800;" id="webhookCount">0</div>
+        </div>
+        <div class="card">
+          <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Active</div>
+          <div style="font-size: 2rem; font-weight: 800; color: var(--success);" id="activeWebhookCount">0</div>
+        </div>
+        <div class="card">
+          <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Total Events Sent</div>
+          <div style="font-size: 2rem; font-weight: 800;" id="webhookEventCount">0</div>
+        </div>
+        <div class="card">
+          <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Success Rate</div>
+          <div style="font-size: 2rem; font-weight: 800; color: var(--success);" id="webhookSuccessRate">100%</div>
+        </div>
+      </div>
+
+      <div id="webhookListContainer">
+        <div class="card" style="text-align: center; padding: 3rem;">
+          <div style="font-size: 3rem; margin-bottom: 1rem;">📭</div>
+          <div style="color: var(--text-secondary);">No webhooks configured. Create one to get started!</div>
+        </div>
+      </div>
+
+      <!-- Webhook List Items Template -->
+      <div id="webhooksList" style="display: none;">
+        <!-- Filled by JS -->
+      </div>
+    </section>
+
+    </div>
+
+    <footer style="margin-top: auto; padding: 2rem; border-top: 1px solid var(--border); text-align: center; color: var(--text-secondary);">
       <div style="display: flex; justify-content: center; gap: 1.5rem; margin-bottom: 1rem;">
         <a href="/changelog" style="color: inherit; text-decoration: none;">Changelog</a>
         <a href="/privacy-policy" style="color: inherit; text-decoration: none;">Privacy</a>
@@ -415,6 +869,120 @@
     </footer>
   </main>
 
+  <!-- WEBHOOK MODALS -->
+  <div id="webhookCreateModal" class="modal">
+    <div class="modal-content">
+      <h2 style="margin-bottom: 2rem;">Create Webhook</h2>
+      <form id="webhookForm" onsubmit="saveWebhook(event)">
+        <div style="margin-bottom: 1.5rem;">
+          <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Webhook URL *</label>
+          <input type="url" id="webhookUrl" placeholder="https://your-server.com/webhook" required style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+          <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.5rem;">Must be HTTPS and able to receive POST requests</div>
+        </div>
+
+        <div style="margin-bottom: 1.5rem;">
+          <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Events *</label>
+          <div style="background: var(--dark-bg); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1rem;">
+            <label style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; cursor: pointer;">
+              <input type="checkbox" id="eventAllEvents" name="event-all" value="*" onchange="toggleAllEvents()"> All Events (*)
+            </label>
+            <div id="eventCheckboxes" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+              <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer;">
+                <input type="checkbox" name="event" value="tournament.created"> Tournament Created
+              </label>
+              <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer;">
+                <input type="checkbox" name="event" value="tournament.updated"> Tournament Updated
+              </label>
+              <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer;">
+                <input type="checkbox" name="event" value="tournament.player_joined"> Player Joined
+              </label>
+              <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer;">
+                <input type="checkbox" name="event" value="tournament.started"> Tournament Started
+              </label>
+              <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer;">
+                <input type="checkbox" name="event" value="tournament.ended"> Tournament Ended
+              </label>
+              <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer;">
+                <input type="checkbox" name="event" value="verification.verified"> Verification
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 1rem;">
+          <button type="submit" class="btn btn-primary" style="flex: 1;">Create Webhook</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('webhookCreateModal')">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="webhookDetailsModal" class="modal">
+    <div class="modal-content" style="max-width: 900px; max-height: 90vh; overflow-y: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h2>Webhook Details</h2>
+        <button onclick="closeModal('webhookDetailsModal')" style="background: none; border: none; color: var(--text-secondary); font-size: 1.5rem; cursor: pointer;">✕</button>
+      </div>
+
+      <div style="display: flex; gap: 1rem; border-bottom: 1px solid var(--border); margin-bottom: 2rem;">
+        <button class="tab-btn active" data-webhook-tab="webhook-info" onclick="switchWebhookTab(event, 'webhook-info')">Info</button>
+        <button class="tab-btn" data-webhook-tab="webhook-logs" onclick="switchWebhookTab(event, 'webhook-logs')">Logs</button>
+      </div>
+
+      <div id="webhook-info" class="tab-content active">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem;">
+          <div class="card">
+            <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Status</div>
+            <div id="webhookStatus" style="font-size: 1.25rem; font-weight: 800;">🟢 Active</div>
+          </div>
+          <div class="card">
+            <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Success Rate</div>
+            <div id="webhookSuccessRateSingle" style="font-size: 1.25rem; font-weight: 800;">100%</div>
+          </div>
+          <div class="card">
+            <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Total Sent</div>
+            <div id="webhookSuccessCnt" style="font-size: 1.25rem; font-weight: 800;">0</div>
+          </div>
+          <div class="card">
+            <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Failed</div>
+            <div id="webhookFailureCnt" style="font-size: 1.25rem; font-weight: 800;">0</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 2rem; padding: 1.5rem;">
+          <div style="font-weight: 700; margin-bottom: 1rem;">Webhook URL</div>
+          <div style="background: var(--dark-bg); padding: 0.75rem; border-radius: 0.5rem; word-break: break-all; font-family: monospace; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem;" id="webhookUrlDisplay"></div>
+          <button class="btn btn-secondary" onclick="copyToClipboard()">Copy URL</button>
+        </div>
+
+        <div class="card" style="margin-bottom: 2rem;">
+          <div style="font-weight: 700; margin-bottom: 1rem;">Events</div>
+          <div id="webhookEventsList" style="display: flex; flex-wrap: wrap; gap: 0.5rem;"></div>
+        </div>
+
+        <div class="card" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem;">
+          <div>
+            <button class="btn btn-primary" onclick="testWebhookSingle(event)" style="width: 100%;">🧪 Test Webhook</button>
+          </div>
+          <div>
+            <button class="btn btn-secondary" onclick="deleteWebhookSingle()" style="width: 100%;">🗑️ Delete</button>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 1rem;">
+          <button class="btn btn-secondary" onclick="closeModal('webhookDetailsModal')" style="flex: 1;">Close</button>
+        </div>
+      </div>
+
+      <div id="webhook-logs" class="tab-content">
+        <div style="margin-bottom: 1.5rem;">
+          <button class="btn btn-secondary" onclick="clearWebhookLogs()">Clear Logs</button>
+        </div>
+        <div id="webhookLogsList"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODALS (LOGIC PRESERVED) -->
   <div id="welcomeModal" class="modal">
     <div class="modal-content" style="text-align: center;">
@@ -434,7 +1002,16 @@
             <input type="text" id="tournamentId" required style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
           </div>
           <div>
-            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Display Name</label>
+
+  <!-- Upgrade Modal (Dashboard) -->
+  <div id="upgradeModal" class="modal">
+    <div class="modal-content">
+      <button onclick="closeUpgradeModal()" style="position:absolute; right:1rem; top:1rem; background:none; border:none; color:var(--text-secondary); font-size:1.25rem;">✕</button>
+      <div id="upgradeModalBody">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Display Name</label>
             <input type="text" id="tournamentName" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
           </div>
         </div>
@@ -455,6 +1032,14 @@
         <div style="margin-bottom: 1.5rem;">
           <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Description</label>
           <textarea id="description" rows="3" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem; font-family: inherit; resize: none;"></textarea>
+        </div>
+        <div style="margin-bottom: 1.5rem; display: flex; gap: 1rem; align-items: center;">
+          <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Is Entry Paid?</label>
+          <input type="checkbox" id="isPaid" style="transform: scale(1.2); margin-left: 0.5rem;" />
+        </div>
+        <div style="margin-bottom: 1.5rem;">
+          <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Entry Password (optional)</label>
+          <input type="text" id="tournamentPass" placeholder="Optional password required for joins" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
         </div>
         <div style="margin-bottom: 2rem;">
           <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Rules (One per line)</label>
@@ -500,10 +1085,27 @@
               <input type="number" id="editGroups" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
             </div>
           </div>
+
+          <div style="margin-bottom: 1.5rem;">
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Last Trigger</label>
+            <div id="lastTriggerInfo" style="padding: 0.75rem; background: rgba(255,255,255,0.02); border-radius: 0.75rem; color: var(--text-secondary);">No triggers yet</div>
+          </div>
           <div style="margin-bottom: 1.5rem;">
             <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Description</label>
             <textarea id="editDescription" rows="3" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem; font-family: inherit; resize: none;"></textarea>
           </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+            <div>
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Paid Entry</label>
+              <input type="checkbox" id="editIsPaid" style="transform: scale(1.2);" />
+            </div>
+            <div>
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Entry Password</label>
+              <input type="text" id="editPass" placeholder="Optional password" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+            </div>
+          </div>
+
           <div style="margin-bottom: 2rem;">
             <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Rules (One per line)</label>
             <textarea id="editRules" rows="4" style="width: 100%; padding: 0.875rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem; font-family: inherit; resize: none;"></textarea>
@@ -530,8 +1132,31 @@
           </select>
           <button class="btn btn-secondary" onclick="updateStatus()" style="width: 100%; margin-top: 1rem;">Update Status</button>
         </div>
-        <div style="border-top: 1px solid var(--border); padding-top: 2rem;">
+
+        <!-- Export Section -->
+        <div style="margin-bottom: 2rem; padding: 1.5rem; background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: 0.75rem;">
+          <h3 style="margin-bottom: 1rem; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;">
+            <span>📊</span> Export Registration Data
+          </h3>
+          <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1rem;">
+            Download complete participant data and tournament metadata in CSV or Excel format.
+          </p>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <button class="btn btn-primary" onclick="exportTournament('csv')" style="width: 100%;">
+              📄 Export CSV
+            </button>
+            <button class="btn btn-primary" onclick="exportTournament('excel')" style="width: 100%;">
+              📊 Export Excel
+            </button>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem;">
+          <button class="btn btn-secondary" onclick="sharePassword()" style="width: 100%;">🔐 Share Password</button>
           <button class="btn" style="background: var(--danger); color: white; width: 100%;" onclick="confirmDelete()">Delete Tournament</button>
+        </div>
+        <div style="border-top: 1px solid var(--border); padding-top: 0.5rem;">
+          <div style="font-size: 0.9rem; color: var(--text-secondary);">Share Password will post the tournament password into the tournament channel (if available) and attempt to DM registered players.</div>
         </div>
       </div>
 
@@ -572,22 +1197,102 @@
     let currentGuildId = "";
     let guilds = [];
     let currentTournament = null;
+    let currentPremiumStatus = null;
+    let currentPlan = null;
+
+    function showFeatureLocked(featureName, requiredPlan) {
+      const message = `<strong>🔒 ${featureName} is locked</strong><br>Upgrade to <strong>${requiredPlan} Plan</strong> to unlock this feature.`;
+      const alertDiv = document.createElement("div");
+      alertDiv.style.cssText = `
+        position: fixed;
+        top: 2rem;
+        right: 2rem;
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(167, 139, 250, 0.1));
+        border: 2px solid var(--primary);
+        border-radius: 1rem;
+        padding: 1.5rem;
+        color: white;
+        max-width: 400px;
+        z-index: 3000;
+        font-size: 0.9rem;
+        line-height: 1.5;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        animation: slideInRight 0.3s ease-out;
+      `;
+      alertDiv.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;">
+          <div>${message}</div>
+          <button onclick="this.parentElement.parentElement.remove()" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 1.25rem;">✕</button>
+        </div>
+        <button onclick="window.open('/pricing', '_blank'); this.parentElement.remove();" style="width: 100%; margin-top: 1rem; padding: 0.75rem; background: var(--primary); color: white; border: none; border-radius: 0.5rem; font-weight: 600; cursor: pointer;">View Plans</button>
+      `;
+      document.body.appendChild(alertDiv);
+      setTimeout(() => alertDiv.remove(), 8000);
+    }
 
     function toggleSidebar() {
       const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
       if (!sidebar) return;
-      sidebar.classList.toggle('open');
-      console.log('Sidebar toggle clicked. Current classes:', sidebar.className);
+      
+      const isOpen = sidebar.classList.contains('open');
+      if (!isOpen) {
+        sidebar.classList.add('open');
+        if (backdrop) backdrop.classList.add('active');
+      } else {
+        sidebar.classList.remove('open');
+        if (backdrop) backdrop.classList.remove('active');
+      }
+    }
+
+    function closeSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (sidebar) sidebar.classList.remove('open');
+      if (backdrop) backdrop.classList.remove('active');
     }
 
     async function initializeDashboard() {
       try {
-        const authResponse = await fetch("/api/auth/me");
+        console.log('[Dashboard] Initializing dashboard...');
+        let authResponse;
+        try {
+          authResponse = await fetch("/api/auth/me");
+          console.log('[Dashboard] Auth response status:', authResponse.status);
+        } catch (netErr) {
+          console.error('[Dashboard] Network error fetching /api/auth/me:', netErr);
+          const select = document.getElementById('guildSelect');
+          if (select) select.innerHTML = `<option value="">Unable to contact dashboard server — check server status and network</option>`;
+          showAlert('Unable to contact dashboard server. Check network or server.', 'error');
+          return;
+        }
+
         if (!authResponse.ok) {
+          console.error('[Dashboard] Auth check failed:', authResponse.status);
+          if (authResponse.status === 401 || authResponse.status === 403) {
+            console.log('[Dashboard] Redirecting to login...');
+            window.location.href = "/";
+          } else {
+            showAlert("Authentication failed. Please try again.", "error");
+          }
+          return;
+        }
+
+        const authData = await authResponse.json();
+        console.log('[Dashboard] Auth data received:', {
+          hasUser: !!authData.user,
+          username: authData.user?.username,
+          guildCount: authData.guilds?.length || 0
+        });
+        
+        if (!authData.user) {
+          console.error('[Dashboard] No user in auth data');
+          showAlert("No user session found", "error");
           window.location.href = "/";
           return;
         }
-        const authData = await authResponse.json();
+        
+        console.log('[Dashboard] User authenticated:', authData.user.username);
         
         document.getElementById("userProfile").style.display = "flex";
         document.getElementById("userName").textContent = authData.user.username;
@@ -596,7 +1301,7 @@
         }
 
         const guildsData = authData.guilds || [];
-        console.log("Guilds raw data from API:", guildsData);
+        console.log("[Dashboard] Guilds raw data from API:", guildsData.length, guildsData);
         
     guilds = guildsData.filter(g => {
       let perms;
@@ -625,34 +1330,264 @@
       return isOwner || isAdmin || isManager;
     });
 
-        console.log("Filtered manageable guilds:", guilds.length, guilds);
+        console.log("[Dashboard] Filtered manageable guilds:", guilds.length, guilds.map(g => g.name));
 
         const guildSelect = document.getElementById("guildSelect");
+        if (!guildSelect) {
+          console.error('[Dashboard] Guild select element not found');
+          return;
+        }
+        
         if (guilds.length === 0) {
           guildSelect.innerHTML = '<option value="">No manageable servers found</option>';
+          console.error('[Dashboard] No manageable guilds found');
+          showAlert("No servers available for management. Please invite the bot to your server or check your permissions.", "error");
         } else {
           guildSelect.innerHTML = guilds.map(g => `<option value="${g.id}">${g.name}</option>`).join("");
           currentGuildId = localStorage.getItem("last_guild_id") || guilds[0].id;
           guildSelect.value = currentGuildId;
-          loadGuildData();
+          console.log('[Dashboard] Selected guild:', currentGuildId);
+          await loadGuildData();
         }
       } catch (err) {
-        console.error("Init error:", err);
-        showAlert("Failed to connect to Discord session", "error");
+        console.error("[Dashboard] Init error:", err);
+        showAlert("Failed to connect to Discord session: " + err.message, "error");
+        const guildSelect = document.getElementById("guildSelect");
+        if (guildSelect) {
+          guildSelect.innerHTML = '<option value="">Error loading servers</option>';
+        }
       }
     }
 
-    function switchSection(sectionId) {
+    async function refreshPremium() {
+      if (!currentGuildId) {
+        console.error('[Dashboard] refreshPremium called with no guild ID');
+        return;
+      }
+      
+      console.log('[Dashboard] Loading premium status...');
+      
+      try {
+        const res = await fetch(`/api/premium/status?guild=${currentGuildId}`);
+        if (!res.ok) throw new Error(`Premium API error: ${res.status}`);
+        const data = await res.json();
+        const status = data.status;
+        const config = status.config;
+        
+        console.log('[Dashboard] Premium status loaded:', status.plan);
+
+        const badge = document.getElementById('currentPlanBadge');
+        if (badge) {
+          badge.textContent = config.displayName;
+          badge.style.background = `#${config.color.toString(16).padStart(6, '0')}`;
+        }
+
+        const statsContainer = document.getElementById('premiumStats');
+        if (statsContainer) {
+          statsContainer.innerHTML = `
+            <div class="card">
+              <div class="stat-label">Tournaments</div>
+              <div class="stat-value">${config.limits.maxActiveTournaments === null ? 'Unlimited' : config.limits.maxActiveTournaments} Max</div>
+            </div>
+            <div class="card">
+              <div class="stat-label">Players / Tourney</div>
+              <div class="stat-value">${config.limits.maxPlayersPerTournament === null ? 'Unlimited' : config.limits.maxPlayersPerTournament}</div>
+            </div>
+            <div class="card">
+              <div class="stat-label">Analytics Retention</div>
+              <div class="stat-value">${config.limits.analyticsHistoryDays ? config.limits.analyticsHistoryDays + ' Days' : 'None'}</div>
+            </div>
+          `;
+        }
+
+        const plans = [
+          { id: 'free', name: 'Free Tier', price: 'Free', features: ['3 Active Tournaments', '50 Players Max', 'Basic Analytics'] },
+          { id: 'starter', name: 'Starter Plan', price: '₹100/mo', features: ['6 Active Tournaments', '100 Players Max', '30 Days Analytics', 'Custom Embed Color'] },
+          { id: 'pro', name: 'Pro Plan', price: '₹199/mo', features: ['15 Active Tournaments', '250 Players Max', '90 Days Analytics', 'Custom Branding', 'Auto Starts'] },
+          { id: 'elite', name: 'Elite Plan', price: '₹299/mo', features: ['Unlimited Tournaments', 'Unlimited Players', 'Unlimited Analytics', 'Public Listings', 'Early Access'] }
+        ];
+
+        const grid = document.getElementById('plansGrid');
+        if (grid) {
+          grid.innerHTML = plans.map(p => `
+            <div class="card" style="border-color: ${p.id === status.plan ? 'var(--primary)' : 'var(--border)'}">
+              <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1.5rem;">
+                <h4 style="font-size: 1.25rem; font-weight: 800;">${p.name}</h4>
+                <span style="font-weight: 800; color: var(--primary);">${p.price}</span>
+              </div>
+              <ul style="list-style: none; margin-bottom: 2rem;">
+                ${p.features.map(f => `<li style="margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--text-secondary);">✅ ${f}</li>`).join('')}
+              </ul>
+              ${p.id === status.plan ? 
+                `<button class="btn btn-secondary" style="width: 100%; cursor: default;">Current Plan</button>` : 
+                `<button class="btn btn-primary" style="width: 100%;" onclick="alert('Please use /premium upgrade in Discord to switch to this plan!')">Select Plan</button>`
+              }
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        console.error("[Dashboard] Premium fetch error:", err);
+        showAlert('Failed to load premium information. Please refresh the page.', 'error');
+        
+        // Show fallback UI
+        const badge = document.getElementById('currentPlanBadge');
+        if (badge) {
+          badge.textContent = 'Unknown';
+        }
+        
+        const statsContainer = document.getElementById('premiumStats');
+        if (statsContainer) {
+          statsContainer.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--danger);">Unable to load plan limits</div>';
+        }
+      }
+    }
+
+    async function refreshAnalytics() {
+      if (!currentGuildId) {
+        console.warn('refreshAnalytics: No guild selected');
+        return;
+      }
+      
+      const period = document.getElementById('analyticsPeriod')?.value || '7d';
+      const chart = document.getElementById('analyticsChart');
+      if (!chart) return;
+      
+      chart.innerHTML = '<p style="width: 100%; text-align: center; color: var(--text-secondary);">Loading analytics...</p>';
+      
+      try {
+        const res = await fetch(`/api/analytics/report?guild=${currentGuildId}&period=${period}`);
+        if (!res.ok) {
+          throw new Error(`Analytics API error: ${res.status}`);
+        }
+        const data = await res.json();
+        
+        if (data.error) {
+          const statsEl = document.getElementById('analyticsStats');
+          if (statsEl) {
+            statsEl.innerHTML = `<div class="card" style="grid-column: 1/-1; text-align: center; color: var(--warning); font-weight: 600;">${data.error}</div>`;
+          }
+          chart.innerHTML = '<p style="width: 100%; text-align: center; color: var(--text-secondary);">Analytics require a premium plan</p>';
+          return;
+        }
+
+        const statTournaments = document.getElementById('stat-tournaments');
+        const statPlayers = document.getElementById('stat-players');
+        const statVerifications = document.getElementById('stat-verifications');
+        
+        if (statTournaments) statTournaments.textContent = data.totals?.tournamentsCreated || 0;
+        if (statPlayers) statPlayers.textContent = data.totals?.playersJoined || 0;
+        if (statVerifications) statVerifications.textContent = data.totals?.verifications || 0;
+
+        if (data.series && data.series.length > 0) {
+          const max = Math.max(...data.series.map(s => 
+            (s.tournamentsCreated || 0) + (s.playersJoined || 0) + (s.verifications || 0)
+          ), 1);
+          
+          chart.innerHTML = data.series.map(s => {
+            const val = (s.tournamentsCreated || 0) + (s.playersJoined || 0) + (s.verifications || 0);
+            const height = (val / max) * 100;
+            const tooltip = `${s.date}\nTournaments: ${s.tournamentsCreated}\nPlayers: ${s.playersJoined}\nVerifications: ${s.verifications}`;
+            return `
+              <div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative;" title="${tooltip}">
+                <div style="background: linear-gradient(to top, var(--primary), var(--secondary)); height: ${Math.max(height, 2)}%; border-radius: 4px; transition: height 0.3s ease;"></div>
+                <div style="font-size: 0.6rem; color: var(--text-secondary); text-align: center; margin-top: 5px; transform: rotate(-45deg); white-space: nowrap;">${s.date.split('-').slice(1).join('/')}</div>
+              </div>`;
+          }).join('');
+        } else {
+          chart.innerHTML = '<p style="width: 100%; text-align: center; color: var(--text-secondary);">No activity recorded for this period</p>';
+        }
+      } catch (err) {
+        console.error("Analytics fetch error:", err);
+        chart.innerHTML = '<p style="width: 100%; text-align: center; color: var(--danger);">Failed to load analytics data</p>';
+        showAlert('Failed to load analytics', 'error');
+      }
+    }
+
+    async function exportAnalytics(type) {
+      if (!currentGuildId) return;
+      window.open(`/api/premium/export?guild=${currentGuildId}&type=${type}`, '_blank');
+    }
+
+    async function refreshLeaderboard() {
+      if (!currentGuildId) {
+        console.error('[Dashboard] refreshLeaderboard called with no guild ID');
+        return;
+      }
+      
+      const container = document.getElementById('leaderboardContainer');
+      if (!container) return;
+      
+      container.innerHTML = '<div class="loader"></div>';
+      console.log('[Dashboard] Loading leaderboard...');
+      
+      try {
+        const res = await fetch(`/api/leaderboard?guild=${currentGuildId}`);
+        if (!res.ok) throw new Error(`Leaderboard API error: ${res.status}`);
+        const data = await res.json();
+        
+        console.log('[Dashboard] Leaderboard loaded:', data.length, 'entries');
+        
+        if (!data.length) {
+          container.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-secondary);">No leaderboard data available yet. Players will appear here once tournaments are played!</div>';
+          return;
+        }
+        
+        container.innerHTML = `
+          <table style="width: 100%; border-collapse: collapse;">
+            <thead style="border-bottom: 2px solid var(--border);">
+              <tr style="text-align: left;">
+                <th style="padding: 1rem; font-weight: 800;">Rank</th>
+                <th style="padding: 1rem; font-weight: 800;">User</th>
+                <th style="padding: 1rem; font-weight: 800;">Points</th>
+                <th style="padding: 1rem; font-weight: 800;">Tournaments</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${data.map((entry, i) => `
+                <tr style="border-bottom: 1px solid var(--border);">
+                  <td style="padding: 1rem; color: var(--text-secondary);">#${i + 1}</td>
+                  <td style="padding: 1rem;"><span style="font-family: monospace;">${entry.userId}</span></td>
+                  <td style="padding: 1rem; font-weight: 600;">${entry.points || 0}</td>
+                  <td style="padding: 1rem;">${entry.tournamentsCount || 0}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (err) {
+        console.error("Leaderboard fetch error:", err);
+        container.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--danger);">Failed to load leaderboard</div>';
+      }
+    }
+
+    async function switchSection(sectionId) {
       document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
       document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
       
-      document.getElementById(sectionId).classList.add('active');
-      document.querySelector(`[data-section="${sectionId}"]`).classList.add('active');
+      const target = document.getElementById(sectionId);
+      if (target) target.classList.add('active');
       
-      if (window.innerWidth <= 1024) toggleSidebar();
+      const item = document.querySelector(`[data-section="${sectionId}"]`);
+      if (item) item.classList.add('active');
+      
+      // Close sidebar on mobile after navigation
+      closeSidebar();
 
-      if (sectionId === 'leaderboard') refreshLeaderboard();
-      if (sectionId === 'bot-status') refreshBotStatus();
+      console.log('[Dashboard] Switching to section:', sectionId);
+      
+      // Load data for the selected section
+      if (sectionId === 'overview') await loadOverview();
+      if (sectionId === 'premium') await refreshPremium();
+      if (sectionId === 'analytics') await refreshAnalytics();
+      if (sectionId === 'leaderboard') await refreshLeaderboard();
+      if (sectionId === 'bot-status') await refreshBotStatus();
+      if (sectionId === 'webhooks') await loadWebhooks();
+      if (sectionId === 'activity') await loadActivityLog();
+    }
+    
+    // Alias for compatibility
+    function navigateToSection(sectionId) {
+      switchSection(sectionId);
     }
 
     async function saveTournament(event) {
@@ -663,13 +1598,15 @@
       const groups = parseInt(document.getElementById('groupsCount').value) || 0;
       const prize = document.getElementById('prize').value;
       const description = document.getElementById('description').value;
+      const isPaid = !!document.getElementById('isPaid').checked;
+      const pass = document.getElementById('tournamentPass').value || null;
       const rules = document.getElementById('rules').value.split('\n').filter(r => r.trim());
 
       try {
         const res = await fetch(`/api/tournaments?guild=${currentGuildId}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id, name, maxSlots, groups, prize, description, rules })
+          body: JSON.stringify({ id, name, maxSlots, groups, prize, description, rules, isPaid, pass })
         });
         if (!res.ok) throw new Error('Failed to create tournament');
         closeModal('tournamentModal');
@@ -700,8 +1637,26 @@
         document.getElementById('editDescription').value = t.description || '';
         document.getElementById('editRules').value = (t.rules || []).join('\n');
         document.getElementById('editStatus').value = t.lifecycle || 'open';
+        document.getElementById('editIsPaid').checked = !!t.isPaid;
+        document.getElementById('editPass').value = t.pass || '';
         
         renderPlayersList(t.players);
+
+        // Render last trigger info
+        const last = t.lastTriggeredBy;
+        const triggerEl = document.getElementById('lastTriggerInfo');
+        if (last && triggerEl) {
+          const when = last.at ? ` • ${new Date(last.at).toLocaleString()}` : '';
+          if (last.type === 'admin') {
+            triggerEl.innerHTML = `${last.id ? `<span style="font-weight:800">Admin: <span style="font-family: monospace">${last.id}</span></span>` : 'Admin'} • ${last.reason || 'manual'}${when}`;
+          } else if (last.type === 'player') {
+            triggerEl.innerHTML = `${last.id ? `<span style="font-weight:800">Player: <span style="font-family: monospace">${last.id}</span></span>` : 'Player'} • ${last.reason || 'player action'}${when}`;
+          } else {
+            triggerEl.innerHTML = `Automation • ${last.reason || 'scheduled'}${when}`;
+          }
+        } else if (triggerEl) {
+          triggerEl.innerHTML = 'No triggers yet';
+        }
         
         document.getElementById('manageModal').classList.add('active');
         switchTab('manage-edit');
@@ -710,7 +1665,19 @@
       }
     }
 
+    async function sharePassword() {
+      if (!currentTournament) return;
+      try {
+        const res = await fetch(`/api/tournaments/${currentTournament.id}/share-pass?guild=${currentGuildId}`, { method: 'POST' });
+        if (!res.ok) throw new Error('Failed to share password');
+        showAlert('Password shared successfully!', 'success');
+      } catch (err) {
+        showAlert(err.message || 'Failed to share password', 'error');
+      }
+    }
+
     function renderPlayersList(players) {
+      players = Array.isArray(players) ? players : [];
       const list = document.getElementById('playersList');
       if (players.length === 0) {
         list.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-secondary);">No players joined yet.</div>';
@@ -732,7 +1699,9 @@
         groups: parseInt(document.getElementById('editGroups').value) || 0,
         prize: document.getElementById('editPrize').value,
         description: document.getElementById('editDescription').value,
-        rules: document.getElementById('editRules').value.split('\n').filter(r => r.trim())
+        rules: document.getElementById('editRules').value.split('\n').filter(r => r.trim()),
+        isPaid: !!document.getElementById('editIsPaid').checked,
+        pass: document.getElementById('editPass').value || null
       };
       
       try {
@@ -818,22 +1787,112 @@
     async function switchGuild() {
       currentGuildId = document.getElementById("guildSelect").value;
       localStorage.setItem("last_guild_id", currentGuildId);
-      loadGuildData();
+      console.log('[Dashboard] Guild switched to:', currentGuildId);
+      await loadGuildData();
     }
 
     async function loadGuildData() {
-      if (!currentGuildId) return;
+      if (!currentGuildId) {
+        console.error('[Dashboard] loadGuildData called with no guild ID');
+        return;
+      }
+      
+      console.log('[Dashboard] Loading data for guild:', currentGuildId);
+      
+      // Initialize premium enforcement for this guild
+      try {
+        if (window.premiumUI && window.premiumUI.initialize) {
+          await window.premiumUI.initialize(currentGuildId);
+          console.log('[Dashboard] Premium enforcement initialized');
+        }
+      } catch (err) {
+        console.error('[Dashboard] Failed to initialize premium enforcement:', err);
+      }
+      
       try {
         const res = await fetch(`/api/guild?guild=${currentGuildId}`);
         if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
         const data = await res.json();
         
+        console.log('[Dashboard] Guild data loaded:', data);
+        
         // Update header and stat values
         if (document.getElementById("guildNameHeader")) {
           document.getElementById("guildNameHeader").textContent = `Managing ${data.guildName || "Unknown"}`;
         }
+
+        // Fetch premium status for this guild (used to gate Automations UI)
+        try {
+          const p = await fetch(`/api/premium/status?guild=${currentGuildId}`);
+          if (p.ok) {
+            const pj = await p.json();
+            currentPremiumStatus = pj.status || null;
+            console.log('[Dashboard] Premium status loaded:', currentPremiumStatus?.plan);
+          } else {
+            currentPremiumStatus = null;
+            console.warn('[Dashboard] Premium status not available');
+          }
+        } catch (err) {
+          console.error('[Dashboard] Premium status error:', err);
+          currentPremiumStatus = null;
+        }
+
+        // Fetch and display current plan
+        try {
+          const planRes = await fetch(`/api/premium/plan?guild=${currentGuildId}`);
+          if (planRes.ok) {
+            const planData = await planRes.json();
+            const planBadge = document.getElementById("planBadge");
+            const planName = document.getElementById("planName");
+            if (planBadge && planName) {
+              planBadge.style.display = 'block';
+              const planDisplay = planData.plan.charAt(0).toUpperCase() + planData.plan.slice(1);
+              planName.innerHTML = `💎 ${planDisplay} Plan${!planData.isActive ? ' (Expired)' : ''}`;
+              planName.style.color = typeof planData.color === 'number'
+                ? `#${planData.color.toString(16).padStart(6, '0')}`
+                : (planData.color || 'var(--primary)');
+            }
+            currentPlan = planData;
+            console.log('[Dashboard] Plan loaded:', planData.plan);
+          }
+        } catch (err) {
+          console.error("Plan fetch error:", err);
+        }
         
-        refreshTournaments();
+        // Load base data
+        console.log('[Dashboard] Refreshing tournaments...');
+        await refreshTournaments();
+        console.log('[Dashboard] Refreshing automations...');
+        await refreshAutomations();
+        
+        // Load data for the currently active section
+        const activeSection = document.querySelector('.section.active');
+        if (activeSection) {
+          const sectionId = activeSection.id;
+          console.log('[Dashboard] Loading data for active section:', sectionId);
+          
+          if (sectionId === 'overview') {
+            await loadOverview();
+          } else if (sectionId === 'tournaments') {
+            // Already loaded by refreshTournaments above
+          } else if (sectionId === 'analytics') {
+            await refreshAnalytics();
+          } else if (sectionId === 'leaderboard') {
+            await refreshLeaderboard();
+          } else if (sectionId === 'bot-status') {
+            await refreshBotStatus();
+          } else if (sectionId === 'premium') {
+            await refreshPremium();
+          } else if (sectionId === 'webhooks') {
+            await loadWebhooks();
+          } else if (sectionId === 'activity') {
+            await loadActivityLog();
+          }
+        } else {
+          console.warn('[Dashboard] No active section found');
+        }
+        
+        console.log('[Dashboard] Guild data loading complete');
       } catch (err) {
         console.error("Guild data error:", err);
         showAlert("Failed to load guild info", "error");
@@ -841,9 +1900,15 @@
     }
 
     async function refreshTournaments() {
-      if (!currentGuildId) return;
+      if (!currentGuildId) {
+        console.warn('refreshTournaments: No guild selected');
+        return;
+      }
       const container = document.getElementById("tournamentsContainer");
-      container.innerHTML = '<div class="loader"></div>';
+      if (!container) return;
+      
+      container.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-secondary);">Loading tournaments...</div>';
+      
       try {
         const res = await fetch(`/api/tournaments?guild=${currentGuildId}`);
         if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
@@ -858,32 +1923,230 @@
         container.innerHTML = list.map(t => `
           <div class="tournament-item">
             <div>
-              <div style="font-weight: 800; font-size: 1.1rem;">${t.name || t.id}</div>
-              <div style="font-size: 0.875rem; color: var(--text-secondary);">${t.id} • ${t.players.length} Players</div>
+              <div style="font-weight: 800; font-size: 1.1rem;">${t.name || t.id} ${t.pass ? '🔒' : ''} ${t.isPaid ? '💰' : ''}</div>
+              <div style="font-size: 0.875rem; color: var(--text-secondary);">${t.id} • ${(t.players || []).length} Players • ${t.lifecycle || 'open'}</div>
             </div>
             <button class="btn btn-secondary btn-small" onclick="openManageModal('${t.id}')">Manage</button>
           </div>
         `).join("");
       } catch (err) {
-        container.innerHTML = "Error loading tournaments.";
+        console.error('refreshTournaments error:', err);
+        container.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--danger);">Error loading tournaments. Please refresh.</div>';
+        showAlert('Failed to load tournaments', 'error');
+      }
+    }
+
+    // -------------------------
+    // Automations UI functions
+    // -------------------------
+    async function refreshAutomations() {
+      if (!currentGuildId) return;
+      const container = document.getElementById('automationsContainer');
+      container.innerHTML = '<div class="loader"></div>';
+
+      // Check premium availability first
+      const hasAuto = currentPremiumStatus && currentPremiumStatus.config && (currentPremiumStatus.config.automation?.autoStartTournaments || currentPremiumStatus.config.automation?.autoEndTournaments);
+      if (!hasAuto) {
+        container.innerHTML = `
+          <div style="padding:1.5rem; background: rgba(255,255,255,0.02); border-radius: 0.75rem; color: var(--text-secondary);">
+            <strong>Automations are a Premium feature.</strong> Upgrade your server to enable automations.
+          </div>`;
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/automations?guild=${currentGuildId}`);
+        if (!res.ok) throw new Error('Failed');
+        const list = await res.json();
+
+        if (!list.length) {
+          container.innerHTML = '<div style="text-align: center; padding: 3rem; color: var(--text-secondary);">No automations configured.</div>';
+          return;
+        }
+
+        container.innerHTML = list.map(t => {
+          const startAt = t.automation?.startAt ? `<div><strong>Start At:</strong> ${new Date(t.automation.startAt).toLocaleString()}</div>` : "";
+          const startWhenPlayers = t.automation?.startWhenPlayers ? `<div><strong>Start When Players >=</strong> ${t.automation.startWhenPlayers}</div>` : "";
+          const startWhenFull = t.automation?.startWhenFull ? `<div><strong>Start When Full:</strong> Yes</div>` : "";
+          const enabled = t.automation?.enabled ? '<span style="color:var(--success)">Enabled</span>' : '<span style="color:var(--text-secondary)">Disabled</span>';
+          const last = t.lastTriggeredBy ? `<div style="margin-top:0.5rem; color:var(--text-secondary)">Last: ${t.lastTriggeredBy.type} ${t.lastTriggeredBy.id ? '• '+t.lastTriggeredBy.id : ''} ${t.lastTriggeredBy.at ? '• '+new Date(t.lastTriggeredBy.at).toLocaleString() : ''}</div>` : '';
+
+          return `
+            <div class="tournament-item">
+              <div style="min-width:0;">
+                <div style="font-weight:800; font-size:1.05rem;">${t.name || t.id} <span style="font-weight:600; font-size:0.85rem; color:var(--text-secondary)">${t.id}</span></div>
+                <div style="font-size:0.85rem; color:var(--text-secondary); margin-top:0.35rem;">Status: ${t.lifecycle || 'open'} • Automation: ${enabled}</div>
+                <div style="margin-top:0.6rem; color:var(--text-secondary);">${startAt}${startWhenPlayers}${startWhenFull}</div>
+                ${last}
+              </div>
+              <div style="display:flex; gap:0.5rem; align-items:center;">
+                <button class="btn btn-secondary" onclick="confirmCancelAutomation('${t.id}')">Cancel</button>
+                <button class="btn btn-secondary" onclick="confirmTriggerAutomation('${t.id}','start')">Start Now</button>
+                <button class="btn btn-secondary" onclick="confirmTriggerAutomation('${t.id}','end')">End Now</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // animate new tournament items
+        anime({
+          targets: '#automationsContainer .tournament-item',
+          translateY: [18,0],
+          opacity: [0,1],
+          delay: anime.stagger(80),
+          duration: 420,
+          easing: 'easeOutCubic'
+        });
+
+      } catch (err) {
+        container.innerHTML = '<div style="text-align:center; padding:2rem; color:var(--danger);">Failed to load automations.</div>';
+      }
+    }
+
+    function confirmCancelAutomation(id) {
+      if (!confirm('Cancel automation and disable it for this tournament?')) return;
+      cancelAutomation(id);
+    }
+
+    async function cancelAutomation(id) {
+      try {
+        const res = await fetch(`/api/automations/${id}/cancel?guild=${currentGuildId}`, { method: 'POST' });
+        if (!res.ok) throw new Error('Cancel failed');
+        showAlert('Automation cancelled', 'success');
+        refreshAutomations();
+        refreshTournaments();
+      } catch (err) {
+        showAlert(err.message || 'Cancel failed', 'error');
+      }
+    }
+
+    function confirmTriggerAutomation(id, action) {
+      if (!confirm(`Are you sure you want to ${action} the tournament now? This will attempt an immediate lifecycle transition.`)) return;
+      triggerAutomation(id, action);
+    }
+
+    async function triggerAutomation(id, action) {
+      try {
+        const res = await fetch(`/api/automations/${id}/trigger?guild=${currentGuildId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action })
+        });
+        if (!res.ok) {
+          const j = await res.json().catch(() => ({}));
+          throw new Error(j.error || 'Trigger failed');
+        }
+        showAlert('Triggered successfully', 'success');
+        refreshAutomations();
+        refreshTournaments();
+      } catch (err) {
+        showAlert(err.message || 'Trigger failed', 'error');
       }
     }
 
     async function refreshBotStatus() {
+      const container = document.getElementById("botStatusContainer");
+      if (!container) return;
+      
+      container.innerHTML = '<div class="loader"></div>';
+      console.log('[Dashboard] Loading bot status...');
+      
       try {
         const res = await fetch("/api/status");
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
         const data = await res.json();
-        document.getElementById("botStatusContainer").innerHTML = `
+        
+        console.log('[Dashboard] Bot status loaded:', data);
+        
+        container.innerHTML = `
           <div class="card"><div class="stat-label">Status</div><div class="stat-value">${data.online ? '🟢' : '🔴'}</div></div>
           <div class="card"><div class="stat-label">Uptime</div><div class="stat-value">${Math.floor(data.uptime/3600)}h</div></div>
           <div class="card"><div class="stat-label">Guilds</div><div class="stat-value">${data.guilds}</div></div>
           <div class="card"><div class="stat-label">Ping</div><div class="stat-value">${data.ping}ms</div></div>
         `;
-      } catch (err) {}
+
+        // animate the refreshed status cards
+        anime({
+          targets: '#botStatusContainer .card',
+          translateY: [18,0],
+          opacity: [0,1],
+          delay: anime.stagger(70),
+          duration: 380,
+          easing: 'easeOutCubic'
+        });
+      } catch (err) {
+        console.error('[Dashboard] Failed to load bot status:', err);
+        container.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--danger);">Failed to load bot status. Please refresh the page.</div>';
+      }
     }
 
-    function openCreateModal() { document.getElementById('tournamentModal').classList.add('active'); }
-    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+    function openCreateModal() { 
+      // Reset form fields to defaults when opening create modal
+      document.getElementById('tournamentForm').reset();
+      document.getElementById('isPaid').checked = false;
+      document.getElementById('tournamentPass').value = '';
+      const modal = document.getElementById('tournamentModal');
+      modal.classList.add('active');
+      // animate modal content
+      anime({ targets: '#tournamentModal .modal-content', scale: [0.95,1], opacity: [0,1], duration: 360, easing: 'easeOutBack' });
+    }
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      const content = modal.querySelector('.modal-content');
+      anime({ targets: content, scale: [1,0.98], opacity: [1,0], duration: 220, easing: 'easeInCubic', complete: () => modal.classList.remove('active') });
+    }
+
+    // --------- Upgrade modal behavior (Dashboard) ---------
+    function openUpgradeFromPlan(planId) {
+      const plans = window.premiumPlans || [];
+      const plan = plans.find(p => p.id === planId);
+      if (!plan) return alert('Plan not found');
+      openUpgradeModal(plan);
+    }
+
+    function openUpgradeModal(plan) {
+      const body = document.getElementById('upgradeModalBody');
+      body.innerHTML = `
+        <h2 style="margin-bottom:0.5rem;">Upgrade — ${escapeHtml(plan.name)} <span style="font-weight:600; color:var(--primary);">${escapeHtml(plan.price)}</span></h2>
+        <p style="color:var(--text-secondary); margin-bottom:1rem;">Included with this plan:</p>
+        <ul style="margin-bottom:1.25rem;">
+          ${plan.features.map(f => `<li style="margin-bottom:0.5rem;color:var(--text-secondary);">${escapeHtml(f)}</li>`).join('')}
+        </ul>
+        <div style="display:flex; gap:0.5rem; justify-content:flex-end;">
+          <button class="btn btn-secondary" onclick="closeUpgradeModal()">Cancel</button>
+          <button class="btn btn-primary" onclick="proceedUpgrade('${escapeAttr(plan.name)}')">Proceed</button>
+        </div>
+      `;
+      document.getElementById('upgradeModal').classList.add('active');
+      anime({ targets: '#upgradeModal .modal-content', scale: [0.95,1], opacity: [0,1], duration: 360, easing: 'easeOutBack' });
+    }
+
+    function proceedUpgrade(planName) {
+      const body = document.getElementById('upgradeModalBody');
+      body.innerHTML = `
+        <h2 style="margin-bottom:0.5rem;">How to upgrade to ${escapeHtml(planName)}</h2>
+        <ol style="color:var(--text-secondary); margin-bottom:1rem;">
+          <li>Go to our <a href="https://discord.gg/CWmgS6fzZd" target="_blank" rel="noopener" style="color:var(--primary);">Support Server</a>.</li>
+          <li>Open a <strong>service</strong> ticket.</li>
+          <li>Ping <code>ung</code> and request upgrade to <strong>${escapeHtml(planName)}</strong>.</li>
+          <li>Pay through your preferred payment method and enjoy the upgraded plan.</li>
+        </ol>
+        <div style="display:flex; gap:0.5rem; justify-content:space-between; align-items:center;">
+          <a href="https://discord.gg/CWmgS6fzZd" target="_blank" rel="noopener" class="btn btn-secondary">Open Support Server</a>
+          <button class="btn btn-primary" onclick="closeUpgradeModal()">Done</button>
+        </div>
+      `;
+    }
+
+    function closeUpgradeModal() {
+      const modal = document.getElementById('upgradeModal');
+      const content = modal.querySelector('.modal-content');
+      anime({ targets: content, scale: [1,0.98], opacity: [1,0], duration: 220, easing: 'easeInCubic', complete: () => modal.classList.remove('active') });
+    }
+
+    // helper escape utils (dashboard scope)
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
+    function escapeAttr(s){ return escapeHtml(s).replace(/"/g, '&quot;'); }
 
     function showAlert(msg, type) {
       const alert = document.createElement('div');
@@ -893,21 +2156,747 @@
       alert.style.borderRadius = "1rem";
       alert.style.marginBottom = "1rem";
       alert.style.boxShadow = "0 10px 20px rgba(0,0,0,0.2)";
+      alert.style.opacity = 0;
+      alert.style.transform = 'translateY(-8px)';
       alert.textContent = msg;
-      document.getElementById('alertContainer').appendChild(alert);
-      setTimeout(() => alert.remove(), 3000);
+      const container = document.getElementById('alertContainer');
+      container.appendChild(alert);
+      anime({ targets: alert, translateY: [ -8, 0 ], opacity: [0,1], duration: 320, easing: 'easeOutCubic' });
+      setTimeout(() => {
+        anime({ targets: alert, translateY: [0, -10], opacity: [1, 0], duration: 260, easing: 'easeInCubic', complete: () => alert.remove() });
+      }, 3000);
     }
 
-    // Init
+    // Init + entrance animations
     window.addEventListener('DOMContentLoaded', () => {
       initializeDashboard();
+
+      // Watchdog: if guild select still shows fetching after a short delay, run diagnostics and show a helpful error
+      setTimeout(async () => {
+        const select = document.getElementById('guildSelect');
+        if (!select) return;
+        const firstText = select.options[0]?.text || '';
+        if (firstText.toLowerCase().includes('fetch')) {
+          console.warn('[Dashboard Watchdog] Guild Select still shows fetching - running auth diagnostic');
+          try {
+            const res = await fetch('/api/auth/me');
+            console.log('[Dashboard Watchdog] /api/auth/me status:', res.status, 'url:', res.url);
+            const body = await res.text().then(t => {
+              try { return JSON.parse(t); } catch { return t; }
+            }).catch(() => null);
+            console.log('[Dashboard Watchdog] /api/auth/me body:', body);
+
+            let msg = 'Unable to load servers';
+            if (!res.ok && (res.status === 401 || res.status === 403)) msg = 'Not authenticated - please login';
+            else if (body && typeof body === 'object' && body.url) msg = 'Login required';
+            else if (body && typeof body === 'object' && body.user) msg = 'Authenticated but no manageable servers';
+            else if (!navigator.onLine) msg = 'Offline - check device network';
+
+            const alertText = `Unable to load servers: ${msg}. Check console or server status.`;
+            select.innerHTML = `<option value="">${alertText}</option>`;
+            showAlert(alertText, 'error');
+          } catch (err) {
+            console.error('[Dashboard Watchdog] Diagnostic fetch failed:', err);
+            const offlineMsg = !navigator.onLine ? 'Device appears offline' : 'Error contacting dashboard server';
+            select.innerHTML = `<option value="">${offlineMsg} — check server or network</option>`;
+            showAlert(`${offlineMsg}. Check server and network.`, 'error');
+          }
+        }
+      }, 4000);
+
+      // Small sidebar toggle for mobile
+      const sidebar = document.querySelector('.sidebar');
+      const sidebarToggle = document.getElementById('sidebarToggle');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      
+      if (sidebarToggle) {
+        sidebarToggle.addEventListener('click', () => {
+          toggleSidebar();
+        });
+
+        // Close sidebar when clicking outside
+        document.addEventListener('click', (e) => {
+          if (sidebar && sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== sidebarToggle) {
+            closeSidebar();
+          }
+        });
+      }
+      
+      // Close sidebar when backdrop is clicked
+      if (backdrop) {
+        backdrop.addEventListener('click', closeSidebar);
+      }
+
+      // Onboard welcome modal
       if (!localStorage.getItem('tm_onboarded_v2')) {
         setTimeout(() => {
-          document.getElementById('welcomeModal').classList.add('active');
+          const welcome = document.getElementById('welcomeModal');
+          welcome.classList.add('active');
+          // animate modal in
+          anime({ targets: '#welcomeModal .modal-content', scale: [0.95,1], opacity: [0,1], duration: 420, easing: 'easeOutBack' });
           localStorage.setItem('tm_onboarded_v2', 'true');
         }, 1500);
       }
+
+      // Entrance animations for dashboard UI
+      anime.timeline({ easing: 'easeOutCubic' })
+        .add({ targets: '.sidebar-item', translateX: [-12, 0], opacity: [0,1], delay: anime.stagger(50) })
+        .add({ targets: 'header h1, header p', translateY: [-10, 0], opacity: [0,1], duration: 480 }, '-=360')
+        .add({ targets: '.card', translateY: [20, 0], opacity: [0,1], delay: anime.stagger(80), duration: 420 }, '-=360');
+
+      // auto-wire upgrade buttons when plans update
+      const plansGridEl = document.getElementById('plansGrid');
+      if (plansGridEl) {
+        const mo = new MutationObserver(() => {
+          document.querySelectorAll('#plansGrid .card').forEach(card => {
+            const btn = card.querySelector('button');
+            if (btn && btn.textContent && btn.textContent.trim().toLowerCase().includes('select')) {
+              const title = card.querySelector('h4')?.textContent?.trim() || '';
+              const planId = title.toLowerCase().split(' ')[0];
+              btn.onclick = () => openUpgradeFromPlan(planId);
+            }
+          });
+        });
+        mo.observe(plansGridEl, { childList: true, subtree: true });
+      }
+
+      // default plans fallback for modal lookups (in case dynamic assignment didn't occur)
+      if (!window.premiumPlans) {
+        window.premiumPlans = [
+          { id: 'free', name: 'Free Tier', price: 'Free', features: ['3 Active Tournaments', '50 Players Max', 'Basic Analytics'] },
+          { id: 'starter', name: 'Starter Plan', price: '₹100/mo', features: ['6 Active Tournaments', '100 Players Max', '30 Days Analytics', 'Custom Embed Color'] },
+          { id: 'pro', name: 'Pro Plan', price: '₹199/mo', features: ['15 Active Tournaments', '250 Players Max', '90 Days Analytics', 'Custom Branding', 'Auto Starts'] },
+          { id: 'elite', name: 'Elite Plan', price: '₹299/mo', features: ['Unlimited Tournaments', 'Unlimited Players', 'Unlimited Analytics', 'Public Listings', 'Early Access'] }
+        ];
+      }
+
+      // Initialize webhook functions
+      window.loadWebhooks = loadWebhooks;
+      window.openWebhookCreateModal = openWebhookCreateModal;
+      window.saveWebhook = saveWebhook;
+      window.testWebhookSingle = testWebhookSingle;
+      window.deleteWebhookSingle = deleteWebhookSingle;
+      window.switchWebhookTab = switchWebhookTab;
+      window.clearWebhookLogs = clearWebhookLogs;
+      window.copyToClipboard = copyToClipboard;
+      window.toggleAllEvents = toggleAllEvents;
+
+      // Check onboarding status
+      checkOnboardingStatus();
     });
+
+    // ===== ONBOARDING FUNCTIONS =====
+    function checkOnboardingStatus() {
+      const dismissed = localStorage.getItem('tm_onboarding_dismissed');
+      if (dismissed) return;
+
+      const hasGuild = currentGuildId !== '';
+      if (!hasGuild) return;
+
+      // Show onboarding banner
+      setTimeout(() => {
+        document.getElementById('onboardingBanner').classList.remove('hidden');
+      }, 1000);
+
+      // Check if user has created a tournament
+      if (currentGuildId) {
+        fetch(`/api/tournaments?guild=${currentGuildId}`)
+          .then(res => res.json())
+          .then(data => {
+            const tournaments = Object.values(data);
+            if (tournaments.length > 0) {
+              document.getElementById('onboarding-tournament').classList.add('completed');
+            }
+          })
+          .catch(() => {});
+      }
+    }
+
+    function dismissOnboarding() {
+      document.getElementById('onboardingBanner').classList.add('hidden');
+      localStorage.setItem('tm_onboarding_dismissed', 'true');
+    }
+
+    // ===== OVERVIEW FUNCTIONS =====
+    async function loadOverview() {
+      if (!currentGuildId) {
+        console.warn('loadOverview: No guild selected');
+        return;
+      }
+      
+      try {
+        const res = await fetch(`/api/tournaments?guild=${currentGuildId}`);
+        if (!res.ok) {
+          throw new Error(`Failed to fetch tournaments: ${res.status}`);
+        }
+        const tournaments = await res.json();
+        const tournamentsList = Object.values(tournaments);
+        
+        const totalTournaments = tournamentsList.length;
+        const activeTournaments = tournamentsList.filter(t => t.lifecycle === 'open' || t.lifecycle === 'started').length;
+        const totalPlayers = tournamentsList.reduce((sum, t) => sum + (t.players?.length || 0), 0);
+        
+        document.getElementById('stat-total-tournaments').textContent = totalTournaments;
+        document.getElementById('stat-active-tournaments').textContent = activeTournaments;
+        document.getElementById('stat-total-players').textContent = totalPlayers;
+        
+        // Load verified users count
+        try {
+          const verifiedRes = await fetch(`/api/verification/stats?guild=${currentGuildId}`);
+          if (verifiedRes.ok) {
+            const verifiedData = await verifiedRes.json();
+            document.getElementById('stat-verified-users').textContent = verifiedData.count || 0;
+          } else {
+            document.getElementById('stat-verified-users').textContent = '0';
+          }
+        } catch (err) {
+          console.warn('Failed to load verification stats:', err);
+          document.getElementById('stat-verified-users').textContent = '0';
+        }
+
+        // Load recent activity
+        displayRecentActivity();
+      } catch (err) {
+        console.error('Failed to load overview:', err);
+        // Set zeros on error instead of leaving blank
+        document.getElementById('stat-total-tournaments').textContent = '0';
+        document.getElementById('stat-active-tournaments').textContent = '0';
+        document.getElementById('stat-total-players').textContent = '0';
+        document.getElementById('stat-verified-users').textContent = '0';
+        showAlert('Failed to load overview data', 'error');
+      }
+    }
+
+    async function displayRecentActivity() {
+      if (!currentGuildId) return;
+      
+      const container = document.getElementById('recent-activity-container');
+      if (!container) return;
+      
+      try {
+        const res = await fetch(`/api/activity?guild=${currentGuildId}&limit=5`);
+        if (!res.ok) {
+          throw new Error(`Activity API error: ${res.status}`);
+        }
+        const data = await res.json();
+        
+        if (!data.log || data.log.length === 0) {
+          container.innerHTML = '<p class="text-muted">No recent activity</p>';
+          return;
+        }
+
+        container.innerHTML = data.log.map(activity => {
+          const icon = getActivityIcon(activity.type);
+          const message = formatActivityMessage(activity);
+          const timeAgo = formatTimeAgo(activity.timestamp);
+          
+          return `
+            <div class="activity-item">
+              <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <span style="font-size: 1.25rem;">${icon}</span>
+                <span>${message}</span>
+              </div>
+              <div class="activity-time">${timeAgo}</div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error('Failed to load recent activity:', err);
+        container.innerHTML = '<p class="text-muted">Unable to load activity</p>';
+      }
+    }
+          const timeAgo = formatTimeAgo(activity.timestamp);
+          
+          return `
+            <div class="activity-item">
+              <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <span style="font-size: 1.25rem;">${icon}</span>
+                <span>${message}</span>
+              </div>
+              <div class="activity-time">${timeAgo}</div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error('Failed to load recent activity:', err);
+      }
+    }
+
+    function getActivityIcon(type) {
+      const icons = {
+        'tournament_created': '⚔️',
+        'tournament_started': '🚀',
+        'tournament_ended': '🏁',
+        'tournament_deleted': '🗑️',
+        'player_joined': '👤',
+        'player_left': '👋',
+        'player_removed': '❌',
+        'verification_completed': '✅',
+        'webhook_created': '🪝',
+        'automation_triggered': '⚙️'
+      };
+      return icons[type] || '📋';
+    }
+
+    function formatActivityMessage(activity) {
+      const type = activity.type;
+      const data = activity.data || {};
+      
+      switch(type) {
+        case 'tournament_created':
+          return `Tournament "${data.tournamentName || data.tournamentId}" created`;
+        case 'tournament_started':
+          return `Tournament "${data.tournamentName}" started`;
+        case 'tournament_ended':
+          return `Tournament "${data.tournamentName}" ended`;
+        case 'tournament_deleted':
+          return `Tournament "${data.tournamentName}" deleted`;
+        case 'player_joined':
+          return `Player joined "${data.tournamentName}"`;
+        case 'player_left':
+          return `Player left "${data.tournamentName}"`;
+        case 'player_removed':
+          return `Player removed from "${data.tournamentName}"`;
+        case 'verification_completed':
+          return `User verified`;
+        case 'webhook_created':
+          return `Webhook created`;
+        case 'automation_triggered':
+          return `Automation triggered for "${data.tournamentName}"`;
+        default:
+          return type.replace(/_/g, ' ');
+      }
+    }
+
+    function formatTimeAgo(timestamp) {
+      const now = new Date();
+      const time = new Date(timestamp);
+      const diff = Math.floor((now - time) / 1000);
+      
+      if (diff < 60) return 'Just now';
+      if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+      if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
+      return time.toLocaleDateString();
+    }
+
+    // ===== ACTIVITY LOG FUNCTIONS =====
+    async function loadActivityLog() {
+      if (!currentGuildId) return;
+      
+      const container = document.getElementById('activity-log-container');
+      if (!container) return;
+      
+      // Show loading state
+      container.innerHTML = '<p class="text-muted">Loading activity...</p>';
+      
+      try {
+        const res = await fetch(`/api/activity?guild=${currentGuildId}&limit=50`);
+        if (!res.ok) {
+          throw new Error(`Activity log API error: ${res.status}`);
+        }
+        const data = await res.json();
+        
+        if (!data.log || data.log.length === 0) {
+          container.innerHTML = '<p class="text-muted">No activity recorded yet</p>';
+          return;
+        }
+
+        container.innerHTML = data.log.map(activity => {
+          const icon = getActivityIcon(activity.type);
+          const message = formatActivityMessage(activity);
+          const time = new Date(activity.timestamp).toLocaleString();
+          
+          return `
+            <div class="activity-item">
+              <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <span style="font-size: 1.25rem;">${icon}</span>
+                <span>${message}</span>
+              </div>
+              <div class="activity-time">${time}</div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error('Failed to load activity log:', err);
+        container.innerHTML = '<p style="color: var(--danger);">Failed to load activity log. This feature may require a premium plan.</p>';
+      }
+    }
+
+    async function clearActivityLog() {
+      if (!currentGuildId) return;
+      if (!confirm('Are you sure you want to clear the activity log? This cannot be undone.')) return;
+      
+      try {
+        const res = await fetch(`/api/activity?guild=${currentGuildId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Failed to clear log');
+        
+        showAlert('Activity log cleared', 'success');
+        loadActivityLog();
+      } catch (err) {
+        console.error('Clear activity log error:', err);
+        showAlert('Failed to clear activity log', 'error');
+      }
+    }
+
+    // ===== WEBHOOK FUNCTIONS =====
+    let currentWebhookId = null;
+
+    async function loadWebhooks() {
+      if (!currentGuildId) return;
+      try {
+        const res = await fetch(`/api/webhooks?guild=${currentGuildId}`);
+        const { webhooks, stats, hasFeature } = await res.json();
+
+        const container = document.getElementById('webhookListContainer');
+        const list = document.getElementById('webhooksList');
+        const statsEl = document.getElementById('webhookStats');
+        const featureNotice = document.getElementById('webhookFeatureNotice');
+        const createBtn = document.getElementById('webhookCreateBtn');
+
+        if (!hasFeature) {
+          featureNotice.style.display = 'block';
+          statsEl.style.display = 'none';
+          list.style.display = 'none';
+          container.style.display = 'block';
+          container.innerHTML = '<div class="card" style="text-align: center; padding: 3rem;"><div style="font-size: 3rem; margin-bottom: 1rem;">🔒</div><div style="color: var(--text-secondary); margin-bottom: 1rem;">Webhooks require a Pro or Elite plan</div><button class="btn btn-primary" onclick="switchSection(\'premium\')">Upgrade Now</button></div>';
+          createBtn.style.display = 'none';
+          return;
+        }
+
+        featureNotice.style.display = 'none';
+        createBtn.style.display = 'block';
+
+        // Update stats
+        if (stats && stats.totalWebhooks > 0) {
+          document.getElementById('webhookCount').textContent = stats.totalWebhooks;
+          document.getElementById('activeWebhookCount').textContent = stats.activeWebhooks;
+          document.getElementById('webhookEventCount').textContent = stats.totalAttempts || 0;
+          const successRate = stats.totalAttempts > 0 ? Math.round((stats.totalSuccesses / stats.totalAttempts) * 100) : 100;
+          document.getElementById('webhookSuccessRate').textContent = successRate + '%';
+          statsEl.style.display = 'grid';
+        } else {
+          statsEl.style.display = 'none';
+        }
+
+        if (webhooks.length === 0) {
+          container.style.display = 'block';
+          container.innerHTML = '<div class="card" style="text-align: center; padding: 3rem;"><div style="font-size: 3rem; margin-bottom: 1rem;">📭</div><div style="color: var(--text-secondary);">No webhooks configured. Create one to get started!</div></div>';
+          list.style.display = 'none';
+          return;
+        }
+
+        container.style.display = 'none';
+        list.style.display = 'block';
+        list.innerHTML = webhooks.map(wh => `
+          <div class="card" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; padding: 1.5rem;">
+            <div style="flex: 1;">
+              <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+                <span style="font-size: 1.25rem;">${wh.enabled ? '🟢' : '🔴'}</span>
+                <span style="font-weight: 700; font-size: 1.1rem;">${wh.id.substring(0, 20)}...</span>
+              </div>
+              <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Events: ${wh.events.join(', ')}</div>
+              <div style="font-size: 0.85rem; color: var(--text-secondary);">Success: <span style="color: var(--success);">${wh.successCount || 0}</span> | Failed: <span style="color: var(--danger);">${wh.failureCount || 0}</span></div>
+            </div>
+            <button class="btn btn-primary" onclick="openWebhookDetails('${wh.id}')">View</button>
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error('Failed to load webhooks:', err);
+        showAlert('Failed to load webhooks', 'error');
+      }
+    }
+
+    function openWebhookCreateModal() {
+      document.getElementById('webhookCreateModal').classList.add('active');
+      document.getElementById('webhookForm').reset();
+      document.getElementById('eventAllEvents').checked = false;
+      document.getElementById('eventCheckboxes').style.display = 'grid';
+    }
+
+    async function saveWebhook(event) {
+      event.preventDefault();
+      if (!currentGuildId) return;
+
+      const url = document.getElementById('webhookUrl').value;
+      const allEventsCheckbox = document.getElementById('eventAllEvents');
+      let events = Array.from(document.querySelectorAll('input[name="event"]:checked')).map(cb => cb.value);
+
+      if (allEventsCheckbox?.checked) {
+        const allEventBoxes = Array.from(document.querySelectorAll('input[name="event"]'));
+        allEventBoxes.forEach(cb => { cb.checked = true; });
+        events = allEventBoxes.map(cb => cb.value);
+      }
+
+      if (events.length === 0) {
+        showAlert('Please select at least one event', 'error');
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/webhooks?guild=${currentGuildId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url, events })
+        });
+
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.error || 'Failed to create webhook');
+        }
+
+        closeModal('webhookCreateModal');
+        showAlert('Webhook created successfully', 'success');
+        loadWebhooks();
+      } catch (err) {
+        showAlert('Error: ' + err.message, 'error');
+      }
+    }
+
+    async function openWebhookDetails(webhookId) {
+      currentWebhookId = webhookId;
+      if (!currentGuildId) return;
+
+      try {
+        const res = await fetch(`/api/webhooks/${webhookId}?guild=${currentGuildId}`);
+        if (!res.ok) throw new Error('Webhook not found');
+        const webhook = await res.json();
+
+        document.getElementById('webhookUrlDisplay').textContent = webhook.url;
+        document.getElementById('webhookStatus').textContent = webhook.enabled ? '🟢 Active' : '🔴 Inactive';
+        document.getElementById('webhookSuccessCnt').textContent = webhook.successCount || 0;
+        document.getElementById('webhookFailureCnt').textContent = webhook.failureCount || 0;
+
+        const total = (webhook.successCount || 0) + (webhook.failureCount || 0);
+        const rate = total > 0 ? Math.round(((webhook.successCount || 0) / total) * 100) : 100;
+        document.getElementById('webhookSuccessRateSingle').textContent = rate + '%';
+
+        const eventsHtml = webhook.events.map(e => `<span style="background: var(--primary); color: white; padding: 0.375rem 0.75rem; border-radius: 4px; font-size: 0.85rem;">${e}</span>`).join('');
+        document.getElementById('webhookEventsList').innerHTML = eventsHtml;
+
+        await loadWebhookLogs(webhookId);
+
+        document.getElementById('webhookDetailsModal').classList.add('active');
+      } catch (err) {
+        showAlert('Failed to load webhook details', 'error');
+      }
+    }
+
+    async function loadWebhookLogs(webhookId) {
+      if (!currentGuildId) return;
+      try {
+        const res = await fetch(`/api/webhooks/${webhookId}/logs?guild=${currentGuildId}&limit=30`);
+        const { logs } = await res.json();
+
+        const container = document.getElementById('webhookLogsList');
+        if (logs.length === 0) {
+          container.innerHTML = '<div class="card" style="text-align: center; padding: 2rem; color: var(--text-secondary);">No logs yet</div>';
+          return;
+        }
+
+        container.innerHTML = logs.map(log => `
+          <div class="card" style="margin-bottom: 1rem; border-left: 4px solid ${log.status === 'success' ? 'var(--success)' : 'var(--danger)'};  padding: 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.5rem;">
+              <div style="font-weight: 700;">${log.status === 'success' ? '✅ Success' : '❌ Failed'}</div>
+              <div style="color: var(--text-secondary); font-size: 0.85rem;">${new Date(log.timestamp).toLocaleString()}</div>
+            </div>
+            <div style="color: var(--text-secondary); font-size: 0.9rem;">${log.details?.reason || log.details?.error || JSON.stringify(log.details)}</div>
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error('Failed to load logs:', err);
+      }
+    }
+
+    async function testWebhookSingle(evt) {
+      if (!currentWebhookId || !currentGuildId) return;
+      try {
+        const btn = evt?.target || window.event?.target || document.activeElement;
+        if (btn) {
+          btn.textContent = '⏳ Testing...';
+          btn.disabled = true;
+        }
+
+        const res = await fetch(`/api/webhooks/${currentWebhookId}/test?guild=${currentGuildId}`, { method: 'POST' });
+        const result = await res.json();
+
+        if (result.success) {
+          showAlert('Test webhook sent successfully!', 'success');
+        } else {
+          showAlert('Test webhook failed: ' + (result.error || 'Unknown error'), 'error');
+        }
+
+        setTimeout(() => {
+          loadWebhookLogs(currentWebhookId);
+          if (btn) {
+            btn.textContent = '🧪 Test Webhook';
+            btn.disabled = false;
+          }
+        }, 1000);
+      } catch (err) {
+        showAlert('Error: ' + err.message, 'error');
+      }
+    }
+
+    async function deleteWebhookSingle() {
+      if (!currentWebhookId || !currentGuildId) return;
+      if (!confirm('Are you sure you want to delete this webhook?')) return;
+
+      try {
+        const res = await fetch(`/api/webhooks/${currentWebhookId}?guild=${currentGuildId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Failed to delete');
+
+        closeModal('webhookDetailsModal');
+        showAlert('Webhook deleted', 'success');
+        loadWebhooks();
+      } catch (err) {
+        showAlert('Error: ' + err.message, 'error');
+      }
+    }
+
+    async function clearWebhookLogs() {
+      if (!currentWebhookId || !currentGuildId) return;
+      if (!confirm('Clear all logs for this webhook?')) return;
+
+      try {
+        const res = await fetch(`/api/webhooks/${currentWebhookId}/logs/clear?guild=${currentGuildId}`, { method: 'POST' });
+        const { cleared } = await res.json();
+
+        showAlert(`Cleared ${cleared} log(s)`, 'success');
+        loadWebhookLogs(currentWebhookId);
+      } catch (err) {
+        showAlert('Error: ' + err.message, 'error');
+      }
+    }
+
+    function switchWebhookTab(evt, tabName) {
+      document.querySelectorAll('.tab-content').forEach(el => {
+        if (el.id.startsWith('webhook-')) el.classList.remove('active');
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+
+      document.getElementById(tabName).classList.add('active');
+      const target = evt?.target || window.event?.target || document.querySelector(`[data-webhook-tab="${tabName}"]`);
+      if (target) target.classList.add('active');
+    }
+
+    function copyToClipboard() {
+      const url = document.getElementById('webhookUrlDisplay').textContent;
+      navigator.clipboard.writeText(url).then(() => {
+        showAlert('URL copied to clipboard!', 'success');
+      });
+    }
+
+    function toggleAllEvents() {
+      const allCheckbox = document.getElementById('eventAllEvents');
+      const eventCheckboxes = document.querySelectorAll('input[name="event"]');
+      const eventCheckboxContainer = document.getElementById('eventCheckboxes');
+
+      if (allCheckbox.checked) {
+        eventCheckboxes.forEach(cb => { cb.checked = true; });
+        eventCheckboxContainer.style.display = 'none';
+      } else {
+        eventCheckboxes.forEach(cb => { cb.checked = false; });
+        eventCheckboxContainer.style.display = 'grid';
+      }
+    }
+
+    /**
+     * Export tournament registration data
+     * @param {string} format - 'csv' or 'excel'
+     */
+    async function exportTournament(format) {
+      if (!currentTournament || !currentGuildId) {
+        showAlert('No tournament selected', 'error');
+        return;
+      }
+
+      try {
+        // Show loading state
+        const csvBtn = document.querySelector('button[onclick="exportTournament(\'csv\')"]');
+        const excelBtn = document.querySelector('button[onclick="exportTournament(\'excel\')"]');
+        const targetBtn = format === 'csv' ? csvBtn : excelBtn;
+        
+        if (targetBtn) {
+          targetBtn.disabled = true;
+          targetBtn.textContent = format === 'csv' ? '⏳ Exporting...' : '⏳ Exporting...';
+        }
+
+        // Make API request
+        const url = `/api/tournaments/${currentTournament.id}/export?guild=${currentGuildId}&format=${format}`;
+        const res = await fetch(url);
+
+        if (!res.ok) {
+          const error = await res.json();
+          throw new Error(error.error || 'Export failed');
+        }
+
+        // Get the blob and filename from response
+        const blob = await res.blob();
+        const contentDisposition = res.headers.get('Content-Disposition');
+        let filename = `tournament_${currentTournament.id}_${new Date().toISOString().split('T')[0]}.${format === 'excel' ? 'xlsx.csv' : 'csv'}`;
+        
+        if (contentDisposition) {
+          const filenameMatch = contentDisposition.match(/filename="?(.+)"?/);
+          if (filenameMatch && filenameMatch[1]) {
+            filename = filenameMatch[1];
+          }
+        }
+
+        // Create download link and trigger download
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(downloadUrl);
+
+        // Show success message
+        showAlert(`✅ Export completed! ${currentTournament.players?.length || 0} player(s) exported.`, 'success');
+
+        // Reset button state
+        if (targetBtn) {
+          targetBtn.disabled = false;
+          targetBtn.textContent = format === 'csv' ? '📄 Export CSV' : '📊 Export Excel';
+        }
+
+      } catch (err) {
+        console.error('Export failed:', err);
+        showAlert(`Export failed: ${err.message}`, 'error');
+
+        // Reset button state on error
+        const csvBtn = document.querySelector('button[onclick="exportTournament(\'csv\')"]');
+        const excelBtn = document.querySelector('button[onclick="exportTournament(\'excel\')"]');
+        if (csvBtn) {
+          csvBtn.disabled = false;
+          csvBtn.textContent = '📄 Export CSV';
+        }
+        if (excelBtn) {
+          excelBtn.disabled = false;
+          excelBtn.textContent = '📊 Export Excel';
+        }
+      }
+    }
+
   </script>
+  
+  <!-- Premium UI Enforcement -->
+  <script src="/views/premium-ui-enforcement.js"></script>
+  
+    <!-- Ad Script Footer -->
+    <div class="footer-ad-container" style="margin-top: 2rem; text-align: center; opacity: 0.8;">
+        <script type="text/javascript">
+            atOptions = {
+                'key' : 'df6d556cf977e438a7e40f1958f9b8b7',
+                'format' : 'iframe',
+                'height' : 90,
+                'width' : 728,
+                'params' : {}
+            };
+        </script>
+        <script type="text/javascript" src="//www.highperformanceformat.com/df6d556cf977e438a7e40f1958f9b8b7/invoke.js"></script>
+    </div>
 </body>
 </html>
