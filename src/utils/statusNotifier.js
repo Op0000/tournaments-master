@@ -88,7 +88,7 @@ export async function startStatusSystem(client) {
   const activities = [
     { name: "/help | Tournaments Master", type: ActivityType.Listening },
     { name: "Managing Tournaments", type: ActivityType.Playing },
-    { name: "BETA VERSION | v0.5", type: ActivityType.Watching }
+    { name: "BETA VERSION | v0.10.0", type: ActivityType.Watching }
   ];
 
   let i = 0;
