@@ -4,6 +4,18 @@ import path from 'path';
 import crypto from 'crypto';
 import session from 'express-session';
 import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
+
+// Multer (CommonJS) - use createRequire to load safely in ESM
+let multer;
+try {
+  const require = createRequire(import.meta.url);
+  multer = require('multer');
+} catch (e) {
+  console.error('Failed to load multer via createRequire. Ensure Node supports ESM interop or install multer:', e?.message || e);
+  // Leave multer undefined; upload endpoints will return 501 if used
+}
+
 
 // Storage
 import {
@@ -511,9 +523,6 @@ app.get('/api/tournaments', requireAuth, requireGuildAccess, (req, res) => {
 });
 
 // Premium: Get guild premium status
-import { createRequire } from 'module';
-const require = createRequire(import.meta.url);
-const multer = require('multer');
 import branding from '../premium/branding.js';
 
 app.use('/uploads', express.static(path.join(__dirname, '../../data/uploads')));
