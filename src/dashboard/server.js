@@ -120,6 +120,11 @@ const BASE_URL = process.env.VERIFICATION_URL || 'http://bot.vgtournaments.games
 const REDIRECT_URI = `${BASE_URL}/api/auth/callback`;
 const VERIFY_REDIRECT_URI = `${BASE_URL}/verify/callback`;
 
+console.log('[Dashboard] OAuth redirect URIs:', {
+  dashboard: REDIRECT_URI,
+  verify: VERIFY_REDIRECT_URI
+});
+
 /* -------------------- */
 /* SESSION             */
 /* -------------------- */
