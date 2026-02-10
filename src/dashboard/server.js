@@ -511,7 +511,9 @@ app.get('/api/tournaments', requireAuth, requireGuildAccess, (req, res) => {
 });
 
 // Premium: Get guild premium status
-import multer from 'multer';
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const multer = require('multer');
 import branding from '../premium/branding.js';
 
 app.use('/uploads', express.static(path.join(__dirname, '../../data/uploads')));
