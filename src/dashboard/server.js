@@ -291,25 +291,36 @@ app.get('/api/auth/login', (_, res) => {
 
 app.get('/api/auth/callback', async (req, res) => {
   const { code } = req.query;
-  if (!code) return res.status(400).send("Missing code");
+
+  function renderAuthError(userMessage = 'Authentication failed', details = null) {
+    // Log detailed info for diagnostics (don't leak secrets to client)
+    console.error('[Auth.Callback] Failure:', { message: userMessage, details: details && (typeof details === 'string' ? details : JSON.stringify(details)) });
+
+    // Friendly HTML response to help users recover
+    const safeDetails = process.env.NODE_ENV === 'production' ? '' : `<pre style="color:#eee;background:#111;padding:12px;border-radius:8px;">${String(details || '')}</pre>`;
+
+    return res.status(400).send(`<!doctype html><html><head><meta charset="utf-8"><title>Authentication Error</title></head><body style="font-family:system-ui,Segoe UI,Arial;background:#0b0f1a;color:#e5e7eb;display:flex;align-items:center;justify-content:center;height:100vh;"><div style="max-width:680px;padding:28px;border-radius:12px;background:#111827;border:1px solid #1f2937;text-align:center;"><h1 style="color:#f87171">Authentication Error</h1><p style="color:#9ca3af">${userMessage}</p>${safeDetails}<p style="margin-top:14px;"><a href="/" style="color:#60a5fa;text-decoration:none;font-weight:700">Return to login</a> • <a href="/api/auth/login" style="color:#60a5fa;text-decoration:none;font-weight:700">Try OAuth Login</a></p></div></body></html>`);
+  }
+
+  if (!code) return renderAuthError('Missing code (OAuth callback received no code)');
 
   try {
+    console.log('[Auth.Callback] query:', req.query);
+
     const token = await exchangeCode(code);
     if (!token?.success || !token?.data?.access_token) {
-      console.error("Auth error: token exchange failed", token?.error || token);
-      return res.status(400).send("Authentication failed");
+      return renderAuthError('Token exchange failed', token?.error || token);
     }
 
     const user = await getUserInfo(token.data.access_token);
     if (!user?.success || !user?.data?.id) {
-      console.error("Auth error: failed to fetch user info");
-      return res.status(400).send("Authentication failed");
+      return renderAuthError('Failed to fetch user info from Discord', user?.error || user);
     }
 
     const guilds = await getUserGuilds(token.data.access_token);
     if (!guilds?.success) {
-      console.error("Auth error: failed to fetch user guilds");
-      return res.status(400).send("Authentication failed (Guilds fetch)");
+      // don't fully fail the flow — allow login but warn and continue
+      console.warn('[Auth.Callback] Guilds fetch warning:', guilds?.error || guilds);
     }
 
     req.session.user = user.data;
@@ -321,23 +332,16 @@ app.get('/api/auth/callback', async (req, res) => {
       const MANAGE_GUILD = 0x20n;
 
       if (guilds?.success && Array.isArray(guilds.data)) {
-        req.session.guilds = (guilds.data || [])
-          .filter(g => {
-            if (g.owner === true) return true;
-            try {
-              const perms = BigInt(g.permissions || '0');
-              return (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
-            } catch (e) {
-              return false;
-            }
-          })
-          .map(g => ({
-            ...g,
-            permissions: g.permissions ? g.permissions.toString() : '0'
-          }));
+        req.session.guilds = (guilds.data || []).filter(g => {
+          if (g.owner === true) return true;
+          try {
+            const perms = BigInt(g.permissions || '0');
+            return (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
+          } catch (e) {
+            return false;
+          }
+        }).map(g => ({ ...g, permissions: g.permissions ? g.permissions.toString() : '0' }));
       } else {
-        // Don't fail authentication entirely if guilds fetch failed; log and continue with empty list
-        console.warn('Auth warning: failed to fetch user guilds from Discord; proceeding with empty guild list');
         req.session.guilds = [];
       }
     } catch (e) {
@@ -349,15 +353,13 @@ app.get('/api/auth/callback', async (req, res) => {
     req.session.save(err => {
       if (err) {
         console.error('Failed to save session after auth:', err);
-        return res.status(500).send('Authentication failed (session save)');
+        return renderAuthError('Session save failed after authentication', err.message || err);
       }
       res.redirect('/dashboard');
     });
   } catch (err) {
-    console.error("Auth error:", err);
-    res.status(500).send("Authentication failed");
-  }
-});
+    console.error('Auth error:', err);
+    return renderAuthError('Unexpected authentication error', err.message || err);
 
 // DEV HELPERS: Mock login route for local development when MOCK_DISCORD=true
 app.get('/dev/mock-login', (req, res) => {
@@ -421,6 +423,27 @@ app.get('/api/debug/premium', requireAuth, requireGuildAccess, (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// Auth debug endpoint: shows effective OAuth redirect URIs and related envs
+// Only enabled in dev when DEBUG_AUTH=true or MOCK_DISCORD=true to avoid leaking config in production
+if (process.env.DEBUG_AUTH === 'true' || process.env.MOCK_DISCORD === 'true') {
+  app.get('/api/debug/auth', (req, res) => {
+    try {
+      const info = {
+        CLIENT_ID: CLIENT_ID || null,
+        // DO NOT expose CLIENT_SECRET
+        DASHBOARD_REDIRECT_URI: process.env.DASHBOARD_REDIRECT_URI || null,
+        VERIFICATION_URL: process.env.VERIFICATION_URL || null,
+        builtDashboardRedirect: REDIRECT_URI,
+        builtVerifyRedirect: VERIFY_REDIRECT_URI,
+        NODE_ENV: process.env.NODE_ENV || 'development'
+      };
+      res.json(info);
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+}
 
 /* -------------------- */
 /* FEATURE AVAILABILITY */
