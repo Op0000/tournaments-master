@@ -86,9 +86,10 @@ export async function getUserGuilds(accessToken) {
     const res = await axios.get(`${DISCORD_API}/users/@me/guilds`, {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
-    return { success: true, data: res.data };
-  } catch {
-    return { success: false };
+    return { success: true, data: res.data || [] };
+  } catch (err) {
+    console.error('Fetch guilds error:', err.response?.data || err.message);
+    return { success: false, data: [] };
   }
 }
 

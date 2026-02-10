@@ -194,21 +194,25 @@ app.get('/pricing', (_, res) => {
 
 app.get('/api/changelog', async (_, res) => {
   try {
-    // Note: Replace with your actual repo details if different
     const GITHUB_REPO = "vgteam416/tournaments-bot"; 
-    const headers = { 'User-Agent': 'Tournaments-Master-Bot' };
+    const headers = { 
+      'User-Agent': 'Tournaments-Master-Bot',
+      'Accept': 'application/vnd.github.v3+json'
+    };
     
     if (process.env.GITHUB_TOKEN) {
       headers['Authorization'] = `token ${process.env.GITHUB_TOKEN}`;
     }
 
     const response = await axios.get(`https://api.github.com/repos/${GITHUB_REPO}/releases`, {
-      headers
+      headers,
+      timeout: 5000
     });
     res.json(response.data);
   } catch (err) {
-    console.error("GitHub API error:", err.message);
-    res.status(500).json({ error: "Failed to fetch changelog" });
+    console.error("GitHub API error:", err.response?.data || err.message);
+    // Return empty array instead of 500 to keep UI stable
+    res.json([]);
   }
 });
 
@@ -237,6 +241,10 @@ app.get('/api/auth/callback', async (req, res) => {
     }
 
     const guilds = await getUserGuilds(token.data.access_token);
+    if (!guilds?.success) {
+      console.error("Auth error: failed to fetch user guilds");
+      return res.status(400).send("Authentication failed (Guilds fetch)");
+    }
 
     req.session.user = user.data;
     req.session.accessToken = token.data.access_token;
@@ -245,11 +253,15 @@ app.get('/api/auth/callback', async (req, res) => {
     const ADMINISTRATOR = 0x8n;
     const MANAGE_GUILD = 0x20n;
     
-    req.session.guilds = (guilds?.data || [])
+    req.session.guilds = (guilds.data || [])
       .filter(g => {
         if (g.owner === true) return true;
-        const perms = BigInt(g.permissions || '0');
-        return (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
+        try {
+          const perms = BigInt(g.permissions || '0');
+          return (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
+        } catch (e) {
+          return false;
+        }
       })
       .map(g => ({
         ...g,
@@ -609,43 +621,25 @@ app.get('/api/premium/export', requireAuth, requireGuildAccess, auditFeatureAcce
 });
 
 // Premium: Get analytics report
-app.get('/api/analytics/report', requireAuth, requireGuildAccess, auditFeatureAccess('basicAnalytics'), (req, res) => {
+app.get('/api/analytics/report', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId, period = '7d' } = req.query;
   try {
-    // Layer 2: API Validation - Check if analytics is available
-    const access = checkFeatureAccess(guildId, 'basicAnalytics');
-    if (!access.allowed) {
-      return res.status(403).json({ 
-        error: access.message,
-        currentPlan: access.currentPlan,
-        requiredPlans: access.requiredPlans
-      });
-    }
-
     const report = getAnalyticsReport(guildId, period);
     res.json(report);
   } catch (err) {
+    console.error('Analytics report error:', err);
     res.status(500).json({ error: 'Failed to generate analytics report' });
   }
 });
 
 // Premium: Advanced report (Pro/Elite)
-app.get('/api/analytics/advanced', requireAuth, requireGuildAccess, auditFeatureAccess('advancedReports'), (req, res) => {
+app.get('/api/analytics/advanced', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
-    // Layer 2: API Validation - Check if advanced analytics is available
-    const access = checkFeatureAccess(guildId, 'advancedReports');
-    if (!access.allowed) {
-      return res.status(403).json({ 
-        error: access.message,
-        currentPlan: access.currentPlan,
-        requiredPlans: access.requiredPlans
-      });
-    }
-
     const report = getAdvancedReport(guildId);
     res.json(report);
   } catch (err) {
+    console.error('Advanced report error:', err);
     res.status(500).json({ error: 'Failed to generate advanced report' });
   }
 });
