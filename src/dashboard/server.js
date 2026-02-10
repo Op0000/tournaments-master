@@ -105,11 +105,7 @@ const CLIENT_ID = process.env.CLIENT_ID;
 const CLIENT_SECRET = process.env.CLIENT_SECRET;
 
 if (!CLIENT_ID || !CLIENT_SECRET) {
-  if (process.env.MOCK_DISCORD === 'true') {
-    console.warn('⚠️ MOCK_DISCORD=true — running in mock mode without CLIENT_ID/CLIENT_SECRET');
-  } else {
-    throw new Error("❌ DISCORD_CLIENT_ID or DISCORD_CLIENT_SECRET missing");
-  }
+  throw new Error("❌ DISCORD_CLIENT_ID or DISCORD_CLIENT_SECRET missing");
 }
 
 const BASE_URL = process.env.VERIFICATION_URL || 'http://bot.vgtournaments.games:9016';
@@ -374,29 +370,7 @@ app.get('/api/auth/callback', async (req, res) => {
     console.error('Auth error:', err);
     return renderAuthError('Unexpected authentication error', err.message || err);
 
-// DEV HELPERS: Mock login route for local development when MOCK_DISCORD=true
-app.get('/dev/mock-login', (req, res) => {
-  if (process.env.MOCK_DISCORD !== 'true') return res.status(404).send('Not available');
-  const mockUser = { id: 'mock_user', username: 'MockUser', avatar: null };
-  const mockGuilds = [
-    { id: 'g_owner', name: 'Owner Guild', owner: true, permissions: '0' },
-    { id: 'g_manage', name: 'Managed Guild', owner: false, permissions: '32' },
-    { id: 'g_other', name: 'Other Guild', owner: false, permissions: '0' }
-  ];
 
-  req.session.user = mockUser;
-  req.session.accessToken = 'mock_access_token';
-  req.session.guilds = mockGuilds;
-
-  req.session.save(err => {
-    if (err) {
-      console.error('Failed to save mock session:', err);
-      return res.status(500).send('Mock login failed (session save)');
-    }
-    console.log('[DEV] Mock login created session for mock_user with', mockGuilds.length, 'guilds');
-    res.redirect('/dashboard');
-  });
-});
 
 app.get('/api/auth/logout', async (req, res) => {
   if (req.session.accessToken) await revokeToken(req.session.accessToken);
@@ -437,26 +411,7 @@ app.get('/api/debug/premium', requireAuth, requireGuildAccess, (req, res) => {
   }
 });
 
-// Auth debug endpoint: shows effective OAuth redirect URIs and related envs
-// Only enabled in dev when DEBUG_AUTH=true or MOCK_DISCORD=true to avoid leaking config in production
-if (process.env.DEBUG_AUTH === 'true' || process.env.MOCK_DISCORD === 'true') {
-  app.get('/api/debug/auth', (req, res) => {
-    try {
-      const info = {
-        CLIENT_ID: CLIENT_ID || null,
-        // DO NOT expose CLIENT_SECRET
-        DASHBOARD_REDIRECT_URI: process.env.DASHBOARD_REDIRECT_URI || null,
-        VERIFICATION_URL: process.env.VERIFICATION_URL || null,
-        builtDashboardRedirect: REDIRECT_URI,
-        builtVerifyRedirect: VERIFY_REDIRECT_URI,
-        NODE_ENV: process.env.NODE_ENV || 'development'
-      };
-      res.json(info);
-    } catch (e) {
-      res.status(500).json({ error: e.message });
-    }
-  });
-}
+
 
 /* -------------------- */
 /* FEATURE AVAILABILITY */
