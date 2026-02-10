@@ -92,7 +92,11 @@ const CLIENT_ID = process.env.CLIENT_ID;
 const CLIENT_SECRET = process.env.CLIENT_SECRET;
 
 if (!CLIENT_ID || !CLIENT_SECRET) {
-  throw new Error("❌ DISCORD_CLIENT_ID or DISCORD_CLIENT_SECRET missing");
+  if (process.env.MOCK_DISCORD === 'true') {
+    console.warn('⚠️ MOCK_DISCORD=true — running in mock mode without CLIENT_ID/CLIENT_SECRET');
+  } else {
+    throw new Error("❌ DISCORD_CLIENT_ID or DISCORD_CLIENT_SECRET missing");
+  }
 }
 
 const BASE_URL = process.env.VERIFICATION_URL || 'http://bot.vgtournaments.games:9016';
@@ -353,6 +357,30 @@ app.get('/api/auth/callback', async (req, res) => {
     console.error("Auth error:", err);
     res.status(500).send("Authentication failed");
   }
+});
+
+// DEV HELPERS: Mock login route for local development when MOCK_DISCORD=true
+app.get('/dev/mock-login', (req, res) => {
+  if (process.env.MOCK_DISCORD !== 'true') return res.status(404).send('Not available');
+  const mockUser = { id: 'mock_user', username: 'MockUser', avatar: null };
+  const mockGuilds = [
+    { id: 'g_owner', name: 'Owner Guild', owner: true, permissions: '0' },
+    { id: 'g_manage', name: 'Managed Guild', owner: false, permissions: '32' },
+    { id: 'g_other', name: 'Other Guild', owner: false, permissions: '0' }
+  ];
+
+  req.session.user = mockUser;
+  req.session.accessToken = 'mock_access_token';
+  req.session.guilds = mockGuilds;
+
+  req.session.save(err => {
+    if (err) {
+      console.error('Failed to save mock session:', err);
+      return res.status(500).send('Mock login failed (session save)');
+    }
+    console.log('[DEV] Mock login created session for mock_user with', mockGuilds.length, 'guilds');
+    res.redirect('/dashboard');
+  });
 });
 
 app.get('/api/auth/logout', async (req, res) => {

@@ -5,8 +5,8 @@
   "createdAt": "2026-02-10T13:07:25.345Z",
   "premium": {
     "plan": "starter",
-    "since": "2026-02-10T13:07:25.345Z",
-    "expiresAt": "2026-03-12T13:07:25.345Z",
+    "since": "2026-02-10T13:42:53.182Z",
+    "expiresAt": "2026-03-12T13:42:53.182Z",
     "billingCycle": "monthly",
     "autoRenew": true
   }

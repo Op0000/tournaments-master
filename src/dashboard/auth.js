@@ -40,6 +40,11 @@ export function getAuthUrl(state = '') {
 /* ------------------------------------------------ */
 
 export async function exchangeCode(code) {
+  // Dev mock mode: bypass external Discord calls
+  if (process.env.MOCK_DISCORD === 'true') {
+    return { success: true, data: { access_token: 'mock_access_token', token_type: 'Bearer' } };
+  }
+
   try {
     const body = new URLSearchParams({
       client_id: CLIENT_ID(),
@@ -74,6 +79,11 @@ export async function exchangeCode(code) {
 /* ------------------------------------------------ */
 
 export async function getUserInfo(accessToken) {
+  // Dev mock mode
+  if (process.env.MOCK_DISCORD === 'true') {
+    return { success: true, data: { id: 'mock_user', username: 'MockUser', avatar: null } };
+  }
+
   try {
     const res = await axios.get(`${DISCORD_API}/users/@me`, {
       headers: { Authorization: `Bearer ${accessToken}` }
@@ -89,6 +99,18 @@ export async function getUserInfo(accessToken) {
 /* ------------------------------------------------ */
 
 export async function getUserGuilds(accessToken) {
+  // Dev mock mode
+  if (process.env.MOCK_DISCORD === 'true') {
+    return {
+      success: true,
+      data: [
+        { id: 'g_owner', name: 'Owner Guild', owner: true, permissions: '0' },
+        { id: 'g_manage', name: 'Managed Guild', owner: false, permissions: '32' },
+        { id: 'g_other', name: 'Other Guild', owner: false, permissions: '0' }
+      ]
+    };
+  }
+
   try {
     const res = await axios.get(`${DISCORD_API}/users/@me/guilds`, {
       headers: { Authorization: `Bearer ${accessToken}` }

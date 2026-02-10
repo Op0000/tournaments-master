@@ -72,6 +72,20 @@ async function checkAuth() {
     
     if (!res.ok) {
       console.error('Auth check failed, status:', res.status);
+      try {
+        const loginRes = await fetch('/api/auth/login');
+        if (loginRes.ok) {
+          const body = await loginRes.json();
+          if (body.url) {
+            window.location.href = body.url;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to get login URL:', e);
+      }
+
+      // Fallback: go to root where user can click login
       window.location.href = '/';
       return;
     }
