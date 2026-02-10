@@ -361,6 +361,17 @@ app.get('/api/auth/logout', async (req, res) => {
 });
 
 app.get('/api/auth/me', requireAuth, (req, res) => {
+  // Diagnostic info to help debug 'Fetching servers...' issue
+  try {
+    console.log('[Auth.Me] session:', {
+      hasSession: !!req.session,
+      userId: req.session?.user?.id || null,
+      guildsCount: (req.session?.guilds || []).length
+    });
+  } catch (e) {
+    console.error('[Auth.Me] Failed to log session diagnostic:', e);
+  }
+
   res.json({ user: req.session.user, guilds: req.session.guilds });
 });
 
