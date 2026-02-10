@@ -231,6 +231,30 @@ app.get('/api/changelog', async (_, res) => {
 
     return res.json(releases);
   } catch (err) {
+    // Handle specific GitHub auth failure (Bad credentials) with a clear log and useful fallback
+    const apiMessage = err.response?.data?.message || err.message;
+    if (err.response?.status === 401 || apiMessage === 'Bad credentials') {
+      console.error('GitHub API auth error: Bad credentials. Please verify or remove GITHUB_TOKEN environment variable.');
+
+      try {
+        const pkgPath = path.join(process.cwd(), 'package.json');
+        if (fs.existsSync(pkgPath)) {
+          const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+          const fallback = [{
+            tag_name: `v${pkg.version || '0.0.0'}`,
+            name: pkg.version || '0.0.0',
+            published_at: new Date().toISOString(),
+            body: '⚠️ GitHub API authentication failed (Bad credentials). Using local fallback based on package.json. Please verify GITHUB_TOKEN or remove it from environment variables if it is invalid.'
+          }];
+          return res.json(fallback);
+        }
+      } catch (e) {
+        console.error('Failed to read package.json for fallback changelog after auth failure:', e?.message || e);
+      }
+
+      return res.json([]);
+    }
+
     console.error("GitHub API error:", err.response?.data || err.message);
     // Try to return a sensible fallback using package.json
     try {
@@ -286,27 +310,45 @@ app.get('/api/auth/callback', async (req, res) => {
 
     req.session.user = user.data;
     req.session.accessToken = token.data.access_token;
-    
-    // Filter guilds to only show those where user has Manage Server or Administrator permissions
-    const ADMINISTRATOR = 0x8n;
-    const MANAGE_GUILD = 0x20n;
-    
-    req.session.guilds = (guilds.data || [])
-      .filter(g => {
-        if (g.owner === true) return true;
-        try {
-          const perms = BigInt(g.permissions || '0');
-          return (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
-        } catch (e) {
-          return false;
-        }
-      })
-      .map(g => ({
-        ...g,
-        permissions: g.permissions ? g.permissions.toString() : '0'
-      }));
 
-    res.redirect('/dashboard');
+    // Filter guilds to only show those where user has Manage Server or Administrator permissions
+    try {
+      const ADMINISTRATOR = 0x8n;
+      const MANAGE_GUILD = 0x20n;
+
+      if (guilds?.success && Array.isArray(guilds.data)) {
+        req.session.guilds = (guilds.data || [])
+          .filter(g => {
+            if (g.owner === true) return true;
+            try {
+              const perms = BigInt(g.permissions || '0');
+              return (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
+            } catch (e) {
+              return false;
+            }
+          })
+          .map(g => ({
+            ...g,
+            permissions: g.permissions ? g.permissions.toString() : '0'
+          }));
+      } else {
+        // Don't fail authentication entirely if guilds fetch failed; log and continue with empty list
+        console.warn('Auth warning: failed to fetch user guilds from Discord; proceeding with empty guild list');
+        req.session.guilds = [];
+      }
+    } catch (e) {
+      console.error('Auth: error processing guilds:', e);
+      req.session.guilds = [];
+    }
+
+    // Explicitly save session before redirecting to ensure session persistence under load
+    req.session.save(err => {
+      if (err) {
+        console.error('Failed to save session after auth:', err);
+        return res.status(500).send('Authentication failed (session save)');
+      }
+      res.redirect('/dashboard');
+    });
   } catch (err) {
     console.error("Auth error:", err);
     res.status(500).send("Authentication failed");
