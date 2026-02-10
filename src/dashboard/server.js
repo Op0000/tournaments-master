@@ -59,6 +59,7 @@ import {
 import { getPremiumStatus, hasFeature, getEffectiveConfig } from '../premium/premiumUtils.js';
 import { getPlanConfig, PLANS } from '../premium/plans.js';
 import { getAnalyticsReport, exportAnalyticsCSV, exportAnalyticsJSON, getAdvancedReport } from '../premium/analytics.js';
+import branding from '../premium/branding.js';
 import { 
   requireFeature, 
   checkFeatureAccess, 
@@ -521,9 +522,6 @@ app.get('/api/tournaments', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   res.json(getTournaments(guildId));
 });
-
-// Premium: Get guild premium status
-import branding from '../premium/branding.js';
 
 app.use('/uploads', express.static(path.join(__dirname, '../../data/uploads')));
 
