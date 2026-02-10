@@ -61,6 +61,14 @@ import { getPlanConfig, PLANS } from '../premium/plans.js';
 import { getAnalyticsReport, exportAnalyticsCSV, exportAnalyticsJSON, getAdvancedReport } from '../premium/analytics.js';
 import branding from '../premium/branding.js';
 import { 
+  getOnboardingStatus, 
+  completeOnboardingStep, 
+  dismissOnboarding, 
+  shouldShowOnboarding 
+} from '../storage/onboarding.js';
+import { logActivity, getActivityLog, clearActivityLog } from '../storage/activityLog.js';
+import { getVerifiedUsersCount } from '../storage/verifiedUsers.js';
+import { 
   requireFeature, 
   checkFeatureAccess, 
   validateTournamentData, 
@@ -369,8 +377,8 @@ app.get('/api/auth/callback', async (req, res) => {
   } catch (err) {
     console.error('Auth error:', err);
     return renderAuthError('Unexpected authentication error', err.message || err);
-
-
+  }
+});
 
 app.get('/api/auth/logout', async (req, res) => {
   if (req.session.accessToken) await revokeToken(req.session.accessToken);
@@ -1500,13 +1508,6 @@ app.post('/api/webhooks/:webhookId/logs/clear', requireAuth, requireGuildAccess,
 /* -------------------- */
 /* ONBOARDING          */
 /* -------------------- */
-import { 
-  getOnboardingStatus, 
-  completeOnboardingStep, 
-  dismissOnboarding, 
-  shouldShowOnboarding 
-} from '../storage/onboarding.js';
-
 app.get('/api/onboarding', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   try {
@@ -1548,8 +1549,6 @@ app.post('/api/onboarding/dismiss', requireAuth, requireGuildAccess, (req, res) 
 /* -------------------- */
 /* ACTIVITY LOG        */
 /* -------------------- */
-import { logActivity, getActivityLog, clearActivityLog } from '../storage/activityLog.js';
-
 app.get('/api/activity', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
   const limit = Math.min(parseInt(req.query.limit || '50'), 100);
@@ -1594,8 +1593,6 @@ app.delete('/api/activity', requireAuth, requireGuildAccess, (req, res) => {
 /* -------------------- */
 /* UNIFIED ANALYTICS   */
 /* -------------------- */
-import { getVerifiedUsersCount } from '../storage/verifiedUsers.js';
-
 app.get('/api/dashboard/overview', requireAuth, requireGuildAccess, async (req, res) => {
   const { guild: guildId } = req.query;
   
