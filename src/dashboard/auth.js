@@ -57,7 +57,14 @@ export async function exchangeCode(code) {
 
     return { success: true, data: res.data };
   } catch (err) {
-    console.error('OAuth token error:', err.response?.data || err.message);
+    console.error('OAuth token error:', {
+      message: err.message,
+      response: err.response?.data,
+      config: {
+        client_id: CLIENT_ID(),
+        redirect_uri: REDIRECT_URI()
+      }
+    });
     return { success: false, error: err.response?.data };
   }
 }
