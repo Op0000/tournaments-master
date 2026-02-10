@@ -1,0 +1,13 @@
+{
+  "guildId": "test_pro_guild",
+  "tournaments": {},
+  "points": {},
+  "createdAt": "2026-02-10T13:07:25.345Z",
+  "premium": {
+    "plan": "pro",
+    "since": "2026-02-10T13:07:25.345Z",
+    "expiresAt": "2026-03-12T13:07:25.345Z",
+    "billingCycle": "monthly",
+    "autoRenew": true
+  }
+}

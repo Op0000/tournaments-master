@@ -208,10 +208,48 @@ app.get('/api/changelog', async (_, res) => {
       headers,
       timeout: 5000
     });
-    res.json(response.data);
+
+    // If GitHub returns no data, fall back to package.json version to keep UI useful
+    const releases = (response.data && response.data.length) ? response.data : [];
+    if (releases.length === 0) {
+      try {
+        const pkgPath = path.join(process.cwd(), 'package.json');
+        if (fs.existsSync(pkgPath)) {
+          const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+          const fallback = [{
+            tag_name: `v${pkg.version || '0.0.0'}`,
+            name: pkg.version || '0.0.0',
+            published_at: new Date().toISOString(),
+            body: 'No releases found on GitHub. This may be due to API rate limits. This is a local fallback entry.'
+          }];
+          return res.json(fallback);
+        }
+      } catch (e) {
+        console.error('Failed to read package.json for fallback changelog:', e?.message || e);
+      }
+    }
+
+    return res.json(releases);
   } catch (err) {
     console.error("GitHub API error:", err.response?.data || err.message);
-    // Return empty array instead of 500 to keep UI stable
+    // Try to return a sensible fallback using package.json
+    try {
+      const pkgPath = path.join(process.cwd(), 'package.json');
+      if (fs.existsSync(pkgPath)) {
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+        const fallback = [{
+          tag_name: `v${pkg.version || '0.0.0'}`,
+          name: pkg.version || '0.0.0',
+          published_at: new Date().toISOString(),
+          body: 'No releases found on GitHub. This may be due to API rate limits. This is a local fallback entry.'
+        }];
+        return res.json(fallback);
+      }
+    } catch (e) {
+      console.error('Failed to read package.json for fallback changelog:', e?.message || e);
+    }
+
+    // Final fallback: empty array
     res.json([]);
   }
 });
@@ -1452,7 +1490,7 @@ app.get('/api/activity', requireAuth, requireGuildAccess, (req, res) => {
     // Activity log is available for all users (basic feature)
     // Premium users get longer history retention
     const premiumStatus = getPremiumStatus(guildId);
-    const config = getEffectiveConfig(guildId);
+    const config = getEffectiveConfig(premiumStatus);
     
     // Free users get last 10 activities, premium users get more
     const maxLimit = config.limits?.activityLogHistory || 10;

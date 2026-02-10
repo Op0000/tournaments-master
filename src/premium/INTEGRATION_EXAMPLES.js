@@ -151,13 +151,13 @@ export async function exampleCustomBranding(interaction, guildId) {
   const status = getPremiumStatus(guildId);
 
   // === PREMIUM CHECK: Custom Branding ===
-  if (!status.config.features.bannersAndLogos) {
+  if (!status.config.features.customBranding) {
     return interaction.reply(
       "❌ Custom branding requires a Pro or Elite plan. Upgrade with `/premium upgrade`"
     );
   }
 
-  logFeatureUse(guildId, "bannersAndLogos", "allowed");
+  logFeatureUse(guildId, "customBranding", "allowed");
 
   // Show branding options (your logic)
   return interaction.reply(

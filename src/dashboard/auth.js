@@ -130,6 +130,9 @@ export async function revokeToken(token) {
 
 export function requireAuth(req, res, next) {
   if (!req.session?.accessToken) {
+    // If the request accepts JSON (API call), return 401 so the frontend can handle redirect
+    const acceptsJson = req.headers?.accept && req.headers.accept.includes('application/json');
+    if (acceptsJson) return res.status(401).json({ error: 'Not authenticated' });
     return res.redirect('/api/auth/login');
   }
   next();

@@ -251,9 +251,9 @@ export function getLeaderboardStats(guildId) {
  * @param {string} guildId - Guild ID
  * @returns {object} Usage analytics
  */
+import { calculateRealTimeUsage } from './premiumUtils.js';
+
 export function getUsageAnalytics(guildId) {
-  // Import calculateRealTimeUsage to get actual data
-  const { calculateRealTimeUsage } = require('./premiumUtils.js');
   const usage = calculateRealTimeUsage(guildId);
 
   return {
@@ -398,7 +398,6 @@ export function exportAnalyticsCSV(guildId, reportType = "tournaments") {
   if (reportType === "usage" || reportType === "full") {
     if (reportType === "full") csv += "Usage Statistics\n";
     
-    const { calculateRealTimeUsage } = require('./premiumUtils.js');
     const usage = calculateRealTimeUsage(guildId);
     
     csv += "Metric,Value\n";

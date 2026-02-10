@@ -116,7 +116,8 @@ export function requireFeature(featureName) {
  */
 export function validateTournamentData(guildId, tournamentData) {
   const errors = [];
-  const sanitizedData = { ...tournamentData };
+  // Deep-clone to avoid mutating caller objects (prevents cross-call pollution)
+  const sanitizedData = JSON.parse(JSON.stringify(tournamentData || {}));
   const status = getPremiumStatus(guildId);
   const plan = status.plan || PLANS.FREE;
   
@@ -188,7 +189,8 @@ export function validateTournamentData(guildId, tournamentData) {
  */
 export function validateCustomizationData(guildId, customizationData) {
   const errors = [];
-  const sanitizedData = { ...customizationData };
+  // Deep-clone to avoid mutating caller objects
+  const sanitizedData = JSON.parse(JSON.stringify(customizationData || {}));
   
   // Check embed color (Starter+ only)
   if (sanitizedData.embedColor !== undefined) {

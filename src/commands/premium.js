@@ -450,7 +450,7 @@ function getFeaturesList(config) {
 
   if (config.features.basicAnalytics) featuresArray.push("📊 Analytics");
   if (config.features.webhookIntegrations) featuresArray.push("🔗 Webhooks");
-  if (config.features.bannersAndLogos) featuresArray.push("🎨 Custom Branding");
+  if (config.features.customBranding) featuresArray.push("🎨 Custom Branding");
   if (config.features.apiAccess) featuresArray.push("📡 API Access");
   if (config.features.prioritySupport) featuresArray.push("⚡ Priority Support");
   if (config.features.autoRoleAssignment) featuresArray.push("🤖 Auto Role Assignment");

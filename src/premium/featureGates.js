@@ -171,7 +171,7 @@ export function getAvailableOn(featureName) {
   const premiumFeatures = [
     "basicAnalytics",
     "webhookIntegrations",
-    "bannersAndLogos",
+    "customBranding",
     "apiAccess",
     "prioritySupport"
   ];

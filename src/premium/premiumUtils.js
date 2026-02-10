@@ -337,7 +337,7 @@ export function getRemainingQuota(guildId, limitName) {
  * @param {object} branding - Branding config
  */
 export function setCustomBranding(guildId, branding) {
-  if (!hasFeature(guildId, "bannersAndLogos")) {
+  if (!hasFeature(guildId, "customBranding")) {
     throw new Error("This feature requires a premium plan");
   }
 
