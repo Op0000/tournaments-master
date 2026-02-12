@@ -69,30 +69,49 @@ async function checkAuth() {
   try {
     console.log('Checking authentication...');
     
+    // Update header to show we're checking
+    const header = document.getElementById('guildNameHeader');
+    if (header) header.textContent = 'Connecting to server...';
+    
     // Add timeout to prevent infinite loading
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
     
-    const res = await fetch('/api/auth/me', { signal: controller.signal });
+    // Force no-cache to prevent mobile browser caching issues
+    const res = await fetch('/api/auth/me', { 
+      signal: controller.signal,
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache' }
+    });
     clearTimeout(timeoutId);
     
+    console.log('✅ /api/auth/me responded with status:', res.status);
+    
     if (!res.ok) {
-      console.error('Auth check failed, status:', res.status);
+      console.error('❌ Auth check failed, status:', res.status);
+      const errorData = await res.json().catch(() => ({ error: 'Unknown error' }));
+      console.error('Error data:', errorData);
       
       // Check session diagnostic before redirecting
+      if (header) header.textContent = 'Checking session...';
       try {
-        const debugRes = await fetch('/api/debug/session');
+        const debugRes = await fetch('/api/debug/session', { cache: 'no-store' });
         if (debugRes.ok) {
           const debugData = await debugRes.json();
           console.log('🔍 Session debug:', debugData);
           
           if (debugData.hasUser && debugData.guildsCount > 0) {
             // Session exists but /api/auth/me failed - show helpful error
-            const header = document.getElementById('guildNameHeader');
             if (header) {
-              header.textContent = `Session found but auth failed. Try logging out and back in.`;
+              header.textContent = `⚠️ ${debugData.guildsCount} servers found but can't load`;
             }
-            showAlert(`Session found (${debugData.guildsCount} servers) but authentication failed. Please logout and login again.`, 'warning');
+            showAlert(`Session found (${debugData.guildsCount} servers, user: ${debugData.username}) but auth endpoint returned ${res.status}. Error: ${errorData.error}`, 'warning');
+            
+            // Add visible debug info to page
+            const debugInfo = document.createElement('div');
+            debugInfo.style.cssText = 'position:fixed;bottom:10px;left:10px;background:#1f2937;color:#f87171;padding:12px;border-radius:8px;font-size:12px;max-width:90%;z-index:9999;';
+            debugInfo.innerHTML = `<strong>Debug Info:</strong><br>Status: ${res.status}<br>Session: ${debugData.sessionID}<br>Guilds: ${debugData.guildsCount}<br>Error: ${errorData.error}`;
+            document.body.appendChild(debugInfo);
             return;
           }
         }
@@ -100,6 +119,7 @@ async function checkAuth() {
         console.error('Failed to get debug info:', e);
       }
       
+      if (header) header.textContent = 'Redirecting to login...';
       try {
         const loginRes = await fetch('/api/auth/login');
         if (loginRes.ok) {
@@ -118,14 +138,14 @@ async function checkAuth() {
       return;
     }
     
+    if (header) header.textContent = 'Loading server data...';
     const data = await res.json();
     console.log('✅ Auth response received:', { 
       hasUser: !!data.user, 
       userId: data.user?.id,
       username: data.user?.username,
       hasGuilds: !!data.guilds,
-      guildCount: data.guilds?.length || 0,
-      guilds: data.guilds 
+      guildCount: data.guilds?.length || 0
     });
     
     // Display user profile
@@ -150,12 +170,10 @@ async function checkAuth() {
       
       // Check if user actually has no permissions or if data is missing
       if (data.user && (!data.guilds || data.guilds.length === 0)) {
-        const header = document.getElementById('guildNameHeader');
         if (header) header.textContent = 'No servers with manage permissions';
         showAlert('No servers found where you have Administrator or Manage Server permissions. Please check your Discord permissions.', 'info');
       } else {
         showAlert('No manageable servers found. Please invite the bot to your server first.', 'error');
-        const header = document.getElementById('guildNameHeader');
         if (header) header.textContent = 'No servers available';
       }
     }

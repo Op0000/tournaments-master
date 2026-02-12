@@ -457,11 +457,22 @@ app.get('/api/auth/logout', async (req, res) => {
   req.session.destroy(() => res.json({ success: true }));
 });
 
-app.get('/api/auth/me', requireAuth, (req, res) => {
-  // Diagnostic info to help debug 'Fetching servers...' issue
+app.get('/api/auth/me', (req, res) => {
+  // Direct session check without middleware to diagnose issue
+  console.log('[Auth.Me] Request received, checking session...');
+  console.log('[Auth.Me] SessionID:', req.sessionID);
+  console.log('[Auth.Me] Has session:', !!req.session);
+  console.log('[Auth.Me] Has accessToken:', !!req.session?.accessToken);
+  
+  // Manual auth check with detailed logging
+  if (!req.session?.accessToken) {
+    console.error('[Auth.Me] ❌ No access token in session');
+    return res.status(401).json({ error: 'Not authenticated', debug: { hasSession: !!req.session, sessionID: req.sessionID } });
+  }
+  
   try {
     const guilds = req.session.guilds || [];
-    console.log('[Auth.Me] Request received');
+    console.log('[Auth.Me] ✅ Session valid, preparing response');
     console.log('[Auth.Me] Session data:', {
       hasSession: !!req.session,
       hasUser: !!req.session?.user,
@@ -469,16 +480,16 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
       username: req.session?.user?.username || null,
       hasAccessToken: !!req.session?.accessToken,
       guildsCount: guilds.length,
-      guildNames: guilds.map(g => g.name).join(', ')
+      guildNames: guilds.slice(0, 3).map(g => g.name).join(', ') + (guilds.length > 3 ? '...' : '')
     });
     
     // Return both user and guilds (already filtered by Manage Guild / Admin perms during login)
     const response = { user: req.session.user, guilds: guilds };
-    console.log('[Auth.Me] Sending response with', guilds.length, 'guilds');
+    console.log('[Auth.Me] ✅ Sending response with', guilds.length, 'guilds');
     res.json(response);
   } catch (e) {
-    console.error('[Auth.Me] Failed to process request:', e);
-    res.status(500).json({ error: 'Internal server error fetching user data' });
+    console.error('[Auth.Me] ❌ Failed to process request:', e);
+    res.status(500).json({ error: 'Internal server error fetching user data', details: e.message });
   }
 });
 
