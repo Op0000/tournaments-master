@@ -393,16 +393,19 @@ app.get('/api/auth/logout', async (req, res) => {
 app.get('/api/auth/me', requireAuth, (req, res) => {
   // Diagnostic info to help debug 'Fetching servers...' issue
   try {
+    const guilds = req.session.guilds || [];
     console.log('[Auth.Me] session:', {
       hasSession: !!req.session,
       userId: req.session?.user?.id || null,
-      guildsCount: (req.session?.guilds || []).length
+      guildsCount: guilds.length
     });
+    
+    // Return both user and guilds (already filtered by Manage Guild / Admin perms during login)
+    res.json({ user: req.session.user, guilds: guilds });
   } catch (e) {
     console.error('[Auth.Me] Failed to log session diagnostic:', e);
+    res.status(500).json({ error: 'Internal server error fetching user data' });
   }
-
-  res.json({ user: req.session.user, guilds: req.session.guilds });
 });
 
 // Debug endpoint for premium status (helpful for troubleshooting)

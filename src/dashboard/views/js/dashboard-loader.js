@@ -97,7 +97,7 @@ async function checkAuth() {
     displayUserProfile(data.user);
     
     // Load guilds from the same response
-    if (data.guilds && data.guilds.length > 0) {
+    if (data.guilds && Array.isArray(data.guilds) && data.guilds.length > 0) {
       guilds = data.guilds;
       populateGuildSelect();
       
@@ -110,8 +110,10 @@ async function checkAuth() {
       updateGuildHeader();
       console.log(`Loaded ${guilds.length} guilds, selected: ${currentGuildId}`);
     } else {
+      console.warn('No guilds found in auth response:', data);
       showAlert('No manageable servers found. Please invite the bot to your server first.', 'error');
-      document.getElementById('guildNameHeader').textContent = 'No servers available';
+      const header = document.getElementById('guildNameHeader');
+      if (header) header.textContent = 'No servers available';
     }
   } catch (err) {
     console.error('Auth check failed:', err);
