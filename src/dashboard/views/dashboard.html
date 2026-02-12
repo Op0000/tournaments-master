@@ -3,11 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>Tournaments Master Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <!-- Dashboard v2.1.0 - Session Fix Build - Force cache refresh -->
   <style>
     :root {
       --primary: #6366f1;
@@ -1255,24 +1259,54 @@
     async function initializeDashboard() {
       try {
         console.log('[Dashboard] Initializing dashboard...');
+        
+        // Update visible status
+        const header = document.getElementById('guildNameHeader');
+        if (header) header.textContent = 'Connecting to server...';
+        
         let authResponse;
         try {
-          authResponse = await fetch("/api/auth/me");
+          // Force no-cache for mobile browsers
+          authResponse = await fetch("/api/auth/me", {
+            cache: 'no-store',
+            headers: { 'Cache-Control': 'no-cache' }
+          });
           console.log('[Dashboard] Auth response status:', authResponse.status);
+          if (header) header.textContent = 'Loading account data...';
         } catch (netErr) {
           console.error('[Dashboard] Network error fetching /api/auth/me:', netErr);
           const select = document.getElementById('guildSelect');
           if (select) select.innerHTML = `<option value="">Unable to contact dashboard server — check server status and network</option>`;
+          if (header) header.textContent = 'Connection failed';
           showAlert('Unable to contact dashboard server. Check network or server.', 'error');
           return;
         }
 
         if (!authResponse.ok) {
           console.error('[Dashboard] Auth check failed:', authResponse.status);
+          
+          // Show debug info on screen
+          try {
+            const debugRes = await fetch('/api/debug/session', { cache: 'no-store' });
+            if (debugRes.ok) {
+              const debugData = await debugRes.json();
+              console.log('[Dashboard] Session debug:', debugData);
+              if (debugData.hasUser && debugData.guildsCount > 0) {
+                if (header) header.textContent = `⚠️ ${debugData.guildsCount} servers found but auth failed`;
+                showAlert(`Session found (${debugData.guildsCount} servers) but /api/auth/me returned ${authResponse.status}. Try logging out and back in.`, 'warning');
+                return;
+              }
+            }
+          } catch (e) {
+            console.error('[Dashboard] Debug fetch failed:', e);
+          }
+          
           if (authResponse.status === 401 || authResponse.status === 403) {
             console.log('[Dashboard] Redirecting to login...');
+            if (header) header.textContent = 'Redirecting to login...';
             window.location.href = "/";
           } else {
+            if (header) header.textContent = 'Authentication failed';
             showAlert("Authentication failed. Please try again.", "error");
           }
           return;
@@ -1287,12 +1321,14 @@
         
         if (!authData.user) {
           console.error('[Dashboard] No user in auth data');
+          if (header) header.textContent = 'No user session found';
           showAlert("No user session found", "error");
           window.location.href = "/";
           return;
         }
         
         console.log('[Dashboard] User authenticated:', authData.user.username);
+        if (header) header.textContent = 'Loading servers...';
         
         document.getElementById("userProfile").style.display = "flex";
         document.getElementById("userName").textContent = authData.user.username;
@@ -1335,18 +1371,22 @@
         const guildSelect = document.getElementById("guildSelect");
         if (!guildSelect) {
           console.error('[Dashboard] Guild select element not found');
+          if (header) header.textContent = 'UI Error - missing guild selector';
           return;
         }
         
         if (guilds.length === 0) {
           guildSelect.innerHTML = '<option value="">No manageable servers found</option>';
+          if (header) header.textContent = 'No manageable servers';
           console.error('[Dashboard] No manageable guilds found');
           showAlert("No servers available for management. Please invite the bot to your server or check your permissions.", "error");
         } else {
+          console.log('[Dashboard] ✅ Populating', guilds.length, 'guilds into selector');
           guildSelect.innerHTML = guilds.map(g => `<option value="${g.id}">${g.name}</option>`).join("");
           currentGuildId = localStorage.getItem("last_guild_id") || guilds[0].id;
           guildSelect.value = currentGuildId;
-          console.log('[Dashboard] Selected guild:', currentGuildId);
+          console.log('[Dashboard] ✅ Selected guild:', currentGuildId, guilds.find(g => g.id === currentGuildId)?.name);
+          if (header) header.textContent = `Loading ${guilds.find(g => g.id === currentGuildId)?.name || 'server data'}...`;
           await loadGuildData();
         }
       } catch (err) {
