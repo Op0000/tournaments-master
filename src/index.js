@@ -59,6 +59,12 @@ client.once("ready", async () => {
   await startStatusSystem(client);
   const port = process.env.PORT || 9016;
   startDashboard(client, port);
+  
+  // Custom status
+  client.user.setPresence({
+    activities: [{ name: "/help | Tournaments Master", type: 2 }],
+    status: "dnd"
+  });
 
   // Cleanup expired verification tokens every 5 minutes
   setInterval(() => {
