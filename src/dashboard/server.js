@@ -344,32 +344,41 @@ app.get('/api/auth/callback', async (req, res) => {
 
   try {
     console.log('[Auth.Callback] query:', req.query, 'url:', req.originalUrl, 'keys:', Object.keys(req.query || {}));
+    console.log('[Auth.Callback] Step 1: Exchanging code for token...');
 
     const token = await exchangeCode(code);
+    console.log('[Auth.Callback] Token exchange result:', { success: token?.success, hasAccessToken: !!token?.data?.access_token });
     if (!token?.success || !token?.data?.access_token) {
       return renderAuthError('Token exchange failed', token?.error || token);
     }
 
+    console.log('[Auth.Callback] Step 2: Fetching user info...');
     const user = await getUserInfo(token.data.access_token);
+    console.log('[Auth.Callback] User fetch result:', { success: user?.success, userId: user?.data?.id, username: user?.data?.username });
     if (!user?.success || !user?.data?.id) {
       return renderAuthError('Failed to fetch user info from Discord', user?.error || user);
     }
 
+    console.log('[Auth.Callback] Step 3: Fetching user guilds...');
     const guilds = await getUserGuilds(token.data.access_token);
+    console.log('[Auth.Callback] Guilds fetch result:', { success: guilds?.success, guildCount: guilds?.data?.length || 0 });
     if (!guilds?.success) {
       // don't fully fail the flow — allow login but warn and continue
       console.warn('[Auth.Callback] Guilds fetch warning:', guilds?.error || guilds);
     }
 
+    console.log('[Auth.Callback] Step 4: Setting session data...');
     req.session.user = user.data;
     req.session.accessToken = token.data.access_token;
 
     // Filter guilds to only show those where user has Manage Server or Administrator permissions
+    console.log('[Auth.Callback] Step 5: Filtering guilds by permissions...');
     try {
       const ADMINISTRATOR = 0x8n;
       const MANAGE_GUILD = 0x20n;
 
       if (guilds?.success && Array.isArray(guilds.data)) {
+        console.log('[Auth.Callback] Filtering', guilds.data.length, 'guilds...');
         req.session.guilds = (guilds.data || []).filter(g => {
           if (g.owner === true) return true;
           try {
@@ -379,22 +388,29 @@ app.get('/api/auth/callback', async (req, res) => {
             return false;
           }
         }).map(g => ({ ...g, permissions: g.permissions ? g.permissions.toString() : '0' }));
+        console.log('[Auth.Callback] Filtered down to', req.session.guilds.length, 'manageable guilds');
       } else {
+        console.warn('[Auth.Callback] No guilds data to filter, setting empty array');
         req.session.guilds = [];
       }
     } catch (e) {
-      console.error('Auth: error processing guilds:', e);
+      console.error('[Auth.Callback] Error processing guilds:', e);
       req.session.guilds = [];
     }
 
     // Explicitly save session before redirecting to ensure session persistence under load
+    console.log('[Auth.Callback] Step 6: Saving session and redirecting...');
     req.session.save(err => {
       if (err) {
-        console.error('Failed to save session after auth:', err);
+        console.error('[Auth.Callback] Session save failed:', err);
         return renderAuthError('Session save failed after authentication', err.message || err);
       }
+      console.log('[Auth.Callback] ✅ Auth complete! Redirecting to /dashboard');
       res.redirect('/dashboard');
     });
+  } catch (err) {
+    console.error('[Auth.Callback] Unexpected error:', err);
+    return renderAuthError('Unexpected authentication error', err.message || err);
   } catch (err) {
     console.error('Auth error:', err);
     return renderAuthError('Unexpected authentication error', err.message || err);
@@ -410,16 +426,23 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
   // Diagnostic info to help debug 'Fetching servers...' issue
   try {
     const guilds = req.session.guilds || [];
-    console.log('[Auth.Me] session:', {
+    console.log('[Auth.Me] Request received');
+    console.log('[Auth.Me] Session data:', {
       hasSession: !!req.session,
+      hasUser: !!req.session?.user,
       userId: req.session?.user?.id || null,
-      guildsCount: guilds.length
+      username: req.session?.user?.username || null,
+      hasAccessToken: !!req.session?.accessToken,
+      guildsCount: guilds.length,
+      guildNames: guilds.map(g => g.name).join(', ')
     });
     
     // Return both user and guilds (already filtered by Manage Guild / Admin perms during login)
-    res.json({ user: req.session.user, guilds: guilds });
+    const response = { user: req.session.user, guilds: guilds };
+    console.log('[Auth.Me] Sending response with', guilds.length, 'guilds');
+    res.json(response);
   } catch (e) {
-    console.error('[Auth.Me] Failed to log session diagnostic:', e);
+    console.error('[Auth.Me] Failed to process request:', e);
     res.status(500).json({ error: 'Internal server error fetching user data' });
   }
 });

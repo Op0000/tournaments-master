@@ -43,6 +43,7 @@ export function getAuthUrl(state = '') {
 
 export async function exchangeCode(code) {
   try {
+    console.log('[Auth.exchangeCode] Starting token exchange...');
     const body = new URLSearchParams({
       client_id: CLIENT_ID(),
       client_secret: CLIENT_SECRET(),
@@ -57,10 +58,12 @@ export async function exchangeCode(code) {
       { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
     );
 
+    console.log('[Auth.exchangeCode] ✅ Token exchange successful');
     return { success: true, data: res.data };
   } catch (err) {
-    console.error('OAuth token error:', {
+    console.error('[Auth.exchangeCode] ❌ OAuth token error:', {
       message: err.message,
+      status: err.response?.status,
       response: err.response?.data,
       config: {
         client_id: CLIENT_ID(),
@@ -77,11 +80,14 @@ export async function exchangeCode(code) {
 
 export async function getUserInfo(accessToken) {
   try {
+    console.log('[Auth.getUserInfo] Fetching user info from Discord...');
     const res = await axios.get(`${DISCORD_API}/users/@me`, {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
+    console.log('[Auth.getUserInfo] ✅ User info fetched:', { id: res.data?.id, username: res.data?.username });
     return { success: true, data: res.data };
-  } catch {
+  } catch (err) {
+    console.error('[Auth.getUserInfo] ❌ Failed to fetch user info:', err.response?.status, err.response?.data);
     return { success: false };
   }
 }
@@ -92,13 +98,23 @@ export async function getUserInfo(accessToken) {
 
 export async function getUserGuilds(accessToken) {
   try {
+    console.log('[Auth.getUserGuilds] Fetching user guilds from Discord...');
     const res = await axios.get(`${DISCORD_API}/users/@me/guilds`, {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
+    console.log('[Auth.getUserGuilds] ✅ Guilds fetched:', { count: res.data?.length || 0 });
+    if (res.data && res.data.length > 0) {
+      console.log('[Auth.getUserGuilds] Guild names:', res.data.map(g => g.name).join(', '));
+    }
     return { success: true, data: res.data || [] };
   } catch (err) {
-    console.error('Fetch guilds error:', err.response?.data || err.message);
-    return { success: false, data: [] };
+    console.error('[Auth.getUserGuilds] ❌ Fetch guilds error:', {
+      status: err.response?.status,
+      statusText: err.response?.statusText,
+      data: err.response?.data,
+      message: err.message
+    });
+    return { success: false, data: [], error: err.response?.data || err.message };
   }
 }
 

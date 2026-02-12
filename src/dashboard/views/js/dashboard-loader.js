@@ -91,7 +91,14 @@ async function checkAuth() {
     }
     
     const data = await res.json();
-    console.log('Auth response:', { hasUser: !!data.user, guildCount: data.guilds?.length || 0 });
+    console.log('✅ Auth response received:', { 
+      hasUser: !!data.user, 
+      userId: data.user?.id,
+      username: data.user?.username,
+      hasGuilds: !!data.guilds,
+      guildCount: data.guilds?.length || 0,
+      guilds: data.guilds 
+    });
     
     // Display user profile
     displayUserProfile(data.user);
@@ -99,6 +106,7 @@ async function checkAuth() {
     // Load guilds from the same response
     if (data.guilds && Array.isArray(data.guilds) && data.guilds.length > 0) {
       guilds = data.guilds;
+      console.log('✅ Setting guilds:', guilds.length, 'servers');
       populateGuildSelect();
       
       // Auto-select first guild if available
@@ -108,15 +116,15 @@ async function checkAuth() {
         select.value = currentGuildId;
       }
       updateGuildHeader();
-      console.log(`Loaded ${guilds.length} guilds, selected: ${currentGuildId}`);
+      console.log(`✅ Loaded ${guilds.length} guilds, selected: ${currentGuildId}`);
     } else {
-      console.warn('No guilds found in auth response:', data);
+      console.warn('⚠️ No guilds found in auth response. Data:', data);
       showAlert('No manageable servers found. Please invite the bot to your server first.', 'error');
       const header = document.getElementById('guildNameHeader');
       if (header) header.textContent = 'No servers available';
     }
   } catch (err) {
-    console.error('Auth check failed:', err);
+    console.error('❌ Auth check failed:', err);
     showAlert('Failed to authenticate', 'error');
     window.location.href = '/';
   }
