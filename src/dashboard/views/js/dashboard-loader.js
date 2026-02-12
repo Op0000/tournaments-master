@@ -68,10 +68,38 @@ function setupEventListeners() {
 async function checkAuth() {
   try {
     console.log('Checking authentication...');
-    const res = await fetch('/api/auth/me');
+    
+    // Add timeout to prevent infinite loading
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+    
+    const res = await fetch('/api/auth/me', { signal: controller.signal });
+    clearTimeout(timeoutId);
     
     if (!res.ok) {
       console.error('Auth check failed, status:', res.status);
+      
+      // Check session diagnostic before redirecting
+      try {
+        const debugRes = await fetch('/api/debug/session');
+        if (debugRes.ok) {
+          const debugData = await debugRes.json();
+          console.log('🔍 Session debug:', debugData);
+          
+          if (debugData.hasUser && debugData.guildsCount > 0) {
+            // Session exists but /api/auth/me failed - show helpful error
+            const header = document.getElementById('guildNameHeader');
+            if (header) {
+              header.textContent = `Session found but auth failed. Try logging out and back in.`;
+            }
+            showAlert(`Session found (${debugData.guildsCount} servers) but authentication failed. Please logout and login again.`, 'warning');
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to get debug info:', e);
+      }
+      
       try {
         const loginRes = await fetch('/api/auth/login');
         if (loginRes.ok) {
@@ -119,14 +147,40 @@ async function checkAuth() {
       console.log(`✅ Loaded ${guilds.length} guilds, selected: ${currentGuildId}`);
     } else {
       console.warn('⚠️ No guilds found in auth response. Data:', data);
-      showAlert('No manageable servers found. Please invite the bot to your server first.', 'error');
-      const header = document.getElementById('guildNameHeader');
-      if (header) header.textContent = 'No servers available';
+      
+      // Check if user actually has no permissions or if data is missing
+      if (data.user && (!data.guilds || data.guilds.length === 0)) {
+        const header = document.getElementById('guildNameHeader');
+        if (header) header.textContent = 'No servers with manage permissions';
+        showAlert('No servers found where you have Administrator or Manage Server permissions. Please check your Discord permissions.', 'info');
+      } else {
+        showAlert('No manageable servers found. Please invite the bot to your server first.', 'error');
+        const header = document.getElementById('guildNameHeader');
+        if (header) header.textContent = 'No servers available';
+      }
     }
   } catch (err) {
     console.error('❌ Auth check failed:', err);
-    showAlert('Failed to authenticate', 'error');
-    window.location.href = '/';
+    
+    // Better error message for timeouts
+    if (err.name === 'AbortError') {
+      const header = document.getElementById('guildNameHeader');
+      if (header) header.textContent = 'Connection timed out';
+      showAlert('Connection timed out. Please check your internet connection and try again.', 'error');
+      
+      // Add retry button
+      setTimeout(() => {
+        if (confirm('Connection timed out. Would you like to retry?')) {
+          window.location.reload();
+        }
+      }, 2000);
+      return;
+    }
+    
+    showAlert('Failed to authenticate: ' + err.message, 'error');
+    setTimeout(() => {
+      window.location.href = '/';
+    }, 3000);
   }
 }
 

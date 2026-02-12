@@ -140,10 +140,20 @@ app.use(
       httpOnly: true,
       secure: false, // set true if HTTPS
       sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    }
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: '/'
+    },
+    rolling: true // Refresh session on each request
   })
 );
+
+// Session diagnostic middleware
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/auth')) {
+    console.log(`[Session] ${req.method} ${req.path} - SessionID: ${req.sessionID}, HasSession: ${!!req.session}, HasUser: ${!!req.session?.user}`);
+  }
+  next();
+});
 
 app.use(express.json());
 app.use('/dashboard.html', (req, res, next) => {
@@ -307,6 +317,25 @@ app.get('/api/changelog', async (_, res) => {
 /* -------------------- */
 /* DASHBOARD AUTH      */
 /* -------------------- */
+
+// Session diagnostic endpoint (no auth required) - helpful for debugging mobile issues
+app.get('/api/debug/session', (req, res) => {
+  res.json({
+    sessionID: req.sessionID,
+    hasSession: !!req.session,
+    hasUser: !!req.session?.user,
+    userId: req.session?.user?.id,
+    username: req.session?.user?.username,
+    guildsCount: req.session?.guilds?.length || 0,
+    hasAccessToken: !!req.session?.accessToken,
+    cookie: {
+      path: req.session?.cookie?.path,
+      httpOnly: req.session?.cookie?.httpOnly,
+      maxAge: req.session?.cookie?.maxAge
+    }
+  });
+});
+
 app.get('/api/auth/login', (_, res) => {
   res.json({ url: getAuthUrl() });
 });
@@ -400,11 +429,20 @@ app.get('/api/auth/callback', async (req, res) => {
 
     // Explicitly save session before redirecting to ensure session persistence under load
     console.log('[Auth.Callback] Step 6: Saving session and redirecting...');
+    console.log('[Auth.Callback] SessionID:', req.sessionID);
+    console.log('[Auth.Callback] Session data being saved:', {
+      userId: req.session.user?.id,
+      username: req.session.user?.username,
+      guildsCount: req.session.guilds?.length,
+      hasAccessToken: !!req.session.accessToken
+    });
+    
     req.session.save(err => {
       if (err) {
         console.error('[Auth.Callback] Session save failed:', err);
         return renderAuthError('Session save failed after authentication', err.message || err);
       }
+      console.log('[Auth.Callback] ✅ Session saved! SessionID:', req.sessionID);
       console.log('[Auth.Callback] ✅ Auth complete! Redirecting to /dashboard');
       res.redirect('/dashboard');
     });
