@@ -312,7 +312,23 @@ app.get('/api/auth/login', (_, res) => {
 });
 
 app.get('/api/auth/callback', async (req, res) => {
-  const { code } = req.query;
+  // Normalize incoming query keys to tolerate malformed clients/proxies that may inject
+  // invisible/whitespace characters into the `code` query key (observed as `co de`).
+  // Preserve original req.query for diagnostics but make `code` available reliably.
+  const originalQuery = req.query || {};
+  let code = originalQuery.code;
+
+  if (!code) {
+    // Find any key that becomes 'code' when non-word chars are removed
+    for (const k of Object.keys(originalQuery)) {
+      const normalized = String(k).replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+      if (normalized === 'code') {
+        code = originalQuery[k];
+        console.warn('[Auth.Callback] normalized query key from', JSON.stringify(k));
+        break;
+      }
+    }
+  }
 
   function renderAuthError(userMessage = 'Authentication failed', details = null) {
     // Log detailed info for diagnostics (don't leak secrets to client)
@@ -327,7 +343,7 @@ app.get('/api/auth/callback', async (req, res) => {
   if (!code) return renderAuthError('Missing code (OAuth callback received no code)');
 
   try {
-    console.log('[Auth.Callback] query:', req.query);
+    console.log('[Auth.Callback] query:', req.query, 'url:', req.originalUrl, 'keys:', Object.keys(req.query || {}));
 
     const token = await exchangeCode(code);
     if (!token?.success || !token?.data?.access_token) {
