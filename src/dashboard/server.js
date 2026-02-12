@@ -411,9 +411,6 @@ app.get('/api/auth/callback', async (req, res) => {
   } catch (err) {
     console.error('[Auth.Callback] Unexpected error:', err);
     return renderAuthError('Unexpected authentication error', err.message || err);
-  } catch (err) {
-    console.error('Auth error:', err);
-    return renderAuthError('Unexpected authentication error', err.message || err);
   }
 });
 
