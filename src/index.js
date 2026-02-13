@@ -1,5 +1,6 @@
 
 import "dotenv/config";
+import * as Sentry from "@sentry/node";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -7,6 +8,13 @@ import { Client, Collection, GatewayIntentBits, EmbedBuilder } from "discord.js"
 import { handleButtons } from "./interactions/buttons.js";
 import { handleModals } from "./interactions/modals.js";
 import { startStatusSystem, sendShutdownNotice } from "./utils/statusNotifier.js";
+
+// Initialize Sentry for Better Stack error tracking
+Sentry.init({
+  dsn: "https://3Hrk6tensCHYpfxfjsStkukN@s1733551.eu-fsn-3.betterstackdata.com/1733551",
+  environment: process.env.NODE_ENV || "production",
+  tracesSampleRate: 1.0,
+});
 import { markRestart } from "./utils/statusNotifier.js";
 import { startDashboard } from "./dashboard/server.js";
 import { cleanupExpiredTokens } from "./storage/verificationTokens.js";
@@ -42,6 +50,7 @@ client.on("interactionCreate", async (i) => {
     }
   } catch (e) {
     console.error("Interaction error:", e);
+    Sentry.captureException(e);
     try {
       if (!i.replied && !i.deferred) {
         await i.reply({ content: "❌ Interaction failed.", flags: 1 << 6 });
@@ -50,6 +59,7 @@ client.on("interactionCreate", async (i) => {
       }
     } catch (replyErr) {
       console.error("Failed to reply to interaction:", replyErr);
+      Sentry.captureException(replyErr);
     }
   }
 });
@@ -77,6 +87,7 @@ client.once("ready", async () => {
     startScheduler(client);
   } catch (e) {
     console.error("Failed to start tournament scheduler:", e);
+    Sentry.captureException(e);
   }
 });
 
@@ -96,6 +107,7 @@ client.on("guildCreate", async (guild) => {
     }
   } catch (err) {
     console.error("Failed to send welcome DM to owner:", err);
+    Sentry.captureException(err);
   }
 });
 
@@ -114,6 +126,7 @@ client.on('guildMemberAdd', async member => {
     await member.roles.add(role);
   } catch (err) {
     console.error('Failed to auto-assign verified role:', err);
+    Sentry.captureException(err);
   }
 });
 client.on('messageCreate', async message => {
@@ -125,6 +138,7 @@ process.on("SIGTERM", async () => {
   try { const { stopScheduler } = await import("./utils/tournamentScheduler.js"); stopScheduler(); } catch (e) { }
   markRestart();
   await sendShutdownNotice(client, "Restarting", true);
+  await Sentry.close(2000);
   process.exit(0);
 });
 
@@ -133,11 +147,14 @@ process.on("SIGINT", async () => {
   try { const { stopScheduler } = await import("./utils/tournamentScheduler.js"); stopScheduler(); } catch (e) { }
   markRestart();
   await sendShutdownNotice(client, "Restarting", true);
+  await Sentry.close(2000);
   process.exit(0);
 });
 
 process.on("uncaughtException", async (err) => {
   console.error("Crash:", err);
+  Sentry.captureException(err);
   await sendShutdownNotice(client, "Crash", false);
+  await Sentry.close(2000);
   process.exit(1);
 });

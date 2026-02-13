@@ -1,10 +1,18 @@
 import express from 'express';
+import * as Sentry from '@sentry/node';
 import axios from 'axios';
 import path from 'path';
 import crypto from 'crypto';
 import session from 'express-session';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
+
+// Initialize Sentry for Better Stack error tracking
+Sentry.init({
+  dsn: "https://3Hrk6tensCHYpfxfjsStkukN@s1733551.eu-fsn-3.betterstackdata.com/1733551",
+  environment: process.env.NODE_ENV || "production",
+  tracesSampleRate: 1.0,
+});
 
 // Multer (CommonJS) - use createRequire to load safely in ESM
 let multer;
@@ -2034,8 +2042,24 @@ app.get('/verify/callback', async (req, res) => {
 `);
   } catch (err) {
     console.error("Verify error:", err.response?.data || err.message);
+    Sentry.captureException(err);
     res.status(500).send("Verification failed");
   }
+});
+
+// Global error handler middleware for Express
+app.use((err, req, res, next) => {
+  console.error("Dashboard error:", err);
+  Sentry.captureException(err);
+  
+  if (res.headersSent) {
+    return next(err);
+  }
+  
+  res.status(500).json({ 
+    error: "Internal server error",
+    message: process.env.NODE_ENV === 'development' ? err.message : undefined
+  });
 });
 
 // Ready Notif
