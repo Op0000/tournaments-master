@@ -417,14 +417,29 @@ app.get('/api/auth/callback', async (req, res) => {
       if (guilds?.success && Array.isArray(guilds.data)) {
         console.log('[Auth.Callback] Filtering', guilds.data.length, 'guilds...');
         req.session.guilds = (guilds.data || []).filter(g => {
-          if (g.owner === true) return true;
+          if (g.owner === true || g.owner === 'true' || g.owner === 1 || g.owner === '1') return true;
           try {
-            const perms = BigInt(g.permissions || '0');
+            const rawPerms = g.permissions_new ?? g.permissions ?? '0';
+            const perms = BigInt(rawPerms);
             return (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
           } catch (e) {
             return false;
           }
-        }).map(g => ({ ...g, permissions: g.permissions ? g.permissions.toString() : '0' }));
+        }).map(g => {
+          const rawPerms = g.permissions_new ?? g.permissions ?? '0';
+          let normalizedPerms = '0';
+          try {
+            normalizedPerms = BigInt(rawPerms).toString();
+          } catch {
+            normalizedPerms = '0';
+          }
+
+          return {
+            ...g,
+            permissions: normalizedPerms,
+            permissions_new: normalizedPerms
+          };
+        });
         console.log('[Auth.Callback] Filtered down to', req.session.guilds.length, 'manageable guilds');
       } else {
         console.warn('[Auth.Callback] No guilds data to filter, setting empty array');

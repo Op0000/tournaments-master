@@ -175,12 +175,17 @@ export function requireGuildAccess(req, res, next) {
     if (g.id !== guildId) return false;
 
     // Guild owner always allowed
-    if (g.owner === true) return true;
+    if (g.owner === true || g.owner === 'true' || g.owner === 1 || g.owner === '1') return true;
 
-    // Permissions may be missing or string
-    if (!g.permissions) return false;
+    // Permissions may be present as permissions or permissions_new
+    const rawPerms = g.permissions_new ?? g.permissions ?? '0';
 
-    const perms = BigInt(g.permissions || '0');
+    let perms;
+    try {
+      perms = BigInt(rawPerms);
+    } catch {
+      perms = 0n;
+    }
 
     const ADMINISTRATOR = 0x8n;
     const MANAGE_GUILD = 0x20n;

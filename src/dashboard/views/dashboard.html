@@ -1383,7 +1383,10 @@
         } else {
           console.log('[Dashboard] ✅ Populating', guilds.length, 'guilds into selector');
           guildSelect.innerHTML = guilds.map(g => `<option value="${g.id}">${g.name}</option>`).join("");
-          currentGuildId = localStorage.getItem("last_guild_id") || guilds[0].id;
+          const savedGuildId = localStorage.getItem("last_guild_id");
+          currentGuildId = (savedGuildId && guilds.some(g => g.id === savedGuildId))
+            ? savedGuildId
+            : guilds[0].id;
           guildSelect.value = currentGuildId;
           console.log('[Dashboard] ✅ Selected guild:', currentGuildId, guilds.find(g => g.id === currentGuildId)?.name);
           if (header) header.textContent = `Loading ${guilds.find(g => g.id === currentGuildId)?.name || 'server data'}...`;
