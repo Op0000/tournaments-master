@@ -452,7 +452,10 @@ app.get('/api/auth/callback', async (req, res) => {
       }
       console.log('[Auth.Callback] ✅ Session saved! SessionID:', req.sessionID);
       console.log('[Auth.Callback] ✅ Auth complete! Redirecting to /dashboard');
-      res.redirect('/dashboard');
+      
+      // Ensure we redirect to the correct absolute URL
+      const dashboardUrl = `${BASE_URL}/dashboard`;
+      res.redirect(dashboardUrl);
     });
   } catch (err) {
     console.error('[Auth.Callback] Unexpected error:', err);
@@ -460,9 +463,12 @@ app.get('/api/auth/callback', async (req, res) => {
   }
 });
 
-app.get('/api/auth/logout', async (req, res) => {
-  if (req.session.accessToken) await revokeToken(req.session.accessToken);
-  req.session.destroy(() => res.json({ success: true }));
+app.get('/api/auth/logout', (req, res) => {
+  if (req.session.accessToken) revokeToken(req.session.accessToken).catch(() => {});
+  req.session.destroy(() => {
+    res.clearCookie('tm_session');
+    res.json({ success: true });
+  });
 });
 
 app.get('/api/auth/me', (req, res) => {

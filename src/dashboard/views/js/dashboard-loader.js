@@ -157,12 +157,24 @@ async function checkAuth() {
       console.log('✅ Setting guilds:', guilds.length, 'servers');
       populateGuildSelect();
       
-      // Auto-select first guild if available
-      currentGuildId = guilds[0].id;
+      // Try to get guild from URL or session storage first
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlGuildId = urlParams.get('guild');
+      const storedGuildId = sessionStorage.getItem('currentGuildId');
+      
+      if (urlGuildId && guilds.some(g => g.id === urlGuildId)) {
+        currentGuildId = urlGuildId;
+      } else if (storedGuildId && guilds.some(g => g.id === storedGuildId)) {
+        currentGuildId = storedGuildId;
+      } else {
+        currentGuildId = guilds[0].id;
+      }
+      
       const select = document.getElementById('guildSelect');
       if (select) {
         select.value = currentGuildId;
       }
+      sessionStorage.setItem('currentGuildId', currentGuildId);
       updateGuildHeader();
       console.log(`✅ Loaded ${guilds.length} guilds, selected: ${currentGuildId}`);
     } else {
@@ -256,10 +268,17 @@ window.switchGuild = async function switchGuild() {
   }
   
   currentGuildId = guildId;
+  sessionStorage.setItem('currentGuildId', guildId);
   updateGuildHeader();
   
   // Reload current section with new guild
   const activeSection = document.querySelector('.sidebar-item.active')?.dataset.section || 'tournaments';
+  
+  // Update URL to include guild ID
+  const url = new URL(window.location.href);
+  url.searchParams.set('guild', guildId);
+  window.history.replaceState({}, '', url.toString());
+  
   await navigateToSection(activeSection);
 }
 
@@ -279,6 +298,15 @@ async function loadInitialSection() {
   // Try to get section from URL or default to tournaments
   const urlParams = new URLSearchParams(window.location.search);
   const section = urlParams.get('section') || 'tournaments';
+  const guildId = urlParams.get('guild');
+  
+  if (guildId && guilds.some(g => g.id === guildId)) {
+    currentGuildId = guildId;
+    const select = document.getElementById('guildSelect');
+    if (select) select.value = guildId;
+    updateGuildHeader();
+  }
+  
   await navigateToSection(section);
 }
 
@@ -325,7 +353,10 @@ window.navigateToSection = async function navigateToSection(sectionName) {
     }
     
     // Update URL
-    window.history.replaceState({}, '', `?section=${sectionName}`);
+    const url = new URL(window.location.href);
+    url.searchParams.set('section', sectionName);
+    if (currentGuildId) url.searchParams.set('guild', currentGuildId);
+    window.history.replaceState({}, '', url.toString());
     
     // Close sidebar on mobile
     closeSidebar();
@@ -431,7 +462,7 @@ window.showAlert = function showAlert(message, type = 'success') {
  */
 window.logout = async function logout() {
   try {
-    await fetch('/api/logout', { method: 'POST' });
+    await fetch('/api/auth/logout');
     window.location.href = '/';
   } catch (err) {
     console.error('Logout failed:', err);
