@@ -67,7 +67,7 @@ client.on("interactionCreate", async (i) => {
 client.once("ready", async () => {
   console.log(`🤖 Logged in as ${client.user.tag}`);
   await startStatusSystem(client);
-  const port = process.env.PORT || 9016;
+  const port = process.env.PORT || 5000;
   startDashboard(client, port);
   
   // Custom status

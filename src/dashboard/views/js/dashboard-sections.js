@@ -515,26 +515,28 @@ async function refreshLeaderboard() {
     }
     
     container.innerHTML = `
-      <table style="width: 100%; border-collapse: collapse;">
-        <thead style="border-bottom: 2px solid var(--border);">
-          <tr>
-            <th style="padding: 1rem; text-align: left; font-weight: 800;">Rank</th>
-            <th style="padding: 1rem; text-align: left; font-weight: 800;">User</th>
-            <th style="padding: 1rem; text-align: right; font-weight: 800;">Points</th>
-            <th style="padding: 1rem; text-align: right; font-weight: 800;">Tournaments</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${data.map((entry, i) => `
-            <tr style="border-bottom: 1px solid var(--border);">
-              <td style="padding: 1rem;">#${i + 1}</td>
-              <td style="padding: 1rem; font-family: monospace; font-size: 0.9rem;">${entry.userId}</td>
-              <td style="padding: 1rem; text-align: right; font-weight: 600;">${entry.points || 0}</td>
-              <td style="padding: 1rem; text-align: right;">${entry.tournamentsCount || 0}</td>
+      <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse;">
+          <thead style="border-bottom: 2px solid var(--border);">
+            <tr>
+              <th style="padding: 1rem; text-align: left; font-weight: 800;">Rank</th>
+              <th style="padding: 1rem; text-align: left; font-weight: 800;">User</th>
+              <th style="padding: 1rem; text-align: right; font-weight: 800;">Points</th>
+              <th style="padding: 1rem; text-align: right; font-weight: 800;">Tournaments</th>
             </tr>
-          `).join('')}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            ${data.map((entry, i) => `
+              <tr style="border-bottom: 1px solid var(--border);">
+                <td style="padding: 1rem;">#${i + 1}</td>
+                <td style="padding: 1rem; font-family: monospace; font-size: 0.9rem;">${escapeHtml(entry.userId)}</td>
+                <td style="padding: 1rem; text-align: right; font-weight: 600;">${entry.points || 0}</td>
+                <td style="padding: 1rem; text-align: right;">${entry.tournamentsCount || 0}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
     `;
   } catch (err) {
     console.error('[Leaderboard] Failed to load:', err);

@@ -702,14 +702,173 @@
         </div>
       </section>
     </div>
-            <option value="30d">Last 30 Days</option>
-          </param>
-          <button class="btn btn-secondary" onclick="exportAnalytics('csv')" id="csvExportBtn">Export CSV</button>
-          <button class="btn btn-secondary" onclick="exportAnalytics('json')" id="jsonExportBtn" style="display: none;">Export JSON</button>
+
+    <!-- MODALS -->
+    <div id="tournamentModal" class="modal">
+      <div class="modal-content">
+        <h2 id="modalTitle">Create Tournament</h2>
+        <form id="tournamentForm" onsubmit="saveTournament(event)">
+          <div style="margin-bottom: 1rem;">
+            <label style="display: block; margin-bottom: 0.5rem;">Tournament ID</label>
+            <input type="text" id="tournamentId" required style="width: 100%; padding: 0.5rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.5rem;">
+          </div>
+          <div style="margin-bottom: 1rem;">
+            <label style="display: block; margin-bottom: 0.5rem;">Name</label>
+            <input type="text" id="tournamentName" required style="width: 100%; padding: 0.5rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.5rem;">
+          </div>
+          <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+            <div>
+              <label style="display: block; margin-bottom: 0.5rem;">Max Slots</label>
+              <input type="number" id="maxSlots" value="0" style="width: 100%; padding: 0.5rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.5rem;">
+            </div>
+            <div>
+              <label style="display: block; margin-bottom: 0.5rem;">Groups</label>
+              <input type="number" id="groupsCount" value="0" style="width: 100%; padding: 0.5rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.5rem;">
+            </div>
+          </div>
+          <div style="margin-bottom: 1rem;">
+            <label style="display: block; margin-bottom: 0.5rem;">Prize</label>
+            <input type="text" id="prize" style="width: 100%; padding: 0.5rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.5rem;">
+          </div>
+          <div style="margin-bottom: 1rem;">
+            <label style="display: block; margin-bottom: 0.5rem;">Description</label>
+            <textarea id="description" style="width: 100%; padding: 0.5rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.5rem; height: 100px;"></textarea>
+          </div>
+          <div style="margin-bottom: 1.5rem;">
+            <label style="display: block; margin-bottom: 0.5rem;">Rules (One per line)</label>
+            <textarea id="rules" style="width: 100%; padding: 0.5rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.5rem; height: 100px;"></textarea>
+          </div>
+
+          <div class="card" style="margin-bottom: 1.5rem; padding: 1rem; background: rgba(99, 102, 241, 0.05);">
+            <h4 style="margin-bottom: 1rem;">Automation Settings (Premium)</h4>
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+              <input type="checkbox" id="automationEnabled">
+              <label for="automationEnabled">Enable Automation</label>
+            </div>
+            <div style="margin-bottom: 1rem;">
+              <label style="display: block; margin-bottom: 0.5rem;">Start At (ISO/Date String)</label>
+              <input type="text" id="startAt" placeholder="e.g. 2026-02-20T18:00:00Z" style="width: 100%; padding: 0.5rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.5rem;">
+            </div>
+            <div style="display: flex; align-items: center; gap: 1rem;">
+              <input type="checkbox" id="startWhenFull">
+              <label for="startWhenFull">Start when full</label>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 1rem;">
+            <button type="submit" class="btn btn-primary" style="flex: 1;">Save Tournament</button>
+            <button type="button" class="btn btn-secondary" onclick="closeModal('tournamentModal')" style="flex: 1;">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="manageModal" class="modal">
+      <div class="modal-content" style="max-width: 800px; max-height: 90vh; overflow-y: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+          <h2>Manage Tournament</h2>
+          <button onclick="closeModal('manageModal')" style="background: none; border: none; color: var(--text-secondary); font-size: 1.5rem; cursor: pointer;">✕</button>
+        </div>
+
+        <div style="display: flex; gap: 1rem; border-bottom: 1px solid var(--border); margin-bottom: 2rem;">
+          <button class="tab-btn active" onclick="switchTab('manage-info')">Basic Info</button>
+          <button class="tab-btn" onclick="switchTab('manage-players')">Players</button>
+          <button class="tab-btn" onclick="switchTab('manage-automation')">Automation</button>
+          <button class="tab-btn" onclick="switchTab('manage-danger')">Danger Zone</button>
+        </div>
+
+        <div id="manage-info" class="tab-content active">
+          <form onsubmit="event.preventDefault(); updateStatus();">
+            <div style="margin-bottom: 1.5rem;">
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Tournament Status</label>
+              <div style="display: flex; gap: 1rem;">
+                <select id="editStatus" style="flex: 1; padding: 0.75rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+                  <option value="open">Open (Registrations)</option>
+                  <option value="started">Started (Ongoing)</option>
+                  <option value="ended">Ended (Completed)</option>
+                </select>
+                <button type="submit" class="btn btn-primary">Update</button>
+              </div>
+            </div>
+          </form>
+
+          <div style="margin-bottom: 1.5rem;">
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Name</label>
+            <input type="text" id="editName" style="width: 100%; padding: 0.75rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+          </div>
+          <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+            <div>
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Max Slots</label>
+              <input type="number" id="editMaxSlots" style="width: 100%; padding: 0.75rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+            </div>
+            <div>
+              <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Groups</label>
+              <input type="number" id="editGroups" style="width: 100%; padding: 0.75rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+            </div>
+          </div>
+        </div>
+
+        <div id="manage-players" class="tab-content">
+          <div style="margin-bottom: 1.5rem;">
+            <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Add Player (Discord ID)</label>
+            <div style="display: flex; gap: 1rem;">
+              <input type="text" id="addPlayerId" placeholder="User ID" style="flex: 1; padding: 0.75rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+              <button class="btn btn-primary" onclick="addPlayerManual()">Add</button>
+            </div>
+          </div>
+          <div id="playersList" style="max-height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: 0.75rem; padding: 1rem;">
+            <p class="text-muted">No players yet</p>
+          </div>
+        </div>
+
+        <div id="manage-automation" class="tab-content">
+          <form onsubmit="updateAutomationSettings(event)">
+            <div style="margin-bottom: 1.5rem;">
+              <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer;">
+                <input type="checkbox" id="editAutomationEnabled">
+                <span style="font-weight: 700;">Enable Automation</span>
+              </label>
+            </div>
+            <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+              <div>
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">Start At</label>
+                <input type="text" id="editStartAt" style="width: 100%; padding: 0.75rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+              </div>
+              <div>
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 700;">End At</label>
+                <input type="text" id="editEndAt" style="width: 100%; padding: 0.75rem; background: var(--dark-bg); color: white; border: 1px solid var(--border); border-radius: 0.75rem;">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">Save Automation Settings</button>
+          </form>
+        </div>
+
+        <div id="manage-danger" class="tab-content">
+          <div class="card" style="border-color: var(--danger); background: rgba(239, 68, 68, 0.05);">
+            <h4 style="color: var(--danger); margin-bottom: 1rem;">Danger Zone</h4>
+            <p style="margin-bottom: 1.5rem; font-size: 0.9rem;">Once you delete a tournament, there is no going back. Please be certain.</p>
+            <button class="btn btn-secondary" style="color: var(--danger); border-color: var(--danger);" onclick="confirmDelete()">Delete Tournament</button>
+          </div>
         </div>
       </div>
-      
-      <div id="analyticsStats" class="grid" style="margin-bottom: 3rem;">
+    </div>
+
+    <div id="webhookCreateModal" class="modal"></div>
+    <div id="webhookDetailsModal" class="modal"></div>
+
+    <div id="tournamentExportModal" class="modal">
+      <div class="modal-content">
+        <h2 style="margin-bottom: 1.5rem;">Export Tournament Data</h2>
+        <div style="margin-bottom: 2rem;">
+          <label style="display: block; margin-bottom: 1rem;">Choose Format</label>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <button class="btn btn-secondary" onclick="exportTournamentFile('csv')">CSV Spreadsheet</button>
+            <button class="btn btn-secondary" onclick="exportTournamentFile('excel')">Excel Workbook</button>
+          </div>
+        </div>
+        <button class="btn btn-secondary" style="width: 100%;" onclick="closeModal('tournamentExportModal')">Cancel</button>
+      </div>
+    </div>
         <div class="card">
           <div class="stat-label">Tournaments</div>
           <div id="stat-tournaments" class="stat-value">0</div>

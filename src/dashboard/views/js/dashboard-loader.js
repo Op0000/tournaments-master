@@ -42,6 +42,15 @@ window.addEventListener('DOMContentLoaded', async () => {
     await loadInitialSection();
     console.log('✓ Initial section loaded');
     
+    // Periodically update overview if active
+    setInterval(() => {
+      const activeSection = document.querySelector('.sidebar-item.active')?.dataset.section;
+      if (activeSection === 'overview' || activeSection === 'analytics') {
+        const initFn = window[`init${toPascalCase(activeSection)}`];
+        if (typeof initFn === 'function') initFn();
+      }
+    }, 30000);
+    
     console.log('✅ Dashboard initialized successfully');
   } catch (err) {
     console.error('❌ Dashboard initialization failed:', err);
@@ -344,6 +353,13 @@ window.navigateToSection = async function navigateToSection(sectionName) {
     // Show the section
     if (sectionElement) {
       sectionElement.classList.add('active');
+      
+      // Update heading if necessary
+      const header = document.querySelector('header h1');
+      if (header) {
+        const sectionTitle = sectionName.charAt(0).toUpperCase() + sectionName.slice(1).replace('-', ' ');
+        header.textContent = sectionName === 'overview' ? 'Control Center' : sectionTitle;
+      }
       
       // Call section-specific init function if it exists
       const initFunction = window[`init${toPascalCase(sectionName)}`];

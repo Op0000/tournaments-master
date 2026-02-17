@@ -630,6 +630,29 @@ app.get('/api/guild', requireAuth, requireGuildAccess, (req, res) => {
   });
 });
 
+app.get('/api/dashboard/overview', requireAuth, requireGuildAccess, (req, res) => {
+  const { guild: guildId } = req.query;
+  try {
+    const status = getPremiumStatus(guildId);
+    const usage = calculateRealTimeUsage(guildId);
+    
+    res.json({
+      premium: status,
+      metrics: usage,
+      analytics: {
+        avgPlayersPerTournament: usage.tournamentsCreated > 0 ? Math.round(usage.totalPlayerSlots / usage.tournamentsCreated) : 0,
+        lifecycleBreakdown: {
+          open: usage.tournamentsActive,
+          started: 0,
+          ended: usage.tournamentsCompleted
+        }
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Verification stats endpoint
 app.get('/api/verification/stats', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
@@ -2134,7 +2157,7 @@ app.use((err, req, res, next) => {
 });
 
 // Ready Notif
-export function startDashboard(client, port = 9016) {
+export function startDashboard(client, port = 5000) {
   app.set('discordClient', client);
   app.listen(port, "0.0.0.0", () => {
     console.log(`✅ Dashboard running on 0.0.0.0:${port}`);
