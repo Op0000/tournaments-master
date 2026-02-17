@@ -9,8 +9,8 @@ The dashboard exists to bypass Discord's API rate limits, allowing unlimited tou
 ## User Preferences
 
 - Preferred communication style: Simple, everyday language.
-- Dashboard Port: Must remain **5000**.
-- Workflow Configuration: The Discord Bot Dashboard workflow must use port **5000** and output type **webview**.
+- Dashboard Port: Must remain **9016**.
+- Workflow Configuration: The Discord Bot Dashboard workflow must use port **9016** and output type **webview**.
 
 ## System Architecture
 

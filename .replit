@@ -27,10 +27,10 @@ outputType = "webview"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "npm start"
-waitForPort = 5000
+waitForPort = 9016
 
 [[ports]]
-localPort = 5000
+localPort = 9016
 externalPort = 80
 
 [[ports]]
