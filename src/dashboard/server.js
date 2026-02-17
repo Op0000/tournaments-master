@@ -181,6 +181,36 @@ app.use(express.static(path.join(__dirname, 'views')));
 /* -------------------- */
 const stateMap = new Map();
 
+function getManageableGuilds(guildList = []) {
+  const ADMINISTRATOR = 0x8n;
+  const MANAGE_GUILD = 0x20n;
+
+  return (Array.isArray(guildList) ? guildList : []).filter(g => {
+    if (g.owner === true || g.owner === 'true' || g.owner === 1 || g.owner === '1') return true;
+    try {
+      const rawPerms = g.permissions_new ?? g.permissions ?? '0';
+      const perms = BigInt(rawPerms);
+      return (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
+    } catch (e) {
+      return false;
+    }
+  }).map(g => {
+    const rawPerms = g.permissions_new ?? g.permissions ?? '0';
+    let normalizedPerms = '0';
+    try {
+      normalizedPerms = BigInt(rawPerms).toString();
+    } catch {
+      normalizedPerms = '0';
+    }
+
+    return {
+      ...g,
+      permissions: normalizedPerms,
+      permissions_new: normalizedPerms
+    };
+  });
+}
+
 // Auto cleanup every 10 min
 setInterval(() => {
   const now = Date.now();
@@ -411,35 +441,9 @@ app.get('/api/auth/callback', async (req, res) => {
     // Filter guilds to only show those where user has Manage Server or Administrator permissions
     console.log('[Auth.Callback] Step 5: Filtering guilds by permissions...');
     try {
-      const ADMINISTRATOR = 0x8n;
-      const MANAGE_GUILD = 0x20n;
-
       if (guilds?.success && Array.isArray(guilds.data)) {
         console.log('[Auth.Callback] Filtering', guilds.data.length, 'guilds...');
-        req.session.guilds = (guilds.data || []).filter(g => {
-          if (g.owner === true || g.owner === 'true' || g.owner === 1 || g.owner === '1') return true;
-          try {
-            const rawPerms = g.permissions_new ?? g.permissions ?? '0';
-            const perms = BigInt(rawPerms);
-            return (perms & ADMINISTRATOR) === ADMINISTRATOR || (perms & MANAGE_GUILD) === MANAGE_GUILD;
-          } catch (e) {
-            return false;
-          }
-        }).map(g => {
-          const rawPerms = g.permissions_new ?? g.permissions ?? '0';
-          let normalizedPerms = '0';
-          try {
-            normalizedPerms = BigInt(rawPerms).toString();
-          } catch {
-            normalizedPerms = '0';
-          }
-
-          return {
-            ...g,
-            permissions: normalizedPerms,
-            permissions_new: normalizedPerms
-          };
-        });
+        req.session.guilds = getManageableGuilds(guilds.data || []);
         console.log('[Auth.Callback] Filtered down to', req.session.guilds.length, 'manageable guilds');
       } else {
         console.warn('[Auth.Callback] No guilds data to filter, setting empty array');
@@ -500,22 +504,55 @@ app.get('/api/auth/me', (req, res) => {
   }
   
   try {
-    const guilds = req.session.guilds || [];
-    console.log('[Auth.Me] ✅ Session valid, preparing response');
-    console.log('[Auth.Me] Session data:', {
-      hasSession: !!req.session,
-      hasUser: !!req.session?.user,
-      userId: req.session?.user?.id || null,
-      username: req.session?.user?.username || null,
-      hasAccessToken: !!req.session?.accessToken,
-      guildsCount: guilds.length,
-      guildNames: guilds.slice(0, 3).map(g => g.name).join(', ') + (guilds.length > 3 ? '...' : '')
-    });
-    
-    // Return both user and guilds (already filtered by Manage Guild / Admin perms during login)
-    const response = { user: req.session.user, guilds: guilds };
-    console.log('[Auth.Me] ✅ Sending response with', guilds.length, 'guilds');
-    res.json(response);
+    const finalizeResponse = (guilds) => {
+      console.log('[Auth.Me] ✅ Session valid, preparing response');
+      console.log('[Auth.Me] Session data:', {
+        hasSession: !!req.session,
+        hasUser: !!req.session?.user,
+        userId: req.session?.user?.id || null,
+        username: req.session?.user?.username || null,
+        hasAccessToken: !!req.session?.accessToken,
+        guildsCount: guilds.length,
+        guildNames: guilds.slice(0, 3).map(g => g.name).join(', ') + (guilds.length > 3 ? '...' : '')
+      });
+
+      const response = { user: req.session.user, guilds };
+      console.log('[Auth.Me] ✅ Sending response with', guilds.length, 'guilds');
+      res.json(response);
+    };
+
+    let guilds = getManageableGuilds(req.session.guilds || []);
+
+    // Recovery path: some sessions may keep accessToken/user but lose guilds array
+    if (guilds.length === 0 && req.session?.accessToken) {
+      console.log('[Auth.Me] Guilds missing in session, attempting refresh from Discord API...');
+
+      getUserGuilds(req.session.accessToken)
+        .then((guildsRes) => {
+          if (guildsRes?.success && Array.isArray(guildsRes.data)) {
+            guilds = getManageableGuilds(guildsRes.data);
+            req.session.guilds = guilds;
+
+            req.session.save((saveErr) => {
+              if (saveErr) {
+                console.error('[Auth.Me] Failed to persist refreshed guilds:', saveErr);
+              }
+              finalizeResponse(guilds);
+            });
+            return;
+          }
+
+          console.warn('[Auth.Me] Guild refresh failed; returning current session guilds');
+          finalizeResponse(guilds);
+        })
+        .catch((refreshErr) => {
+          console.error('[Auth.Me] Guild refresh error:', refreshErr);
+          finalizeResponse(guilds);
+        });
+      return;
+    }
+
+    finalizeResponse(guilds);
   } catch (e) {
     console.error('[Auth.Me] ❌ Failed to process request:', e);
     res.status(500).json({ error: 'Internal server error fetching user data', details: e.message });
