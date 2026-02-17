@@ -404,9 +404,9 @@ async function refreshAnalytics() {
     console.log('[Analytics] Overview loaded:', overview.metrics);
     
     // Update main stats from real data
-    document.getElementById('stat-tournaments').textContent = overview.metrics?.totalTournaments || 0;
-    document.getElementById('stat-players').textContent = overview.metrics?.totalPlayers || 0;
-    document.getElementById('stat-verifications').textContent = overview.metrics?.verifiedUsers || 0;
+    if (document.getElementById('stat-tournaments')) document.getElementById('stat-tournaments').textContent = overview.metrics?.totalTournaments || 0;
+    if (document.getElementById('stat-players')) document.getElementById('stat-players').textContent = overview.metrics?.totalPlayers || 0;
+    if (document.getElementById('stat-verifications')) document.getElementById('stat-verifications').textContent = overview.metrics?.verifiedUsers || 0;
     
     // Additional analytics stats if elements exist
     if (document.getElementById('stat-active-tournaments')) {
