@@ -520,4 +520,67 @@ window.switchSection = function switchSection(sectionName) {
   navigateToSection(sectionName);
 }
 
+async function initOverview() {
+  console.log('Initializing Overview section...');
+  if (!currentGuildId) return;
+  
+  try {
+    const res = await fetch(`/api/dashboard/overview?guild=${currentGuildId}`);
+    if (!res.ok) throw new Error('Failed to load overview');
+    const data = await res.json();
+    
+    // Update plan badge
+    const planName = document.getElementById('planName');
+    const planBadge = document.getElementById('planBadge');
+    if (planName && planBadge && data.premium) {
+      planName.textContent = data.premium.plan.charAt(0).toUpperCase() + data.premium.plan.slice(1) + ' Plan';
+      planBadge.style.display = 'block';
+      
+      // Update color based on plan
+      if (data.premium.plan === 'elite') planName.style.color = '#f59e0b';
+      else if (data.premium.plan === 'pro') planName.style.color = '#6366f1';
+      else planName.style.color = 'var(--primary)';
+    }
+
+    // Update stats
+    if (data.metrics) {
+      document.getElementById('stat-total-tournaments').textContent = data.metrics.tournamentsCreated || 0;
+      document.getElementById('stat-active-tournaments').textContent = data.metrics.tournamentsActive || 0;
+      document.getElementById('stat-total-players').textContent = data.metrics.totalPlayers || 0;
+    }
+    
+    // Fetch verifications separately
+    const vRes = await fetch(`/api/verification/stats?guild=${currentGuildId}`);
+    if (vRes.ok) {
+      const vData = await vRes.json();
+      document.getElementById('stat-verified-users').textContent = vData.count || 0;
+    }
+
+    // Fetch activity log
+    const aRes = await fetch(`/api/activity/log?guild=${currentGuildId}&limit=5`);
+    if (aRes.ok) {
+      const activities = await aRes.json();
+      const container = document.getElementById('recent-activity-container');
+      if (activities.length > 0) {
+        container.innerHTML = activities.map(a => `
+          <div class="activity-item">
+            <div>
+              <div style="font-weight: 600;">${escapeHtml(a.message || a.type)}</div>
+              <div class="activity-time">${new Date(a.timestamp).toLocaleString()}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+  } catch (err) {
+    console.error('Overview init failed:', err);
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
 console.log('Dashboard loader script loaded');

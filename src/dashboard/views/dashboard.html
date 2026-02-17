@@ -662,81 +662,46 @@
     <div id="alertContainer" style="position: fixed; top: 2rem; right: 2rem; z-index: 2000;"></div>
 
     <!-- SECTIONS -->
-    <section id="overview" class="section active">
-      <h2 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 2rem;">Dashboard Overview</h2>
-      
-      <div class="grid" style="margin-bottom: 3rem;">
+    <div id="sectionsContainer">
+      <section id="overview" class="section active">
+        <h2 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 2rem;">Dashboard Overview</h2>
+        
+        <div class="grid" style="margin-bottom: 3rem;">
+          <div class="card">
+            <div class="stat-label">Total Tournaments</div>
+            <div id="stat-total-tournaments" class="stat-value">0</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Active Tournaments</div>
+            <div id="stat-active-tournaments" class="stat-value">0</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Total Players</div>
+            <div id="stat-total-players" class="stat-value">0</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Verified Users</div>
+            <div id="stat-verified-users" class="stat-value">0</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 2rem;">
+          <h3 style="margin-bottom: 1.5rem; font-weight: 700;">Recent Activity</h3>
+          <div id="recent-activity-container" style="max-height: 400px; overflow-y: auto;">
+            <p class="text-muted">No recent activity</p>
+          </div>
+        </div>
+
         <div class="card">
-          <div class="stat-label">Total Tournaments</div>
-          <div id="stat-total-tournaments" class="stat-value">0</div>
+          <h3 style="margin-bottom: 1.5rem; font-weight: 700;">Quick Actions</h3>
+          <div style="display: flex; flex-wrap: wrap; gap: 1rem;">
+            <button class="btn btn-primary" onclick="switchSection('tournaments'); setTimeout(() => openCreateModal(), 300);">⚔️ Create Tournament</button>
+            <button class="btn btn-secondary" onclick="switchSection('analytics')">📊 View Analytics</button>
+            <button class="btn btn-secondary" onclick="switchSection('premium')">💎 Upgrade Plan</button>
+          </div>
         </div>
-        <div class="card">
-          <div class="stat-label">Active Tournaments</div>
-          <div id="stat-active-tournaments" class="stat-value">0</div>
-        </div>
-        <div class="card">
-          <div class="stat-label">Total Players</div>
-          <div id="stat-total-players" class="stat-value">0</div>
-        </div>
-        <div class="card">
-          <div class="stat-label">Verified Users</div>
-          <div id="stat-verified-users" class="stat-value">0</div>
-        </div>
-      </div>
-
-      <div class="card" style="margin-bottom: 2rem;">
-        <h3 style="margin-bottom: 1.5rem; font-weight: 700;">Recent Activity</h3>
-        <div id="recent-activity-container" style="max-height: 400px; overflow-y: auto;">
-          <p class="text-muted">No recent activity</p>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-bottom: 1.5rem; font-weight: 700;">Quick Actions</h3>
-        <div style="display: flex; flex-wrap: wrap; gap: 1rem;">
-          <button class="btn btn-primary" onclick="switchSection('tournaments'); setTimeout(() => openCreateModal(), 300);">⚔️ Create Tournament</button>
-          <button class="btn btn-secondary" onclick="switchSection('analytics')">📊 View Analytics</button>
-          <button class="btn btn-secondary" onclick="switchSection('premium')">💎 Upgrade Plan</button>
-        </div>
-      </div>
-    </section>
-
-    <section id="tournaments" class="section">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 0.75rem;">
-        <h2 style="font-size: 1.5rem; font-weight: 800;">Tournaments</h2>
-        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-          <button class="btn btn-primary" onclick="openCreateModal()">+ Create New</button>
-          <button class="btn btn-secondary" onclick="refreshTournaments()">Refresh</button>
-        </div>
-      </div>
-      <div id="tournamentsContainer"></div>
-    </section>
-
-    <section id="automations" class="section">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-        <h2 style="font-size: 1.5rem; font-weight: 800;">Automations & Triggers</h2>
-        <div style="display:flex; gap:0.5rem;">
-          <button class="btn btn-primary" onclick="refreshAutomations()">Refresh</button>
-        </div>
-      </div>
-
-      <div id="automationsContainer"></div>
-
-      <div style="margin-top: 1rem; color: var(--text-secondary);">Automations are a <strong>Premium</strong> feature and require appropriate plan privileges. Only server admins can manage automations.</div>
-    </section>
-
-    <section id="leaderboard" class="section">
-      <h2 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 2rem;">Global Leaderboard</h2>
-      <div id="leaderboardContainer" class="card"></div>
-    </section>
-
-    <section id="analytics" class="section">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-        <h2 style="font-size: 1.5rem; font-weight: 800;">Analytics Dashboard</h2>
-        <div style="display: flex; gap: 0.75rem;">
-          <select id="analyticsPeriod" class="btn btn-secondary" onchange="refreshAnalytics()">
-            <option value="24h">Last 24 Hours</option>
-            <option value="7d" selected>Last 7 Days</option>
+      </section>
+    </div>
             <option value="30d">Last 30 Days</option>
           </param>
           <button class="btn btn-secondary" onclick="exportAnalytics('csv')" id="csvExportBtn">Export CSV</button>

@@ -566,12 +566,25 @@ app.get('/api/debug/premium', requireAuth, requireGuildAccess, (req, res) => {
     const guild = loadGuild(guildId);
     const status = getPremiumStatus(guildId);
     
+    // Merge plan into usage data for UI ease of use
+    const usage = calculateRealTimeUsage(guildId);
+    
     res.json({
       guildId,
-      premiumData: guild.premium || null,
-      computedStatus: status,
-      planDetected: status?.plan || 'free',
-      isActive: status?.isActive || false
+      premium: {
+        ...status,
+        plan: status.plan,
+        isActive: status.isActive
+      },
+      metrics: usage,
+      analytics: {
+        avgPlayersPerTournament: usage.tournamentsCreated > 0 ? Math.round(usage.totalPlayerSlots / usage.tournamentsCreated) : 0,
+        lifecycleBreakdown: {
+          open: usage.tournamentsActive, // Simplified for overview
+          started: 0, 
+          ended: usage.tournamentsCompleted
+        }
+      }
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
