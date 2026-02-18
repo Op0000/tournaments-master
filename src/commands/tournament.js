@@ -510,57 +510,62 @@ export async function execute(interaction) {
       try {
         analyticsUtil.recordEvent(interaction.guildId, "tournament_created", { userId: interaction.user.id });
       } catch (e) {
-       
+        console.error("analytics.recordEvent failed (create command):", e);
+      }
 
       // Fire webhooks (non-blocking)
       try {
         triggerWebhooks(interaction.guildId, "tournament.created", { tournament: tournamentData }).catch(e => console.error("Webhook trigger failed (create):", e));
       } catch (e) {
         console.error("Failed to dispatch tournament.created webhook:", e);
-      } 
+      }
       
-      const activeCount = Object.values(guildData.tournaments || {}).filter(t => t.lifecycle === 'open').length;
-      const softLimitWarning = null; // Placeholder if logic was needed
+      try {
+        const activeCount = Object.values(guildData.tournaments || {}).filter(t => t.lifecycle === 'open').length;
+        const softLimitWarning = null; // Placeholder if logic was needed
+        
+        const embed = createEmbed()
+          .setTitle("✅ Tournament Created")
+          .setColor(0x57f287)
+          .addFields(
+            { name: "Tournament ID", value: `\`${id}\``, inline: true },
+            { name: "Tournament Name", value: name, inline: true },
+            { name: "Status", value: "🟢 Open", inline: true },
+            { name: "Max Players", value: maxSlots === 0 ? "Unlimited" : maxSlots.toString(), inline: true },
+            { name: "Groups", value: groups.toString(), inline: true },
+            { name: "Players", value: "0", inline: true }
+          )
+          .setTimestamp();
 
-      const embed = createEmbed()
-        .setTitle("✅ Tournament Created")
-        .setColor(0x57f287)
-        .addFields(
-          { name: "Tournament ID", value: `\`${id}\``, inline: true },
-          { name: "Tournament Name", value: name, inline: true },
-          { name: "Status", value: "🟢 Open", inline: true },
-          { name: "Max Players", value: maxSlots === 0 ? "Unlimited" : maxSlots.toString(), inline: true },
-          { name: "Groups", value: groups.toString(), inline: true },
-          { name: "Players", value: "0", inline: true }
-        )
-        .setTimestamp();
+        if (tournamentData.channelId) {
+          embed.addFields({
+            name: "🔒 Private Channel",
+            value: `<#${tournamentData.channelId}> created automatically`
+          });
+        }
 
-      if (tournamentData.channelId) {
-        embed.addFields({
-          name: "🔒 Private Channel",
-          value: `<#${tournamentData.channelId}> created automatically`
+        if (description) {
+          embed.setDescription(description);
+        }
+
+        if (softLimitWarning) {
+          embed.addFields({
+            name: "⚠️ Soft Limit Warning",
+            value: softLimitWarning
+          });
+        }
+
+        // Log premium event
+        logPremiumEvent(interaction.guildId, "tournament_created", { 
+          id, 
+          maxSlots, 
+          activeCount: activeCount
         });
+
+        await interaction.editReply({ embeds: [embed] });
+      } catch (e) {
+        console.error("tournament.create.finalization failed:", e);
       }
-
-      if (description) {
-        embed.setDescription(description);
-      }
-
-      if (softLimitWarning) {
-        embed.addFields({
-          name: "⚠️ Soft Limit Warning",
-          value: softLimitWarning
-        });
-      }
-
-      // Log premium event
-      logPremiumEvent(interaction.guildId, "tournament_created", { 
-        id, 
-        maxSlots, 
-        activeCount: activeCount + 1 
-      });
-
-      return interaction.editReply({ embeds: [embed] });
     }
 
     /* ---------- LIST ---------- */
