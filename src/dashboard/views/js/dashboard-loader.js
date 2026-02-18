@@ -276,17 +276,29 @@ window.switchGuild = async function switchGuild() {
     return;
   }
   
+  console.log('[SwitchGuild] Switching to:', guildId);
   currentGuildId = guildId;
   sessionStorage.setItem('currentGuildId', guildId);
   updateGuildHeader();
   
   // Reload current section with new guild
-  const activeSection = document.querySelector('.sidebar-item.active')?.dataset.section || 'tournaments';
+  const activeSection = document.querySelector('.sidebar-item.active')?.dataset.section || 'overview';
   
   // Update URL to include guild ID
   const url = new URL(window.location.href);
   url.searchParams.set('guild', guildId);
   window.history.replaceState({}, '', url.toString());
+  
+  // Re-fetch guild info to ensure it's loaded in memory if it was a new sync
+  try {
+    const res = await fetch(`/api/guild?guild=${guildId}`);
+    if (!res.ok) throw new Error('Failed to load guild info');
+    const data = await res.json();
+    console.log('[SwitchGuild] Guild info verified:', data.guildName);
+  } catch (err) {
+    console.error('[SwitchGuild] Sync warning:', err);
+    // Don't block navigation, but log it
+  }
   
   await navigateToSection(activeSection);
 }
