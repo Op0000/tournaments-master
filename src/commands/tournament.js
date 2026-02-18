@@ -517,8 +517,10 @@ export async function execute(interaction) {
         triggerWebhooks(interaction.guildId, "tournament.created", { tournament: tournamentData }).catch(e => console.error("Webhook trigger failed (create):", e));
       } catch (e) {
         console.error("Failed to dispatch tournament.created webhook:", e);
-      } console.error("analytics.recordEvent failed (create command):", e);
-      }
+      } 
+      
+      const activeCount = Object.values(guildData.tournaments || {}).filter(t => t.lifecycle === 'open').length;
+      const softLimitWarning = null; // Placeholder if logic was needed
 
       const embed = createEmbed()
         .setTitle("✅ Tournament Created")

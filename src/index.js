@@ -49,17 +49,17 @@ client.on("interactionCreate", async (i) => {
       await handleModals(i);
     }
   } catch (e) {
+    // If interaction was already replied/deferred, we can't reply again normally
+    if (i.replied || i.deferred) {
+      console.error("Interaction error (already acknowledged):", e);
+      return;
+    }
     console.error("Interaction error:", e);
     Sentry.captureException(e);
     try {
-      if (!i.replied && !i.deferred) {
-        await i.reply({ content: "❌ Interaction failed.", flags: 1 << 6 });
-      } else if (i.deferred && !i.replied) {
-        await i.editReply({ content: "❌ Interaction failed." });
-      }
+      await i.reply({ content: "❌ An error occurred.", flags: 1 << 6 });
     } catch (replyErr) {
       console.error("Failed to reply to interaction:", replyErr);
-      Sentry.captureException(replyErr);
     }
   }
 });
