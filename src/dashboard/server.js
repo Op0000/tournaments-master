@@ -266,6 +266,10 @@ app.get('/pricing', (_, res) => {
   res.sendFile(path.join(__dirname, 'views', 'pricing.html'));
 });
 
+app.get('/pay', (_, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'pay.html'));
+});
+
 app.get('/api/changelog', async (_, res) => {
   try {
     const GITHUB_REPO = "vgteam416/tournaments-bot"; 

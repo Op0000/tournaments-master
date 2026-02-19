@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tournaments Master - Payment</title>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 14px;
+      padding: 22px;
+      box-sizing: border-box;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.35rem;
+    }
+
+    p {
+      margin: 0 0 10px;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+
+    .meta {
+      margin: 14px 0;
+      padding: 10px;
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+
+    .details {
+      margin: 14px 0;
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .details-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-bottom: 1px solid #1e293b;
+      font-size: 0.92rem;
+    }
+
+    .details-row:last-child {
+      border-bottom: 0;
+    }
+
+    .label {
+      color: #94a3b8;
+    }
+
+    .value {
+      text-align: right;
+      word-break: break-word;
+    }
+
+    .button {
+      appearance: none;
+      border: 0;
+      background: #2563eb;
+      color: #fff;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .button:hover {
+      background: #1d4ed8;
+    }
+
+    .qr-wrap {
+      margin-top: 16px;
+      display: none;
+      text-align: center;
+    }
+
+    .qr-wrap img {
+      width: 256px;
+      height: 256px;
+      max-width: 100%;
+      border-radius: 10px;
+      border: 1px solid #1f2937;
+      background: #fff;
+    }
+
+    .small {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: #94a3b8;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Complete Payment</h1>
+    <p>Click the button below to view the QR code and finish payment.</p>
+    <div class="meta" id="meta">Receipt generated successfully.</div>
+    <section class="details" aria-label="Payment details">
+      <div class="details-row"><span class="label">Receipt</span><span class="value" id="receiptVal">-</span></div>
+      <div class="details-row"><span class="label">Amount</span><span class="value" id="amountVal">₹0.00</span></div>
+      <div class="details-row"><span class="label">Mode</span><span class="value" id="modeVal">UPI</span></div>
+      <div class="details-row"><span class="label">Time</span><span class="value" id="timeVal">-</span></div>
+      <div class="details-row"><span class="label">Who is buying</span><span class="value" id="buyerVal">-</span></div>
+      <div class="details-row"><span class="label">Recipient</span><span class="value">Raghav Chaudhary</span></div>
+    </section>
+    <button class="button" id="showQrBtn" type="button">View QR</button>
+
+    <section class="qr-wrap" id="qrWrap">
+      <img id="qrImage" alt="Payment QR Code" />
+      <div class="small" id="upiText"></div>
+    </section>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const amountRaw = params.get('amount');
+    const modeRaw = params.get('mode') || 'UPI';
+    const receiptRaw = params.get('receipt');
+    const timeRaw = params.get('time');
+    const buyerRaw = params.get('buyer');
+    const buyerIdRaw = params.get('buyerId');
+
+    const amountNum = Number(amountRaw);
+    const amount = Number.isFinite(amountNum) && amountNum > 0 ? amountNum : 99;
+    const mode = modeRaw.toUpperCase() === 'UPI' ? 'UPI' : 'UPI';
+    const receipt = receiptRaw || `TM-${Date.now()}`;
+    const parsedTime = timeRaw ? new Date(timeRaw) : new Date();
+    const displayTime = Number.isNaN(parsedTime.getTime()) ? new Date().toLocaleString() : parsedTime.toLocaleString();
+    const buyerDisplay = buyerRaw ? `${buyerRaw}${buyerIdRaw ? ` (${buyerIdRaw})` : ''}` : 'Unknown Buyer';
+
+    const upiUrl = `upi://pay?pa=ch-raghav@fam&pn=RaghavChaudhary&am=${amount.toFixed(2)}`;
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(upiUrl)}`;
+
+    document.getElementById('meta').textContent = 'Review the payment receipt details below before opening QR.';
+    document.getElementById('receiptVal').textContent = receipt;
+    document.getElementById('amountVal').textContent = `₹${amount.toFixed(2)}`;
+    document.getElementById('modeVal').textContent = mode;
+    document.getElementById('timeVal').textContent = displayTime;
+    document.getElementById('buyerVal').textContent = buyerDisplay;
+    document.getElementById('upiText').textContent = upiUrl;
+
+    const btn = document.getElementById('showQrBtn');
+    const wrap = document.getElementById('qrWrap');
+    const img = document.getElementById('qrImage');
+
+    btn.addEventListener('click', () => {
+      img.src = qrUrl;
+      wrap.style.display = 'block';
+      btn.disabled = true;
+      btn.textContent = 'QR Displayed';
+    });
+  </script>
+</body>
+</html>

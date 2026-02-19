@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits } from "discord.js";
+import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
 
 export const ownerOnly = true;
 
@@ -31,25 +31,55 @@ export async function execute(interaction) {
 
   const amount = interaction.options.getNumber("amount");
   const mode = interaction.options.getString("mode");
+  const receiptId = `TM-${Date.now()}-${interaction.user.id.slice(-4)}`;
+  const createdAtIso = new Date().toISOString();
+  const buyerName = interaction.user.tag || interaction.user.username;
 
-  // Construct the UPI URL and QR API URL
-  // The user provided: https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=upi://pay?pa=ch-raghav@fam&pn=RaghavChaudhary&am=99.0
-  // Requested size: 256x256
-  const upiUrl = `upi://pay?pa=ch-raghav@fam&pn=RaghavChaudhary&am=${amount.toFixed(2)}`;
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(upiUrl)}`;
+  const defaultBaseUrl = (process.env.VERIFICATION_URL || "http://bot.vgtournaments.games:9016").replace(/\/$/, "");
+  const rawPaymentUrl = process.env.PAYMENT_REDIRECT_URL || `${defaultBaseUrl}/pay`;
+
+  let paymentUrl;
+  try {
+    const parsed = new URL(rawPaymentUrl);
+    if (!["http:", "https:"].includes(parsed.protocol)) {
+      throw new Error("Invalid payment URL protocol");
+    }
+    parsed.searchParams.set("source", "discord");
+    parsed.searchParams.set("amount", amount.toFixed(2));
+    parsed.searchParams.set("mode", mode);
+    parsed.searchParams.set("receipt", receiptId);
+    parsed.searchParams.set("time", createdAtIso);
+    parsed.searchParams.set("buyer", buyerName);
+    parsed.searchParams.set("buyerId", interaction.user.id);
+    paymentUrl = parsed.toString();
+  } catch (error) {
+    return interaction.reply({
+      content: "❌ Payment link is not configured correctly. Please set a valid PAYMENT_REDIRECT_URL.",
+      ephemeral: true
+    });
+  }
 
   const embed = new EmbedBuilder()
     .setTitle("💳 Premium Payment")
-    .setDescription(`Scan the QR code below to pay via **${mode}**.`)
+    .setDescription(`Click **Pay** to continue on our website and complete payment via **${mode}**.\n\n⚠️ You will be leaving discord to complete your payment.`)
     .addFields(
       { name: "Amount", value: `₹${amount.toFixed(2)}`, inline: true },
       { name: "Mode", value: mode, inline: true },
+      { name: "Receipt", value: receiptId, inline: true },
+      { name: "Time", value: `<t:${Math.floor(new Date(createdAtIso).getTime() / 1000)}:F>`, inline: false },
+      { name: "Who is buying", value: `${buyerName} (${interaction.user.id})`, inline: false },
       { name: "Recipient", value: "Raghav Chaudhary", inline: false }
     )
-    .setImage(qrUrl)
     .setColor(0x00ff00)
-    .setFooter({ text: "Please send a screenshot of the payment for verification." })
+    .setFooter({ text: "After payment, share your confirmation with the support team." })
     .setTimestamp();
 
-  await interaction.reply({ embeds: [embed] });
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setLabel("Pay")
+      .setStyle(ButtonStyle.Link)
+      .setURL(paymentUrl)
+  );
+
+  await interaction.reply({ embeds: [embed], components: [row] });
 }
