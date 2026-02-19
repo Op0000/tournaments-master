@@ -452,9 +452,9 @@ export async function autocomplete(interaction) {
   if (focusedOption.name === "webhook_id") {
     const webhooks = getWebhooks(guildId);
     const choices = webhooks.map(wh => ({
-      name: `${wh.enabled ? "🟢" : "🔴"} ${wh.id.substring(0, 30)}... (${wh.events.join(", ")})`,
+      name: `${wh.enabled ? "🟢" : "🔴"} ${wh.id} (${wh.events.join(", ")})`,
       value: wh.id
-    }));
+    })).filter(choice => choice.name.toLowerCase().includes(focusedOption.value.toLowerCase()));
 
     return interaction.respond(choices.slice(0, 25));
   }

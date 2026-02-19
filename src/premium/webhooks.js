@@ -226,7 +226,8 @@ async function sendWebhookWithRetry(guildId, webhook, payload, attempt = 1) {
     const response = await fetch(webhook.url, {
       method: "POST",
       headers,
-      body
+      body,
+      redirect: 'follow'
     });
 
     if (!response.ok) {
@@ -342,7 +343,7 @@ export async function testWebhook(guildId, webhookId) {
     }
   };
 
-  return sendWebhookWithRetry(webhook, testPayload);
+  return sendWebhookWithRetry(guildId, webhook, testPayload);
 }
 
 /**
