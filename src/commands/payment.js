@@ -1,5 +1,7 @@
 import { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits } from "discord.js";
 
+export const ownerOnly = true;
+
 export const data = new SlashCommandBuilder()
   .setName("payment")
   .setDescription("Generate a payment QR code (Owner only)")
