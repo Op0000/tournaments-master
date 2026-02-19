@@ -6,6 +6,11 @@ export const data = new SlashCommandBuilder()
   .setName("payment")
   .setDescription("Generate a payment QR code (Owner only)")
   .addStringOption(option =>
+    option.setName("buyer")
+      .setDescription("Who is buying")
+      .setRequired(true)
+  )
+  .addStringOption(option =>
     option.setName("mode")
       .setDescription("Payment mode")
       .setRequired(true)
@@ -31,9 +36,10 @@ export async function execute(interaction) {
 
   const amount = interaction.options.getNumber("amount");
   const mode = interaction.options.getString("mode");
+  const buyer = interaction.options.getString("buyer");
   const receiptId = `TM-${Date.now()}-${interaction.user.id.slice(-4)}`;
   const createdAtIso = new Date().toISOString();
-  const buyerName = interaction.user.tag || interaction.user.username;
+  const buyerName = buyer || interaction.user.tag || interaction.user.username;
 
   const defaultBaseUrl = (process.env.VERIFICATION_URL || "http://bot.vgtournaments.games:9016").replace(/\/$/, "");
   const rawPaymentUrl = process.env.PAYMENT_REDIRECT_URL || `${defaultBaseUrl}/pay`;
