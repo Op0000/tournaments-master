@@ -200,18 +200,43 @@ export async function triggerWebhooks(guildId, eventName, payload) {
  * @returns {Promise}
  */
 async function sendWebhookWithRetry(guildId, webhook, payload, attempt = 1) {
+  // Check if this is a Discord webhook and use proper formatting if so
+  const isDiscord = webhook.url.includes("discord.com/api/webhooks");
+  
   // Enforce rate-limiting per webhook (best-effort)
   if (!checkRateLimit(webhook)) {
     const msg = `Rate limit exceeded for webhook ${webhook.id}`;
     console.warn(msg);
     logWebhookEvent(guildId, webhook.id, "failed", { reason: "rate_limited", attempt, payloadPreview: payload && payload.event });
-    // Do not retry here - drop or schedule; we choose to drop this event to not block the system
     return { success: false, error: "rate_limited" };
   }
 
   try {
-    const body = JSON.stringify(payload);
+    let body;
     const timestamp = new Date().toISOString();
+
+    if (isDiscord) {
+      // Discord-specific formatting
+      const eventName = payload.event || "event";
+      const statusEmoji = payload.event === "test" ? "🧪" : "🔔";
+      
+      body = JSON.stringify({
+        embeds: [{
+          title: `${statusEmoji} Webhook Event: ${eventName}`,
+          color: payload.event === "test" ? 0x5865f2 : 0x3b82f6,
+          fields: [
+            { name: "Event Type", value: `\`${eventName}\``, inline: true },
+            { name: "Guild ID", value: `\`${guildId}\``, inline: true },
+            { name: "Timestamp", value: timestamp, inline: false }
+          ],
+          description: payload.data?.message || "Tournament system update.",
+          footer: { text: "Tournaments Master Webhook System" }
+        }]
+      });
+    } else {
+      body = JSON.stringify(payload);
+    }
+
     const signature = crypto.createHmac("sha256", webhook.secret || "").update(timestamp + "." + body).digest("hex");
 
     const headers = {
