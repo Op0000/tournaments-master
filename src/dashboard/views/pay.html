@@ -145,7 +145,6 @@
       <div class="details-row"><span class="label">Mode</span><span class="value" id="modeVal">UPI</span></div>
       <div class="details-row"><span class="label">Time</span><span class="value" id="timeVal">-</span></div>
       <div class="details-row"><span class="label">Who is buying?</span><span class="value" id="buyerVal">-</span></div>
-      <div class="details-row"><span class="label">Buyer ID</span><span class="value" id="buyerIdVal">-</span></div>
       <div class="details-row"><span class="label">Recipient</span><span class="value">Raghav Chaudhary</span></div>
     </section>
     <div class="actions">
@@ -168,7 +167,6 @@
     const receiptRaw = params.get('receipt');
     const timeRaw = params.get('time');
     const buyerRaw = params.get('buyer');
-    const buyerIdRaw = params.get('buyerId');
 
     const amountNum = Number(amountRaw);
     const amount = Number.isFinite(amountNum) && amountNum > 0 ? amountNum : 99;
@@ -177,7 +175,6 @@
     const parsedTime = timeRaw ? new Date(timeRaw) : new Date();
     const displayTime = Number.isNaN(parsedTime.getTime()) ? new Date().toLocaleString() : parsedTime.toLocaleString();
     const buyerDisplay = buyerRaw || 'Unknown Buyer';
-    const buyerIdDisplay = buyerIdRaw || 'N/A';
 
     const upiUrl = `upi://pay?pa=ch-raghav@fam&pn=RaghavChaudhary&am=${amount.toFixed(2)}`;
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(upiUrl)}`;
@@ -188,7 +185,6 @@
     document.getElementById('modeVal').textContent = mode;
     document.getElementById('timeVal').textContent = displayTime;
     document.getElementById('buyerVal').textContent = buyerDisplay;
-    document.getElementById('buyerIdVal').textContent = buyerIdDisplay;
     document.getElementById('upiText').textContent = upiUrl;
 
     const btn = document.getElementById('showQrBtn');
@@ -203,7 +199,6 @@
       `Mode: ${mode}`,
       `Time: ${displayTime}`,
       `Who is buying?: ${buyerDisplay}`,
-      `Buyer ID: ${buyerIdDisplay}`,
       'Recipient: Raghav Chaudhary'
     ].join('\n');
 
@@ -256,12 +251,6 @@
       doc.setFontSize(11);
       doc.text('Official Payment Receipt', left + 56, 80);
 
-      doc.setFillColor(15, 118, 110);
-      doc.roundedRect(left + width - 130, 50, 110, 28, 8, 8, 'F');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.text('STATUS: PENDING', left + width - 120, 68);
-
       doc.setTextColor(17, 24, 39);
       doc.setDrawColor(203, 213, 225);
       doc.setFillColor(248, 250, 252);
@@ -278,7 +267,7 @@
       doc.text('Recipient: Raghav Chaudhary', left + 270, 176);
       doc.text('Source: Discord Payment Link', left + 270, 194);
 
-      function drawCopyCard(title, yStart, includeBuyerId) {
+      function drawCopyCard(title, yStart) {
         doc.setDrawColor(203, 213, 225);
         doc.setFillColor(255, 255, 255);
         doc.roundedRect(left, yStart, width, 168, 8, 8, 'FD');
@@ -298,10 +287,6 @@
           ['Recipient', 'Raghav Chaudhary']
         ];
 
-        if (includeBuyerId) {
-          rows.splice(1, 0, ['Buyer ID', buyerIdDisplay]);
-        }
-
         let rowY = yStart + 48;
         for (const [label, value] of rows) {
           doc.setFont('helvetica', 'bold');
@@ -319,8 +304,8 @@
         }
       }
 
-      drawCopyCard('Buyer Copy', 228, false);
-      drawCopyCard('Merchant Copy', 412, true);
+      drawCopyCard('Buyer Copy', 228);
+      drawCopyCard('Merchant Copy', 412);
 
       doc.setDrawColor(203, 213, 225);
       doc.setFillColor(255, 255, 255);

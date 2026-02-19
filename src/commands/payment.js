@@ -56,7 +56,6 @@ export async function execute(interaction) {
     parsed.searchParams.set("receipt", receiptId);
     parsed.searchParams.set("time", createdAtIso);
     parsed.searchParams.set("buyer", buyerName);
-    parsed.searchParams.set("buyerId", interaction.user.id);
     paymentUrl = parsed.toString();
   } catch (error) {
     return interaction.reply({
@@ -73,7 +72,7 @@ export async function execute(interaction) {
       { name: "Mode", value: mode, inline: true },
       { name: "Receipt", value: receiptId, inline: true },
       { name: "Time", value: `<t:${Math.floor(new Date(createdAtIso).getTime() / 1000)}:F>`, inline: false },
-      { name: "Who is buying", value: `${buyerName} (${interaction.user.id})`, inline: false },
+      { name: "Who is buying?", value: buyerName, inline: false },
       { name: "Recipient", value: "Raghav Chaudhary", inline: false }
     )
     .setColor(0x00ff00)
