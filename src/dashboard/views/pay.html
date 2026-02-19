@@ -97,6 +97,20 @@
       background: #1d4ed8;
     }
 
+    .button.secondary {
+      background: #334155;
+    }
+
+    .button.secondary:hover {
+      background: #1e293b;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
     .qr-wrap {
       margin-top: 16px;
       display: none;
@@ -133,7 +147,11 @@
       <div class="details-row"><span class="label">Who is buying</span><span class="value" id="buyerVal">-</span></div>
       <div class="details-row"><span class="label">Recipient</span><span class="value">Raghav Chaudhary</span></div>
     </section>
-    <button class="button" id="showQrBtn" type="button">View QR</button>
+    <div class="actions">
+      <button class="button" id="showQrBtn" type="button">View QR</button>
+      <button class="button secondary" id="copyReceiptBtn" type="button">Copy Receipt</button>
+      <button class="button secondary" id="downloadReceiptBtn" type="button">Download Receipt PDF</button>
+    </div>
 
     <section class="qr-wrap" id="qrWrap">
       <img id="qrImage" alt="Payment QR Code" />
@@ -141,6 +159,7 @@
     </section>
   </main>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script>
     const params = new URLSearchParams(window.location.search);
     const amountRaw = params.get('amount');
@@ -170,14 +189,97 @@
     document.getElementById('upiText').textContent = upiUrl;
 
     const btn = document.getElementById('showQrBtn');
+    const copyBtn = document.getElementById('copyReceiptBtn');
+    const downloadBtn = document.getElementById('downloadReceiptBtn');
     const wrap = document.getElementById('qrWrap');
     const img = document.getElementById('qrImage');
+
+    const receiptSummary = [
+      `Receipt: ${receipt}`,
+      `Amount: ₹${amount.toFixed(2)}`,
+      `Mode: ${mode}`,
+      `Time: ${displayTime}`,
+      `Buyer: ${buyerDisplay}`,
+      'Recipient: Raghav Chaudhary'
+    ].join('\n');
+
+    async function copyReceiptToClipboard() {
+      try {
+        await navigator.clipboard.writeText(receiptSummary);
+        copyBtn.textContent = 'Receipt Copied';
+        setTimeout(() => {
+          copyBtn.textContent = 'Copy Receipt';
+        }, 1800);
+      } catch {
+        copyBtn.textContent = 'Copy Failed';
+        setTimeout(() => {
+          copyBtn.textContent = 'Copy Receipt';
+        }, 1800);
+      }
+    }
+
+    function buildReceiptPdf({ autoDownload = false } = {}) {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        if (!autoDownload) {
+          alert('PDF generator unavailable in this browser right now.');
+        }
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(18);
+      doc.text('Tournaments Master - Payment Receipt', 40, 50);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.text(`Receipt ID: ${receipt}`, 40, 80);
+      doc.text(`Generated: ${displayTime}`, 40, 98);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.text('Buyer Copy', 40, 132);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.text(`Buyer: ${buyerDisplay}`, 40, 154);
+      doc.text(`Amount: ₹${amount.toFixed(2)}`, 40, 172);
+      doc.text(`Mode: ${mode}`, 40, 190);
+      doc.text('Recipient: Raghav Chaudhary', 40, 208);
+
+      doc.setDrawColor(180, 180, 180);
+      doc.line(40, 232, 555, 232);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.text('Merchant Copy', 40, 262);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.text(`Buyer: ${buyerDisplay}`, 40, 284);
+      doc.text(`Buyer ID: ${buyerIdRaw || 'N/A'}`, 40, 302);
+      doc.text(`Amount: ₹${amount.toFixed(2)}`, 40, 320);
+      doc.text(`Mode: ${mode}`, 40, 338);
+      doc.text('Recipient: Raghav Chaudhary', 40, 356);
+
+      doc.setFontSize(10);
+      doc.text('This is a system-generated receipt for payment verification purposes.', 40, 392);
+
+      const filename = `receipt-${receipt}.pdf`;
+      doc.save(filename);
+    }
+
+    copyBtn.addEventListener('click', copyReceiptToClipboard);
+    downloadBtn.addEventListener('click', () => buildReceiptPdf({ autoDownload: false }));
 
     btn.addEventListener('click', () => {
       img.src = qrUrl;
       wrap.style.display = 'block';
       btn.disabled = true;
       btn.textContent = 'QR Displayed';
+      buildReceiptPdf({ autoDownload: true });
     });
   </script>
 </body>
