@@ -47,6 +47,16 @@ export const data = new SlashCommandBuilder()
         { name: "Pro - ₹199/mo (15 tournaments, 250 players)", value: "pro" },
         { name: "Elite - ₹299/mo (Unlimited)", value: "elite" }
       )
+  )
+  .addStringOption(opt =>
+    opt
+      .setName("duration")
+      .setDescription("Premium duration for this key")
+      .setRequired(true)
+      .addChoices(
+        { name: "7 days", value: "7" },
+        { name: "30 days", value: "30" }
+      )
   );
 
 export async function execute(interaction) {
@@ -61,9 +71,10 @@ export async function execute(interaction) {
 
     const targetUser = interaction.options.getUser("user");
     const plan = interaction.options.getString("plan");
+    const durationDays = Number(interaction.options.getString("duration")) === 7 ? 7 : 30;
 
     // Generate the key
-    const keyData = generateKey(targetUser.id, plan, interaction.user.id);
+    const keyData = generateKey(targetUser.id, plan, interaction.user.id, durationDays);
 
     // Create confirmation embed for owner
     const confirmEmbed = new EmbedBuilder()
@@ -73,6 +84,7 @@ export async function execute(interaction) {
       .addFields(
         { name: "User", value: `${targetUser.tag} (${targetUser.id})` },
         { name: "Plan", value: plan.charAt(0).toUpperCase() + plan.slice(1) },
+        { name: "Duration", value: `${durationDays} days` },
         { name: "Key Code", value: `\`${keyData.code}\`` },
         { name: "Expires At", value: `<t:${Math.floor(new Date(keyData.expiresAt).getTime() / 1000)}:F>` },
         { name: "Status", value: "✅ Sent to user via DM" }
@@ -101,7 +113,7 @@ export async function execute(interaction) {
           },
           { 
             name: "Expires In", 
-            value: "30 days", 
+            value: `${durationDays} days`, 
             inline: true 
           },
           {

@@ -95,6 +95,7 @@ async function handleList(interaction) {
   keys.forEach((key, index) => {
     const isUsed = key.usedAt !== null;
     const isExpired = new Date(key.expiresAt) < new Date();
+    const durationDays = key.durationDays === 7 ? 7 : 30;
     
     if (isUsed) usedCount++;
     else if (isExpired) expiredCount++;
@@ -103,6 +104,7 @@ async function handleList(interaction) {
     const status = isUsed ? "✅ Used" : isExpired ? "❌ Expired" : "⏳ Pending";
     const value = 
       `Plan: **${key.plan}**\n` +
+      `Duration: **${durationDays} days**\n` +
       `Status: ${status}\n` +
       `Created: <t:${Math.floor(new Date(key.createdAt).getTime() / 1000)}:R>\n` +
       `Expires: <t:${Math.floor(new Date(key.expiresAt).getTime() / 1000)}:R>` +
@@ -148,10 +150,12 @@ async function handleUserKeys(interaction) {
   keys.forEach((key, index) => {
     const isUsed = key.usedAt !== null;
     const isExpired = new Date(key.expiresAt) < new Date();
+    const durationDays = key.durationDays === 7 ? 7 : 30;
     
     const status = isUsed ? "✅ Used" : isExpired ? "❌ Expired" : "⏳ Pending";
     const value = 
       `Plan: **${key.plan}**\n` +
+      `Duration: **${durationDays} days**\n` +
       `Status: ${status}\n` +
       `Created: <t:${Math.floor(new Date(key.createdAt).getTime() / 1000)}:R>` +
       (isUsed ? `\nUsed in Guild ID: ${key.usedInGuild}` : "");

@@ -73,9 +73,11 @@ export async function execute(interaction) {
     }
 
     // Key is valid - activate premium in the guild
+    const durationDays = Number(result.durationDays) === 7 ? 7 : 30;
     setPremiumPlan(guildId, result.key, {
       since: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() // 30 days
+      expiresAt: new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString(),
+      billingCycle: durationDays === 7 ? "weekly" : "monthly"
     });
 
     // Get updated premium status
@@ -88,7 +90,7 @@ export async function execute(interaction) {
       .setDescription(`Your server now has **${result.key.charAt(0).toUpperCase() + result.key.slice(1)}** premium access!`)
       .addFields(
         { name: "Plan", value: result.key.charAt(0).toUpperCase() + result.key.slice(1), inline: true },
-        { name: "Duration", value: "30 days", inline: true },
+        { name: "Duration", value: `${durationDays} days`, inline: true },
         { name: "Expires", value: `<t:${Math.floor(new Date(status.expiresAt).getTime() / 1000)}:R>`, inline: true },
         {
           name: "Plan Limits",

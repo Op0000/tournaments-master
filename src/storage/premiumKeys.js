@@ -47,21 +47,24 @@ export function saveKeys(keys) {
  * @param {string} userId - Discord user ID who will own this key
  * @param {string} plan - Premium plan (starter, pro, elite)
  * @param {string} generatedBy - Discord user ID of the owner who generated it
+ * @param {number} durationDays - Key premium duration in days (7 or 30)
  * @returns {object} Key data with code
  */
-export function generateKey(userId, plan, generatedBy) {
+export function generateKey(userId, plan, generatedBy, durationDays = 30) {
   const keys = loadKeys();
   const keyCode = crypto.randomBytes(16).toString("hex").toUpperCase();
+  const normalizedDurationDays = durationDays === 7 ? 7 : 30;
   
   const keyData = {
     code: keyCode,
     userId,
     plan,
+    durationDays: normalizedDurationDays,
     generatedBy,
     createdAt: new Date().toISOString(),
     usedAt: null,
     usedInGuild: null,
-    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() // 30 days
+    expiresAt: new Date(Date.now() + normalizedDurationDays * 24 * 60 * 60 * 1000).toISOString()
   };
 
   keys[keyCode] = keyData;
@@ -130,12 +133,15 @@ export function redeemKey(keyCode, guildId, userId) {
   key.usedAt = new Date().toISOString();
   key.usedInGuild = guildId;
 
+  const durationDays = key.durationDays === 7 ? 7 : 30;
+
   keys[keyCode.toUpperCase()] = key;
   saveKeys(keys);
 
   return { 
     success: true, 
     key: key.plan,
+    durationDays,
     message: `Successfully activated ${key.plan} plan!`
   };
 }
