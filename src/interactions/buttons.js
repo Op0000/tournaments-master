@@ -15,86 +15,68 @@ import {
 import { markUserVerified, isUserVerified } from "../storage/verifiedUsers.js";
 import analyticsUtil from "../utils/analytics.js";
 import { triggerWebhooks } from "../premium/webhooks.js";
+import {
+  COMMAND_CATEGORIES,
+  canViewOwnerCommands,
+  getCategoryCommandsForUser,
+  getVisibleCategoryKeys,
+  getPremiumBadge,
+  formatCommandsForHelp,
+} from "../commands/help.js";
 
-const COMMAND_CATEGORIES = {
-  tournament: {
-    name: "🏆 Tournament",
-    description: "Manage competitive tournaments",
-    commands: [
-      { name: "/tournament create", desc: "Create a new tournament (auto-creates private channel)" },
-      { name: "/tournament list", desc: "List all tournaments" },
-      { name: "/tournament view", desc: "View tournament details" },
-      { name: "/tournament join", desc: "Join a tournament (auto-grants channel access)" },
-      { name: "/tournament leave", desc: "Leave a tournament" },
-      { name: "/tournament manage", desc: "Admin: Manage tournament" },
-      { name: "/tournament announce", desc: "Admin: Announce tournament" },
-      { name: "/tournament rules", desc: "View or set tournament rules" },
-    ],
-  },
-  points: {
-    name: "💎 Points & Rewards",
-    description: "Manage player points and leaderboards",
-    commands: [
-      { name: "/points add", desc: "Admin: Award points" },
-      { name: "/points remove", desc: "Admin: Deduct points" },
-      { name: "/points set", desc: "Admin: Set exact points" },
-      { name: "/points view", desc: "Check points" },
-      { name: "/points reset", desc: "Admin: Reset all points" },
-      { name: "/leaderboard", desc: "View top players" },
-    ],
-  },
-  moderation: {
-    name: "⚔️ Moderation",
-    description: "Server moderation tools",
-    commands: [
-      { name: "/mod warn", desc: "Warn a member" },
-      { name: "/mod kick", desc: "Remove member" },
-      { name: "/mod ban", desc: "Ban a user" },
-      { name: "/mod unban", desc: "Unban a user" },
-      { name: "/mod mute", desc: "Mute a member" },
-      { name: "/mod unmute", desc: "Unmute a member" },
-    ],
-  },
-  verification: {
-    name: "✅ Verification",
-    description: "Server verification system",
-    commands: [
-      { name: "/verify setup", desc: "Admin: Set up verification" },
-      { name: "/verify status", desc: "View verification status" },
-      { name: "/verify verified", desc: "List verified members" },
-    ],
-  },
-  admin: {
-    name: "⚙️ Admin",
-    description: "Server administration",
-    commands: [
-      { name: "/admin prefix", desc: "Set custom prefix" },
-      { name: "/admin settings", desc: "View settings" },
-      { name: "/admin backup", desc: "Backup data" },
-      { name: "/admin reset", desc: "Reset data" },
-      { name: "/admin stats", desc: "View statistics" },
-    ],
-  },
-  info: {
-    name: "ℹ️ Information",
-    description: "Get information about server and users",
-    commands: [
-      { name: "/info server", desc: "Server information" },
-      { name: "/info user", desc: "User information" },
-      { name: "/info bot", desc: "Bot status" },
-    ],
-  },
-  utility: {
-    name: "🔧 Utility",
-    description: "General utility commands",
-    commands: [
-      { name: "/utility ping", desc: "Check bot latency" },
-      { name: "/utility calculator", desc: "Math calculator" },
-      { name: "/utility avatar", desc: "Get user avatar" },
-      { name: "/utility translate", desc: "Encode text (ROT13)" },
-    ],
-  },
-};
+function buildMainHelpView(allowOwnerView) {
+  const visibleCategoryKeys = getVisibleCategoryKeys(allowOwnerView);
+
+  const mainEmbed = new EmbedBuilder()
+    .setAuthor({ name: "📖 Help" })
+    .setTitle("📖 Tournaments Master Bot")
+    .setColor(0x5865f2)
+    .setDescription("Select a command category using the menu below:")
+    .addFields(...visibleCategoryKeys.map(key => ({
+      name: COMMAND_CATEGORIES[key].name,
+      value: COMMAND_CATEGORIES[key].summary || COMMAND_CATEGORIES[key].description,
+      inline: true,
+    })))
+    .setFooter({
+      text: "Use the select menu or /help category to view specific commands",
+    })
+    .setTimestamp();
+
+  const selectMenu = new StringSelectMenuBuilder()
+    .setCustomId("help_category_select")
+    .setPlaceholder("🔍 Choose a category...")
+    .addOptions(
+      ...visibleCategoryKeys.map(key =>
+        new StringSelectMenuOptionBuilder()
+          .setLabel(COMMAND_CATEGORIES[key].name)
+          .setValue(key)
+          .setDescription(COMMAND_CATEGORIES[key].menuDescription || COMMAND_CATEGORIES[key].description)
+      )
+    );
+
+  const selectRow = new ActionRowBuilder().addComponents(selectMenu);
+
+  const buttonRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("help_tournament")
+      .setLabel("Tournament")
+      .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId("help_points")
+      .setLabel("Points")
+      .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId("help_moderation")
+      .setLabel("Moderation")
+      .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId("help_admin")
+      .setLabel("Admin")
+      .setStyle(ButtonStyle.Secondary)
+  );
+
+  return { embeds: [mainEmbed], components: [selectRow, buttonRow] };
+}
 
 export async function handleButtons(interaction) {
   const { customId } = interaction;
@@ -199,15 +181,19 @@ export async function handleButtons(interaction) {
       return;
     }
     const categoryData = COMMAND_CATEGORIES[category];
+    const allowOwnerView = canViewOwnerCommands(interaction);
+    const premiumBadge = getPremiumBadge();
+    const commands = getCategoryCommandsForUser(category, allowOwnerView);
+    const hasPremiumCommands = commands.some(cmd => cmd.premium);
 
     const embed = new EmbedBuilder()
       .setAuthor({ name: "📖 Help" })
       .setTitle(categoryData.name)
       .setColor(0x5865f2)
-      .setDescription(categoryData.description)
+      .setDescription(`${categoryData.description}${hasPremiumCommands ? `\n\n${premiumBadge} = Premium command` : ""}`)
       .addFields({
         name: "Commands",
-        value: categoryData.commands.map(cmd => `**${cmd.name}**\n${cmd.desc}`).join("\n\n"),
+        value: commands.length ? formatCommandsForHelp(commands, premiumBadge) : "No commands available",
       })
       .setFooter({ text: "Use /help to view other categories" })
       .setTimestamp();
@@ -226,77 +212,8 @@ export async function handleButtons(interaction) {
   }
 
   if (customId === "help_back") {
-    const mainEmbed = new EmbedBuilder()
-      .setAuthor({ name: "📖 Help" })
-      .setTitle("📖 Tournaments Master Bot")
-      .setColor(0x5865f2)
-      .setDescription("Select a command category using the menu below:")
-      .addFields(
-        { name: "🏆 Tournament", value: "Manage tournaments", inline: true },
-        { name: "💎 Points & Rewards", value: "Points & leaderboards", inline: true },
-        { name: "⚔️ Moderation", value: "Moderation tools", inline: true },
-        { name: "✅ Verification", value: "Verify members", inline: true },
-        { name: "⚙️ Admin", value: "Server admin tools", inline: true },
-        { name: "ℹ️ Information", value: "Server/user info", inline: true },
-        { name: "🔧 Utility", value: "Utility commands", inline: true }
-      )
-      .setFooter({
-        text: "Use the select menu or /help category to view specific commands",
-      })
-      .setTimestamp();
-
-    const selectMenu = new StringSelectMenuBuilder()
-      .setCustomId("help_category_select")
-      .setPlaceholder("🔍 Choose a category...")
-      .addOptions(
-        new StringSelectMenuOptionBuilder()
-          .setLabel("🏆 Tournament")
-          .setValue("tournament"),
-        new StringSelectMenuOptionBuilder()
-          .setLabel("💎 Points & Rewards")
-          .setValue("points"),
-        new StringSelectMenuOptionBuilder()
-          .setLabel("⚔️ Moderation")
-          .setValue("moderation"),
-        new StringSelectMenuOptionBuilder()
-          .setLabel("✅ Verification")
-          .setValue("verification"),
-        new StringSelectMenuOptionBuilder()
-          .setLabel("⚙️ Admin")
-          .setValue("admin"),
-        new StringSelectMenuOptionBuilder()
-          .setLabel("ℹ️ Information")
-          .setValue("info"),
-        new StringSelectMenuOptionBuilder()
-          .setLabel("🔧 Utility")
-          .setValue("utility")
-      );
-
-    const selectRow = new ActionRowBuilder().addComponents(selectMenu);
-
-    const buttonRow = new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId("help_tournament")
-        .setLabel("Tournament")
-        .setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder()
-        .setCustomId("help_points")
-        .setLabel("Points")
-        .setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder()
-        .setCustomId("help_moderation")
-        .setLabel("Moderation")
-        .setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder()
-        .setCustomId("help_admin")
-        .setLabel("Admin")
-        .setStyle(ButtonStyle.Secondary)
-    );
-
-    await interaction.update({
-      embeds: [mainEmbed],
-      components: [selectRow, buttonRow],
-    });
+    const allowOwnerView = canViewOwnerCommands(interaction);
+    await interaction.update(buildMainHelpView(allowOwnerView));
   }
 
   // Quick help buttons
@@ -310,15 +227,19 @@ export async function handleButtons(interaction) {
   if (helpButtonCategories[customId]) {
     const category = helpButtonCategories[customId];
     const categoryData = COMMAND_CATEGORIES[category];
+    const allowOwnerView = canViewOwnerCommands(interaction);
+    const premiumBadge = getPremiumBadge();
+    const commands = getCategoryCommandsForUser(category, allowOwnerView);
+    const hasPremiumCommands = commands.some(cmd => cmd.premium);
 
     const embed = new EmbedBuilder()
       .setAuthor({ name: "📖 Help" })
       .setTitle(categoryData.name)
       .setColor(0x5865f2)
-      .setDescription(categoryData.description)
+      .setDescription(`${categoryData.description}${hasPremiumCommands ? `\n\n${premiumBadge} = Premium command` : ""}`)
       .addFields({
         name: "Commands",
-        value: categoryData.commands.map(cmd => `**${cmd.name}**\n${cmd.desc}`).join("\n\n"),
+        value: commands.length ? formatCommandsForHelp(commands, premiumBadge) : "No commands available",
       })
       .setFooter({ text: "Use /help to view other categories" })
       .setTimestamp();

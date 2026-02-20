@@ -9,10 +9,12 @@ import {
   StringSelectMenuOptionBuilder,
 } from "discord.js";
 
-const COMMAND_CATEGORIES = {
+export const COMMAND_CATEGORIES = {
   tournament: {
     name: "🏆 Tournament",
     description: "Manage competitive tournaments",
+    summary: "Manage tournaments",
+    menuDescription: "Tournament management commands",
     commands: [
       {
         name: "/tournament create",
@@ -42,11 +44,27 @@ const COMMAND_CATEGORIES = {
         name: "/tournament announce",
         desc: "Admin: Announce tournament to a channel",
       },
+      {
+        name: "/tournament rules",
+        desc: "View or update tournament rules",
+      },
+      {
+        name: "/tournament automation",
+        desc: "Configure tournament automation settings",
+        premium: true,
+      },
+      {
+        name: "/tournament export",
+        desc: "Export tournament data",
+        premium: true,
+      },
     ],
   },
   points: {
     name: "💎 Points & Rewards",
     description: "Manage player points and leaderboards",
+    summary: "Points & leaderboards",
+    menuDescription: "Points and leaderboard commands",
     commands: [
       {
         name: "/points add",
@@ -77,6 +95,8 @@ const COMMAND_CATEGORIES = {
   moderation: {
     name: "⚔️ Moderation",
     description: "Server moderation tools",
+    summary: "Moderation tools",
+    menuDescription: "Moderation tools",
     commands: [
       {
         name: "/mod warn",
@@ -107,6 +127,8 @@ const COMMAND_CATEGORIES = {
   verification: {
     name: "✅ Verification",
     description: "Server verification system",
+    summary: "Verify members",
+    menuDescription: "Verification system",
     commands: [
       {
         name: "/verify setup",
@@ -125,6 +147,8 @@ const COMMAND_CATEGORIES = {
   admin: {
     name: "⚙️ Admin",
     description: "Server administration",
+    summary: "Server admin tools",
+    menuDescription: "Admin and setup commands",
     commands: [
       {
         name: "/admin prefix",
@@ -133,6 +157,7 @@ const COMMAND_CATEGORIES = {
       {
         name: "/reload",
         desc: "Owner: Reload commands (owner-only)",
+        ownerOnly: true,
       },
       {
         name: "/admin settings",
@@ -150,12 +175,26 @@ const COMMAND_CATEGORIES = {
         name: "/admin stats",
         desc: "View detailed server statistics",
       },
+      {
+        name: "/setup",
+        desc: "Guided onboarding for new servers",
+      },
     ],
   },
   info: {
     name: "ℹ️ Information",
     description: "Get information about server and users",
+    summary: "Server/user info",
+    menuDescription: "Information and help commands",
     commands: [
+      {
+        name: "/help",
+        desc: "Show command categories and usage",
+      },
+      {
+        name: "/getting-started",
+        desc: "Quick onboarding walkthrough",
+      },
       {
         name: "/info server",
         desc: "Get server information and stats",
@@ -168,11 +207,17 @@ const COMMAND_CATEGORIES = {
         name: "/info bot",
         desc: "Get bot status and version info",
       },
+      {
+        name: "/status",
+        desc: "Show detailed bot and system status",
+      },
     ],
   },
   utility: {
     name: "🔧 Utility",
     description: "General utility commands",
+    summary: "Utility commands",
+    menuDescription: "General utility commands",
     commands: [
       {
         name: "/utility ping",
@@ -192,37 +237,257 @@ const COMMAND_CATEGORIES = {
       },
     ],
   },
+  branding: {
+    name: "🎨 Branding",
+    description: "Server branding and customization",
+    summary: "Branding & customization",
+    menuDescription: "Branding and customization",
+    commands: [
+      {
+        name: "/branding view",
+        desc: "View current server customization",
+      },
+      {
+        name: "/branding set-color",
+        desc: "Set embed color (premium)",
+        premium: true,
+      },
+      {
+        name: "/branding set-footer",
+        desc: "Set embed footer text (premium)",
+        premium: true,
+      },
+      {
+        name: "/branding set-emoji",
+        desc: "Set custom emojis (Elite)",
+        premium: true,
+      },
+      {
+        name: "/branding upload-banner",
+        desc: "Set banner image URL (premium)",
+        premium: true,
+      },
+      {
+        name: "/branding upload-logo",
+        desc: "Set logo image URL (premium)",
+        premium: true,
+      },
+      {
+        name: "/branding reset",
+        desc: "Reset branding to defaults",
+      },
+    ],
+  },
   premium: {
     name: "💳 Premium",
     description: "Activate and manage premium plans",
+    summary: "Premium key & plans",
+    menuDescription: "Premium plans, keys, and webhooks",
     commands: [
+      {
+        name: "/premium status",
+        desc: "Check current premium status",
+        premium: true,
+      },
+      {
+        name: "/premium plans",
+        desc: "View available premium plans",
+        premium: true,
+      },
+      {
+        name: "/premium upgrade",
+        desc: "Upgrade to a premium plan",
+        premium: true,
+      },
+      {
+        name: "/premium downgrade",
+        desc: "Downgrade to free plan",
+        premium: true,
+      },
+      {
+        name: "/premium features",
+        desc: "View features for your current plan",
+        premium: true,
+      },
+      {
+        name: "/premium limits",
+        desc: "Check premium usage limits",
+        premium: true,
+      },
+      {
+        name: "/premium view",
+        desc: "View current plan details",
+        premium: true,
+      },
+      {
+        name: "/premium list",
+        desc: "List all premium plans and pricing",
+        premium: true,
+      },
       {
         name: "/genkey",
         desc: "Owner: Generate premium activation key for a user",
+        ownerOnly: true,
+        premium: true,
       },
       {
         name: "/premium-admin upgrade",
         desc: "Owner: Upgrade a guild (testing only)",
+        ownerOnly: true,
+        premium: true,
       },
       {
         name: "/premium-admin downgrade",
         desc: "Owner: Downgrade a guild (testing only)",
+        ownerOnly: true,
+        premium: true,
       },
       {
         name: "/activate-key",
         desc: "Activate your premium key in this server",
+        premium: true,
       },
       {
-        name: "/managekeys",
-        desc: "Owner: Manage generated premium keys",
+        name: "/managekeys list",
+        desc: "Owner: List generated premium keys",
+        ownerOnly: true,
+        premium: true,
       },
       {
-        name: "/premium",
-        desc: "Check and manage your server's premium plan",
+        name: "/managekeys userkeys",
+        desc: "Owner: View keys generated for a user",
+        ownerOnly: true,
+        premium: true,
+      },
+      {
+        name: "/managekeys delete",
+        desc: "Owner: Delete a generated premium key",
+        ownerOnly: true,
+        premium: true,
+      },
+      {
+        name: "/webhooks create",
+        desc: "Create webhook integration (Pro/Elite)",
+        premium: true,
+      },
+      {
+        name: "/webhooks list",
+        desc: "List webhook integrations",
+        premium: true,
+      },
+      {
+        name: "/webhooks toggle",
+        desc: "Enable or disable a webhook",
+        premium: true,
+      },
+      {
+        name: "/webhooks update",
+        desc: "Update webhook URL/events",
+        premium: true,
+      },
+      {
+        name: "/webhooks remove",
+        desc: "Remove a webhook",
+        premium: true,
+      },
+      {
+        name: "/webhooks test",
+        desc: "Send a test webhook",
+        premium: true,
+      },
+      {
+        name: "/webhooks logs",
+        desc: "View webhook delivery logs",
+        premium: true,
+      },
+      {
+        name: "/webhooks clear_logs",
+        desc: "Clear webhook logs",
+        premium: true,
+      },
+    ],
+  },
+  billing: {
+    name: "💰 Billing",
+    description: "Owner billing and payment review commands",
+    summary: "Billing tools",
+    menuDescription: "Owner billing and payment review",
+    commands: [
+      {
+        name: "/payment",
+        desc: "Owner: Generate payment checkout link",
+        ownerOnly: true,
+        premium: true,
+      },
+      {
+        name: "/payment-review",
+        desc: "Owner: Manually review a payment receipt",
+        ownerOnly: true,
+        premium: true,
+      },
+    ],
+  },
+  developer: {
+    name: "🛠️ Developer",
+    description: "Owner-only developer and control commands",
+    summary: "Developer controls",
+    menuDescription: "Owner-only controls",
+    commands: [
+      {
+        name: "/control",
+        desc: "Owner: Open bot control panel",
+        ownerOnly: true,
       },
     ],
   },
 };
+
+const CATEGORY_ORDER = [
+  "tournament",
+  "points",
+  "moderation",
+  "verification",
+  "admin",
+  "info",
+  "utility",
+  "branding",
+  "premium",
+  "billing",
+  "developer",
+];
+
+export function getPremiumBadge() {
+  return process.env.PREMIUM_BADGE_EMOJI || process.env.PREMIUM_BADGE || process.env.EMOJI_PREMIUM || "💠";
+}
+
+export function canViewOwnerCommands(interaction) {
+  const ownerGuildId = process.env.OWNER_GUILD_ID || "1455234458184712285";
+  const ownerId = process.env.OWNER_ID;
+  return interaction.guildId === ownerGuildId || interaction.user.id === ownerId;
+}
+
+export function getCategoryCommandsForUser(categoryKey, allowOwnerView = false) {
+  const category = COMMAND_CATEGORIES[categoryKey];
+  if (!category) return [];
+  return category.commands.filter(cmd => {
+    if (cmd.ownerOnly) return allowOwnerView;
+    if (typeof cmd.desc === "string" && cmd.desc.trim().startsWith("Owner:")) return allowOwnerView;
+    return true;
+  });
+}
+
+export function getVisibleCategoryKeys(allowOwnerView = false) {
+  return CATEGORY_ORDER.filter(key => getCategoryCommandsForUser(key, allowOwnerView).length > 0);
+}
+
+export function formatCommandsForHelp(commands, premiumBadge = getPremiumBadge()) {
+  return commands
+    .map(cmd => {
+      const commandName = cmd.premium ? `${premiumBadge} ${cmd.name}` : cmd.name;
+      return `**${commandName}**\n${cmd.desc}`;
+    })
+    .join("\n\n");
+}
 
 export const data = new SlashCommandBuilder()
   .setName("help")
@@ -230,44 +495,32 @@ export const data = new SlashCommandBuilder()
   .addStringOption(o =>
     o.setName("category")
       .setDescription("Select a category (optional)")
-      .addChoices(
-        { name: "🏆 Tournament", value: "tournament" },
-        { name: "💎 Points & Rewards", value: "points" },
-        { name: "⚔️ Moderation", value: "moderation" },
-        { name: "✅ Verification", value: "verification" },
-        { name: "⚙️ Admin", value: "admin" },
-        { name: "ℹ️ Information", value: "info" },
-        { name: "🔧 Utility", value: "utility" },
-        { name: "💳 Premium", value: "premium" }
-      )
+      .addChoices(...CATEGORY_ORDER.map(key => ({ name: COMMAND_CATEGORIES[key].name, value: key })))
   );
 
 export async function execute(interaction) {
   const selectedCategory = interaction.options.getString("category");
-  const OWNER_GUILD_ID = process.env.OWNER_GUILD_ID || "1455234458184712285";
-  const OWNER_ID = process.env.OWNER_ID;
-  const allowOwnerView = interaction.guildId === OWNER_GUILD_ID || interaction.user.id === OWNER_ID;
+  const allowOwnerView = canViewOwnerCommands(interaction);
+  const premiumBadge = getPremiumBadge();
 
   // If category is specified, show that category
   if (selectedCategory) {
     const category = COMMAND_CATEGORIES[selectedCategory];
+    if (!category) {
+      return interaction.reply({ content: "❌ Category not found.", ephemeral: true });
+    }
 
-    // filter out owner-only commands unless allowed
-    const cmds = category.commands.filter(cmd => {
-      if (typeof cmd.desc === "string" && cmd.desc.trim().startsWith("Owner:")) {
-        return allowOwnerView;
-      }
-      return true;
-    });
+    const cmds = getCategoryCommandsForUser(selectedCategory, allowOwnerView);
+    const hasPremiumCommands = cmds.some(cmd => cmd.premium);
 
     const categoryEmbed = new EmbedBuilder()
       .setAuthor({ name: "📖 Help" })
       .setTitle(category.name)
       .setColor(0x5865f2)
-      .setDescription(category.description)
+      .setDescription(`${category.description}${hasPremiumCommands ? `\n\n${premiumBadge} = Premium command` : ""}`)
       .addFields({
         name: "Commands",
-        value: cmds.length > 0 ? cmds.map(cmd => `**${cmd.name}**\n${cmd.desc}`).join("\n\n") : "No commands available",
+        value: cmds.length > 0 ? formatCommandsForHelp(cmds, premiumBadge) : "No commands available",
       })
       .setFooter({ text: "Use /help with no category to see all categories" })
       .setTimestamp();
@@ -276,53 +529,18 @@ export async function execute(interaction) {
   }
 
   // Show main help menu with category selection
+  const visibleCategoryKeys = getVisibleCategoryKeys(allowOwnerView);
+
   const mainEmbed = new EmbedBuilder()
     .setAuthor({ name: "📖 Help" })
     .setTitle("📖 Tournaments Master Bot")
     .setColor(0x5865f2)
     .setDescription("Select a command category using the menu below:")
-    .addFields(
-      {
-        name: "🏆 Tournament",
-        value: "Manage tournaments",
-        inline: true,
-      },
-      {
-        name: "💎 Points & Rewards",
-        value: "Points & leaderboards",
-        inline: true,
-      },
-      {
-        name: "⚔️ Moderation",
-        value: "Moderation tools",
-        inline: true,
-      },
-      {
-        name: "✅ Verification",
-        value: "Verify members",
-        inline: true,
-      },
-      {
-        name: "⚙️ Admin",
-        value: "Server admin tools",
-        inline: true,
-      },
-      {
-        name: "ℹ️ Information",
-        value: "Server/user info",
-        inline: true,
-      },
-      {
-        name: "🔧 Utility",
-        value: "Utility commands",
-        inline: true,
-      },
-      {
-        name: "💳 Premium",
-        value: "Premium key & plans",
-        inline: true,
-      }
-    )
+    .addFields(...visibleCategoryKeys.map(key => ({
+      name: COMMAND_CATEGORIES[key].name,
+      value: COMMAND_CATEGORIES[key].summary || COMMAND_CATEGORIES[key].description,
+      inline: true,
+    })))
     .setFooter({
       text: "Use the select menu or /help category to view specific commands",
     })
@@ -333,42 +551,12 @@ export async function execute(interaction) {
     .setCustomId("help_category_select")
     .setPlaceholder("🔍 Choose a category...")
     .addOptions(
-      new StringSelectMenuOptionBuilder()
-        .setLabel("🏆 Tournament")
-        .setValue("tournament")
-        .setDescription("Tournament management commands"),
-      new StringSelectMenuOptionBuilder()
-        .setLabel("💎 Points & Rewards")
-        .setValue("points")
-        .setDescription("Points and leaderboard commands"),
-      new StringSelectMenuOptionBuilder()
-        .setLabel("⚔️ Moderation")
-        .setValue("moderation")
-        .setDescription("Moderation tools"),
-      new StringSelectMenuOptionBuilder()
-        .setLabel("✅ Verification")
-        .setValue("verification")
-        .setDescription("Verification system"),
-      new StringSelectMenuOptionBuilder()
-        .setLabel("⚙️ Admin")
-        .setValue("admin")
-        .setDescription("Admin commands"),
-      new StringSelectMenuOptionBuilder()
-        .setLabel("ℹ️ Information")
-        .setValue("info")
-        .setDescription("Information commands"),
-      new StringSelectMenuOptionBuilder()
-        .setLabel("🔧 Utility")
-        .setValue("utility")
-        .setDescription("Utility commands"),
-      new StringSelectMenuOptionBuilder()
-        .setLabel("💳 Premium")
-        .setValue("premium")
-        .setDescription("Premium key activation"),
-      new StringSelectMenuOptionBuilder()
-        .setLabel("🎨 Branding")
-        .setValue("branding")
-        .setDescription("Server branding and customization")
+      ...visibleCategoryKeys.map(key =>
+        new StringSelectMenuOptionBuilder()
+          .setLabel(COMMAND_CATEGORIES[key].name)
+          .setValue(key)
+          .setDescription(COMMAND_CATEGORIES[key].menuDescription || COMMAND_CATEGORIES[key].description)
+      )
     );
 
   const selectRow = new ActionRowBuilder().addComponents(selectMenu);
