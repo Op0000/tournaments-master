@@ -2,7 +2,6 @@ import { SlashCommandBuilder } from "discord.js";
 import { PermissionFlagsBits, EmbedBuilder } from "discord.js";
 import { hasFeature, getPremiumStatus } from "../premium/premiumUtils.js";
 import branding from "../premium/branding.js";
-import { loadGuild, saveGuild } from "../storage/guildStore.js";
 
 export const data = new SlashCommandBuilder()
   .setName("branding")
@@ -23,10 +22,6 @@ export const data = new SlashCommandBuilder()
   .addSubcommand(sc => sc.setName("set-emoji").setDescription("Set a named emoji (key and value)")
     .addStringOption(o => o.setName("key").setDescription("Emoji key (eg: status_open)").setRequired(true))
     .addStringOption(o => o.setName("value").setDescription("Emoji value (unicode or <:name:id>)").setRequired(true)))
-  .addSubcommand(sc => sc.setName("upload-banner").setDescription("Set banner via URL")
-    .addStringOption(o => o.setName("url").setDescription("Direct image URL").setRequired(true)))
-  .addSubcommand(sc => sc.setName("upload-logo").setDescription("Set logo via URL")
-    .addStringOption(o => o.setName("url").setDescription("Direct image URL").setRequired(true)))
   .addSubcommand(sc => sc.setName("reset").setDescription("Reset branding to defaults"));
 
 export async function execute(interaction) {
@@ -111,18 +106,6 @@ export async function execute(interaction) {
       cust.customEmoji[key] = val;
       branding.validateAndSetCustomization(guildId, { customEmoji: cust.customEmoji });
       return interaction.reply({ content: `✅ Emoji *${key}* set to ${val}`, ephemeral: true });
-    }
-
-    if (sub === "upload-banner" || sub === "upload-logo") {
-      if (!hasFeature(guildId, "customBranding")) return interaction.reply({ content: "This requires a Pro or higher plan.", ephemeral: true });
-      const url = interaction.options.getString("url");
-      await interaction.deferReply({ ephemeral: true });
-      try {
-        const path = await branding.saveImageFromUrl(guildId, sub === "upload-banner" ? "banner" : "logo", url);
-        return interaction.editReply({ content: `✅ Uploaded and set: ${path}` });
-      } catch (e) {
-        return interaction.editReply({ content: `❌ Upload failed: ${e.message}` });
-      }
     }
 
     if (sub === "reset") {

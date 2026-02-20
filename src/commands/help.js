@@ -274,22 +274,12 @@ export const COMMAND_CATEGORIES = {
       },
       {
         name: "/branding set-footer",
-        desc: "Set embed footer text (premium)",
+        desc: "Set embed footer text (Pro+)",
         premium: true,
       },
       {
         name: "/branding set-emoji",
         desc: "Set custom emojis (Elite)",
-        premium: true,
-      },
-      {
-        name: "/branding upload-banner",
-        desc: "Set banner image URL (premium)",
-        premium: true,
-      },
-      {
-        name: "/branding upload-logo",
-        desc: "Set logo image URL (premium)",
         premium: true,
       },
       {
