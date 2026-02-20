@@ -41,6 +41,7 @@ import {
 } from '../storage/guildStore.js';
 import { createCryptoPaymentSubmission, getLatestCryptoSubmissionByReceipt, hasCryptoTxHash } from '../storage/cryptoPayments.js';
 import { getPaymentIntentByReceipt, updatePaymentIntentByReceipt } from '../storage/paymentIntents.js';
+import { autoVerifyCryptoPayment } from '../utils/cryptoAutoVerify.js';
 
 import { getTokenData, validateAndConsumeToken } from '../storage/verificationTokens.js';
 import fs from 'fs';
@@ -314,6 +315,19 @@ app.post('/api/payments/crypto/submit', async (req, res) => {
       return res.status(400).json({ ok: false, error: 'Payment mode does not match this receipt.' });
     }
 
+    const verification = await autoVerifyCryptoPayment({
+      mode: normalized.mode,
+      txHash: normalized.txHash,
+      wallet: normalized.wallet,
+      expectedCoinAmount: Number(intent.expectedCoinAmount),
+      tolerancePct: Number(intent.tolerancePct || 2),
+      confirmationsRequired: Number(intent.confirmationsRequired || (normalized.mode === 'LTC' ? 2 : 1))
+    });
+
+    const resolvedStatus = verification.verified
+      ? 'paid'
+      : (verification.status === 'failed' ? 'failed' : 'pending_review');
+
     const submission = createCryptoPaymentSubmission({
       receipt: normalized.receipt,
       txHash: normalized.txHash,
@@ -322,13 +336,20 @@ app.post('/api/payments/crypto/submit', async (req, res) => {
       buyer: normalized.buyer,
       time: normalized.time || new Date().toISOString(),
       wallet: normalized.wallet,
-      network: normalized.network || normalized.mode
+      network: normalized.network || normalized.mode,
+      status: resolvedStatus,
+      verificationReason: verification.reason || null,
+      receivedAmountCoin: verification.receivedAmount ?? null,
+      confirmations: verification.confirmations ?? null
     });
 
     updatePaymentIntentByReceipt(normalized.receipt, {
-      status: 'pending_review',
+      status: resolvedStatus,
       txHash: normalized.txHash,
-      submittedAt: new Date().toISOString()
+      submittedAt: new Date().toISOString(),
+      verificationReason: verification.reason || null,
+      receivedAmountCoin: verification.receivedAmount ?? null,
+      confirmations: verification.confirmations ?? null
     });
 
     const client = app.get('discordClient');
@@ -349,7 +370,10 @@ app.post('/api/payments/crypto/submit', async (req, res) => {
               `Wallet: ${submission.wallet}`,
               `Time: ${submission.time}`,
               `Tx Hash: ${submission.txHash}`,
-              `Status: ${submission.status}`
+              `Status: ${submission.status}`,
+              `Reason: ${submission.verificationReason || 'N/A'}`,
+              `Received (coin): ${submission.receivedAmountCoin ?? 'N/A'}`,
+              `Confirmations: ${submission.confirmations ?? 'N/A'}`
             ].join('\n')
           });
         }
@@ -358,7 +382,14 @@ app.post('/api/payments/crypto/submit', async (req, res) => {
       }
     }
 
-    return res.json({ ok: true, status: submission.status, id: submission.id });
+    return res.json({
+      ok: true,
+      status: submission.status,
+      id: submission.id,
+      reason: submission.verificationReason || null,
+      receivedAmountCoin: submission.receivedAmountCoin ?? null,
+      confirmations: submission.confirmations ?? null
+    });
   } catch (err) {
     console.error('Crypto payment submission error:', err);
     return res.status(500).json({ ok: false, error: 'Failed to submit transaction hash.' });
@@ -394,7 +425,10 @@ app.get('/api/payments/crypto/status', (req, res) => {
       status,
       expiresAt: intent.expiresAt || null,
       submittedAt: submission?.createdAt || intent.submittedAt || null,
-      txHash: submission?.txHash || intent.txHash || null
+      txHash: submission?.txHash || intent.txHash || null,
+      reason: submission?.verificationReason || intent.verificationReason || null,
+      confirmations: submission?.confirmations ?? intent.confirmations ?? null,
+      receivedAmountCoin: submission?.receivedAmountCoin ?? intent.receivedAmountCoin ?? null
     });
   } catch (err) {
     console.error('Crypto payment status error:', err);

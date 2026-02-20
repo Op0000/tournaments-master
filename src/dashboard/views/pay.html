@@ -551,7 +551,8 @@
           return;
         }
 
-        txStatus.textContent = 'Transaction hash submitted successfully. Verification is pending.';
+        const verificationMessage = data.reason ? ` (${data.reason})` : '';
+        txStatus.textContent = `Transaction hash submitted. Status: ${String(data.status || 'pending_review').replace(/_/g, ' ')}${verificationMessage}`;
         submitTxBtn.textContent = 'Submitted';
         txHashInput.disabled = true;
       } catch {
@@ -576,7 +577,8 @@
 
         const status = String(data.status || 'unknown').replace(/_/g, ' ');
         const submittedText = data.submittedAt ? ` | Submitted: ${new Date(data.submittedAt).toLocaleString()}` : '';
-        trackStatus.textContent = `Status: ${status}${submittedText}`;
+        const reasonText = data.reason ? ` | Reason: ${data.reason}` : '';
+        trackStatus.textContent = `Status: ${status}${submittedText}${reasonText}`;
       } catch {
         trackStatus.textContent = 'Unable to fetch payment status right now.';
       }

@@ -27,6 +27,36 @@ const MODE_LABELS = {
 };
 
 const CRYPTO_PAYMENT_EXPIRY_MINUTES = 15;
+const CRYPTO_TOLERANCE_PCT = 2;
+
+function getCoinGeckoIdByMode(mode) {
+  if (mode === "SOL") return "solana";
+  if (mode === "LTC") return "litecoin";
+  return null;
+}
+
+async function getInrQuote(mode, amountInr) {
+  const coinId = getCoinGeckoIdByMode(mode);
+  if (!coinId) return null;
+
+  try {
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(coinId)}&vs_currencies=inr`;
+    const response = await fetch(url);
+    const data = await response.json();
+    const rateInr = Number(data?.[coinId]?.inr);
+    if (!Number.isFinite(rateInr) || rateInr <= 0) return null;
+
+    const expectedCoinAmount = Number(amountInr) / rateInr;
+    if (!Number.isFinite(expectedCoinAmount) || expectedCoinAmount <= 0) return null;
+
+    return {
+      rateInr,
+      expectedCoinAmount
+    };
+  } catch {
+    return null;
+  }
+}
 
 export const data = new SlashCommandBuilder()
   .setName("payment")
@@ -73,6 +103,7 @@ export async function execute(interaction) {
   const createdAtIso = new Date().toISOString();
   const expiresAtIso = new Date(Date.now() + CRYPTO_PAYMENT_EXPIRY_MINUTES * 60 * 1000).toISOString();
   const buyerName = buyer || interaction.user.tag || interaction.user.username;
+  const quote = mode !== "UPI" ? await getInrQuote(mode, amount.toFixed(2)) : null;
 
   const defaultBaseUrl = (process.env.VERIFICATION_URL || "http://bot.vgtournaments.games:9016").replace(/\/$/, "");
   const rawPaymentUrl = process.env.PAYMENT_REDIRECT_URL || `${defaultBaseUrl}/pay`;
@@ -107,6 +138,10 @@ export async function execute(interaction) {
           receipt: receiptId,
           mode,
           amountInr: amount.toFixed(2),
+          expectedCoinAmount: quote?.expectedCoinAmount ? quote.expectedCoinAmount.toFixed(8) : null,
+          quoteInrRate: quote?.rateInr || null,
+          tolerancePct: CRYPTO_TOLERANCE_PCT,
+          confirmationsRequired: mode === "LTC" ? 2 : 1,
           buyer: buyerName,
           wallet: wallet.address,
           network: wallet.network,
