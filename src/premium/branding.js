@@ -42,6 +42,28 @@ function sanitizeFooter(text) {
   return t.slice(0, 200);
 }
 
+function sanitizeName(text) {
+  if (!text) return null;
+  const t = text.toString().trim();
+  if (t.length === 0) return null;
+  return t.slice(0, 80);
+}
+
+function sanitizeBio(text) {
+  if (!text) return null;
+  const t = text.toString().trim();
+  if (t.length === 0) return null;
+  return t.slice(0, 300);
+}
+
+function sanitizeImageUrl(url) {
+  if (!url) return null;
+  const val = url.toString().trim();
+  if (val.startsWith("/uploads/")) return val;
+  if (/^https?:\/\//i.test(val)) return val;
+  throw new Error("Invalid image URL");
+}
+
 function getGuildUploadDir(guildId) {
   const dir = path.join(UPLOAD_DIR, guildId);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -49,7 +71,7 @@ function getGuildUploadDir(guildId) {
 }
 
 export async function saveImageFromUrl(guildId, type, url, maxBytes = 1024 * 1024) {
-  // type: 'banner' | 'logo' | 'emoji'
+  // type: 'banner' | 'logo' | 'avatar' | 'emoji'
   if (!url) throw new Error("Missing url");
 
   const res = await axios.get(url, { responseType: "arraybuffer", timeout: 15000 });
@@ -73,7 +95,10 @@ export async function saveImageFromUrl(guildId, type, url, maxBytes = 1024 * 102
   guild.premium = guild.premium || {};
   guild.premium.customization = guild.premium.customization || {};
   if (type === "banner") guild.premium.customization.bannerUrl = publicPath;
-  if (type === "logo") guild.premium.customization.logoUrl = publicPath;
+  if (type === "logo" || type === "avatar") {
+    guild.premium.customization.logoUrl = publicPath;
+    guild.premium.customization.avatarUrl = publicPath;
+  }
   if (type === "emoji") guild.premium.customization.emojiUrl = publicPath;
   saveGuild(guildId, guild);
 
@@ -103,6 +128,16 @@ export function validateAndSetCustomization(guildId, updates = {}) {
   if (updates.footerText !== undefined) {
     if (!plan.features.customBranding && updates.footerText) throw new Error("Custom footer not available on this plan");
     guild.premium.customization.footerText = sanitizeFooter(updates.footerText);
+  }
+
+  if (updates.customName !== undefined) {
+    if (!plan.features.customBranding && updates.customName) throw new Error("Custom guild name not available on this plan");
+    guild.premium.customization.customName = sanitizeName(updates.customName);
+  }
+
+  if (updates.customBio !== undefined) {
+    if (!plan.features.customBranding && updates.customBio) throw new Error("Custom guild bio not available on this plan");
+    guild.premium.customization.customBio = sanitizeBio(updates.customBio);
   }
 
   // Layout prefs (simple object with allowed keys)
@@ -135,12 +170,21 @@ export function validateAndSetCustomization(guildId, updates = {}) {
   // If banner/logo urls provided directly (must be accessible via /uploads or external)
   if (updates.bannerUrl !== undefined) {
     if (!plan.features.customBranding && updates.bannerUrl) throw new Error("Banner not available on this plan");
-    guild.premium.customization.bannerUrl = updates.bannerUrl || null;
+    guild.premium.customization.bannerUrl = sanitizeImageUrl(updates.bannerUrl);
   }
 
   if (updates.logoUrl !== undefined) {
     if (!plan.features.customBranding && updates.logoUrl) throw new Error("Logo not available on this plan");
-    guild.premium.customization.logoUrl = updates.logoUrl || null;
+    const sanitizedLogo = sanitizeImageUrl(updates.logoUrl);
+    guild.premium.customization.logoUrl = sanitizedLogo;
+    guild.premium.customization.avatarUrl = sanitizedLogo;
+  }
+
+  if (updates.avatarUrl !== undefined) {
+    if (!plan.features.customBranding && updates.avatarUrl) throw new Error("Avatar not available on this plan");
+    const sanitizedAvatar = sanitizeImageUrl(updates.avatarUrl);
+    guild.premium.customization.avatarUrl = sanitizedAvatar;
+    guild.premium.customization.logoUrl = sanitizedAvatar;
   }
 
   // Save and clear cache
@@ -162,7 +206,10 @@ export function getCustomization(guildId) {
     embedColor: premium.customization?.embedColor || null,
     footerText: premium.customization?.footerText || null,
     bannerUrl: premium.customization?.bannerUrl || null,
-    logoUrl: premium.customization?.logoUrl || null,
+    logoUrl: premium.customization?.logoUrl || premium.customization?.avatarUrl || null,
+    avatarUrl: premium.customization?.avatarUrl || premium.customization?.logoUrl || null,
+    customName: premium.customization?.customName || null,
+    customBio: premium.customization?.customBio || null,
     customEmoji: premium.customization?.customEmoji || {},
     layout: premium.customization?.layout || {}
   };
@@ -209,8 +256,15 @@ export function clearGuildBrandingOnDowngrade(guildId) {
     if (guild.premium?.customization) {
       guild.premium.customization.bannerUrl = null;
       guild.premium.customization.logoUrl = null;
+      guild.premium.customization.avatarUrl = null;
       guild.premium.customization.footerText = null;
+      guild.premium.customization.customName = null;
+      guild.premium.customization.customBio = null;
     }
+  }
+
+  if (!plan.features.customEmbedColor && guild.premium?.customization) {
+    guild.premium.customization.embedColor = null;
   }
 
   if (!hasEmoji) {

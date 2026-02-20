@@ -249,7 +249,27 @@ export const COMMAND_CATEGORIES = {
       },
       {
         name: "/branding set-color",
-        desc: "Set embed color (premium)",
+        desc: "Set embed color (Starter+)",
+        premium: true,
+      },
+      {
+        name: "/branding set-name",
+        desc: "Set custom guild name (Pro+)",
+        premium: true,
+      },
+      {
+        name: "/branding set-bio",
+        desc: "Set custom guild bio (Pro+)",
+        premium: true,
+      },
+      {
+        name: "/branding set-avatar",
+        desc: "Set custom guild avatar URL (Pro+)",
+        premium: true,
+      },
+      {
+        name: "/branding set-banner",
+        desc: "Set custom guild banner URL (Pro+)",
         premium: true,
       },
       {

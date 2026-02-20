@@ -123,7 +123,7 @@ export const PLAN_CONFIG = {
       
       // Branding
       defaultBranding: true,
-      customEmbedColor: true, // Can customize embed color
+      customEmbedColor: true,
       customBranding: false,
       customEmojis: false, // No custom emojis
       premiumDashboardThemes: false,

@@ -201,13 +201,24 @@ export function validateCustomizationData(guildId, customizationData) {
     }
   }
   
-  // Check footer text / branding (Pro+ only)
-  if (sanitizedData.footerText !== undefined || sanitizedData.bannerUrl !== undefined) {
+  // Check custom branding fields (Pro+ only)
+  if (
+    sanitizedData.footerText !== undefined ||
+    sanitizedData.bannerUrl !== undefined ||
+    sanitizedData.logoUrl !== undefined ||
+    sanitizedData.avatarUrl !== undefined ||
+    sanitizedData.customName !== undefined ||
+    sanitizedData.customBio !== undefined
+  ) {
     const access = checkFeatureAccess(guildId, 'customBranding');
     if (!access.allowed) {
       errors.push('Custom branding requires Pro or Elite plan');
       delete sanitizedData.footerText;
       delete sanitizedData.bannerUrl;
+      delete sanitizedData.logoUrl;
+      delete sanitizedData.avatarUrl;
+      delete sanitizedData.customName;
+      delete sanitizedData.customBio;
     }
   }
   

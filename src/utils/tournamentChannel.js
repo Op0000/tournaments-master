@@ -108,6 +108,8 @@ export function buildTournamentEmbed(tournament, guildId) {
   // color and footer from premium branding (with plan fallbacks)
   const color = getEmbedColor(guildId) || (tournament.lifecycle === "open" ? 0x57f287 : tournament.lifecycle === "started" ? 0xfee75c : 0xed4245);
   const footer = getEmbedFooter(guildId) || { text: "Tournament info auto-updated • Use /tournament join to participate" };
+  const custom = branding.getCustomization(guildId) || {};
+  const customAvatar = custom.avatarUrl || custom.logoUrl || null;
 
   const embed = new EmbedBuilder()
     .setTitle(`🏆 ${tournament.name}`)
@@ -125,6 +127,17 @@ export function buildTournamentEmbed(tournament, guildId) {
     )
     .setFooter(footer)
     .setTimestamp();
+
+  if (custom.customName || customAvatar) {
+    embed.setAuthor({
+      name: custom.customName || "Tournament Hub",
+      iconURL: customAvatar || undefined
+    });
+  }
+
+  if (custom.customBio) {
+    embed.addFields({ name: "🏷️ Guild Bio", value: custom.customBio, inline: false });
+  }
 
   // Add player list if there are players
   if (tournament.players && tournament.players.length > 0) {
@@ -167,7 +180,6 @@ export function buildTournamentEmbed(tournament, guildId) {
   }
 
   // images: tournament.bannerUrl (per tournament) falls back to guild banner/logo
-  const custom = branding.getCustomization(guildId) || {};
   const imageUrl = tournament.bannerUrl || custom.bannerUrl || custom.logoUrl || null;
   if (imageUrl) embed.setImage(imageUrl);
 

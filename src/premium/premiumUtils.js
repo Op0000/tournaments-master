@@ -29,6 +29,10 @@ export function initializePremium(guildId) {
         embedColor: existingCustomization.embedColor || null,
         footerText: existingCustomization.footerText || null,
         bannerUrl: existingCustomization.bannerUrl || null,
+        logoUrl: existingCustomization.logoUrl || existingCustomization.avatarUrl || null,
+        avatarUrl: existingCustomization.avatarUrl || existingCustomization.logoUrl || null,
+        customName: existingCustomization.customName || null,
+        customBio: existingCustomization.customBio || null,
         customEmoji: existingCustomization.customEmoji || {}
       },
       limits: {},
@@ -364,7 +368,7 @@ export function getEmbedColor(guildId) {
   const status = getPremiumStatus(guildId);
   const custom = branding.getCustomization(guildId);
 
-  if (custom?.embedColor && status.isPremium) {
+  if (custom?.embedColor && status.config?.features?.customEmbedColor) {
     return parseInt(custom.embedColor.replace("#", "0x"));
   }
 
@@ -383,7 +387,7 @@ export function getEmbedFooter(guildId) {
   if (custom?.footerText && status.isPremium) {
     return {
       text: custom.footerText,
-      iconURL: custom.bannerUrl || custom.logoUrl || undefined
+      iconURL: custom.avatarUrl || custom.logoUrl || custom.bannerUrl || undefined
     };
   }
 

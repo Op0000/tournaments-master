@@ -960,11 +960,11 @@ app.post('/api/customization', requireAuth, requireGuildAccess, auditFeatureAcce
 // Upload image (banner or logo)
 app.post('/api/customization/upload', requireAuth, requireGuildAccess, auditFeatureAccess('customBranding'), upload.single('file'), async (req, res) => {
   const { guild: guildId, type } = req.query; // type=banner|logo|emoji
-  if (!type || !['banner', 'logo', 'emoji'].includes(type)) return res.status(400).json({ error: 'Invalid type' });
+  if (!type || !['banner', 'logo', 'avatar', 'emoji'].includes(type)) return res.status(400).json({ error: 'Invalid type' });
   
   try {
     // Layer 2: API Validation - Check feature access based on upload type
-    if (type === 'banner' || type === 'logo') {
+    if (type === 'banner' || type === 'logo' || type === 'avatar') {
       const access = checkFeatureAccess(guildId, 'customBranding');
       if (!access.allowed) {
         return res.status(403).json({ 
@@ -990,7 +990,7 @@ app.post('/api/customization/upload', requireAuth, requireGuildAccess, auditFeat
     if (!/^(image\/(png|jpeg|webp|gif))$/.test(mimetype)) return res.status(400).json({ error: 'Unsupported file type' });
 
     // size limits per type
-    const max = type === 'emoji' ? 256 * 1024 : type === 'logo' ? 512 * 1024 : 1024 * 1024;
+    const max = type === 'emoji' ? 256 * 1024 : (type === 'logo' || type === 'avatar') ? 512 * 1024 : 1024 * 1024;
     if (req.file.size > max) return res.status(400).json({ error: 'File too large for this type' });
 
     // Save file
@@ -1008,7 +1008,10 @@ app.post('/api/customization/upload', requireAuth, requireGuildAccess, auditFeat
 
     const publicPath = `/uploads/${guildId}/${fileName}`;
     if (type === 'banner') guild.premium.customization.bannerUrl = publicPath;
-    if (type === 'logo') guild.premium.customization.logoUrl = publicPath;
+    if (type === 'logo' || type === 'avatar') {
+      guild.premium.customization.logoUrl = publicPath;
+      guild.premium.customization.avatarUrl = publicPath;
+    }
     if (type === 'emoji') {
       guild.premium.customization.emojiUrl = publicPath;
       // store fallback default emoji slot too

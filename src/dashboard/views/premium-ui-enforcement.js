@@ -135,7 +135,7 @@ function applyPremiumUIEnforcement() {
     }
   });
   
-  // 6. Customization Fields (Pro+ only for branding, Starter+ for embed color)
+  // 6. Customization Fields (Starter+ for embed color, Pro+ for branding)
   const embedColorInput = document.querySelector('input[name="embedColor"], input#embedColor');
   if (embedColorInput && !isFeatureAvailable('customEmbedColor')) {
     embedColorInput.disabled = true;

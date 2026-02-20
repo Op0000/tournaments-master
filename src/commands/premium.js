@@ -324,7 +324,7 @@ async function handleFeatures(interaction, guildId) {
       items: [
         { key: "defaultBranding", label: "Default Branding" },
         { key: "customEmbedColor", label: "Custom Embed Color" },
-        { key: "customBranding", label: "Custom Branding (banners & footer)" }
+        { key: "customBranding", label: "Custom Branding (name, bio, avatar, banner, footer)" }
       ]
     },
     {

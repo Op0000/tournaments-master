@@ -2,6 +2,7 @@ import { EmbedBuilder, ActivityType } from "discord.js";
 import fs from "fs";
 import path from "path";
 import branding from "../premium/branding.js";
+import { getEmbedColor } from "../premium/premiumUtils.js";
 
 /* =========================
    RESTART FLAG
@@ -37,6 +38,7 @@ export async function startStatusSystem(client) {
 
   const channel = guild.channels.cache.get(channelId);
   if (!channel) return;
+  const guildColor = getEmbedColor(guildId) || 0x5865f2;
 
   const wasRestart = consumeRestartFlag();
 
@@ -47,7 +49,7 @@ export async function startStatusSystem(client) {
     await channel.send({
       embeds: [
         new EmbedBuilder()
-          .setColor(0xfee75c)
+          .setColor(guildColor)
           .setTitle(`${emoji} Bot Restarted`)
           .setDescription("Tournaments Master has **restarted** successfully.")
           .setAuthor({ name: 'Status Logging'})
@@ -61,7 +63,7 @@ export async function startStatusSystem(client) {
       await channel.send({
         embeds: [
           new EmbedBuilder()
-            .setColor(0x57f287)
+            .setColor(guildColor)
             .setTitle(`${emojiOnline} Bot Online`)
             .setDescription("Tournaments Master is now online.")
             .setAuthor({ name: 'Status Logging'})
@@ -75,7 +77,7 @@ export async function startStatusSystem(client) {
     await channel.send({
       embeds: [
         new EmbedBuilder()
-          .setColor(0x57f287)
+          .setColor(guildColor)
           .setTitle(`${emojiOnline} Bot Online`)
           .setDescription("Tournaments Master is now online.")
           .setAuthor({ name: 'Status Logging'})    
@@ -118,6 +120,7 @@ export async function sendShutdownNotice(
     const guild = await client.guilds.fetch(guildId);
     const channel = guild.channels.cache.get(channelId);
     if (!channel) return;
+    const guildColor = getEmbedColor(guildId) || 0x5865f2;
 
     // 🟡 Restarting (NOT offline)
     if (isRestart) {
@@ -125,7 +128,7 @@ export async function sendShutdownNotice(
       await channel.send({
         embeds: [
           new EmbedBuilder()
-            .setColor(0xfee75c)
+            .setColor(guildColor)
             .setTitle(`${emoji} Bot Restarting`)
             .setDescription("Tournaments Master is restarting…")
             .setAuthor({ name: 'Status Logging'})
@@ -140,7 +143,7 @@ export async function sendShutdownNotice(
     await channel.send({
       embeds: [
         new EmbedBuilder()
-          .setColor(0xed4245)
+          .setColor(guildColor)
           .setTitle(`${emojiOff} Bot Offline`)
           .setDescription(`Bot is offline.\nReason: **${reason}** \nOur team has been already notified about this and will try to get the bot online as soon as possible.`)
           .setAuthor({ name: 'Status Logging'})

@@ -25,7 +25,7 @@ import {
   createLimitExceededEmbed,
   checkLimitWithSoftFail
 } from "../premium/featureGates.js";
-import { getPremiumStatus, hasFeature, canUseAutomation, logPremiumEvent, incrementUsage } from "../premium/premiumUtils.js";
+import { getPremiumStatus, hasFeature, canUseAutomation, logPremiumEvent, incrementUsage, getEmbedColor } from "../premium/premiumUtils.js";
 import analyticsUtil from "../utils/analytics.js";
 import { triggerWebhooks } from "../premium/webhooks.js";
 import { logActivity } from "../storage/activityLog.js";
@@ -1304,7 +1304,7 @@ export async function execute(interaction) {
 
       const announceEmbed = new EmbedBuilder()
         .setTitle(`🏆 ${t.name}`)
-        .setColor(0x5865f2)
+        .setColor(getEmbedColor(interaction.guildId) || 0x5865f2)
         .setDescription(customMsg || `Tournament **${t.name}** is now available!`)
         .addFields(
           { name: "Status", value: `${statusEmoji} ${(t.lifecycle || "unknown").toUpperCase()}`, inline: true },

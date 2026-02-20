@@ -8,6 +8,8 @@ import { Client, Collection, GatewayIntentBits, EmbedBuilder } from "discord.js"
 import { handleButtons } from "./interactions/buttons.js";
 import { handleModals } from "./interactions/modals.js";
 import { startStatusSystem, sendShutdownNotice } from "./utils/statusNotifier.js";
+import { applyGuildEmbedColorToPayload, enforceInteractionEmbedColor } from "./utils/embedColorEnforcer.js";
+import { getEmbedColor } from "./premium/premiumUtils.js";
 
 // Initialize Sentry for Better Stack error tracking
 Sentry.init({
@@ -39,6 +41,7 @@ async function loadCommands(dir) {
 await loadCommands(path.join(__dirname, "commands"));
 
 client.on("interactionCreate", async (i) => {
+  enforceInteractionEmbedColor(i);
   try {
     if (i.isChatInputCommand()) {
       const c = client.commands.get(i.commandName);
@@ -97,13 +100,13 @@ client.on("guildCreate", async (guild) => {
     if (owner) {
       const welcomeEmbed = new EmbedBuilder()
         .setTitle("🚀 Welcome to Tournaments Master!")
-        .setColor(0x5865f2)
+        .setColor(getEmbedColor(guild.id) || 0x5865f2)
         .setDescription(`Thanks for adding me to **${guild.name}**! I'm here to help you run amazing tournaments.`)
         .addFields(
           { name: "🏁 Quick Start", value: "Run `/setup` in your server to see the guided onboarding." },
           { name: "🖥️ Dashboard", value: "Manage everything visually at [our Dashboard](http://bot.vgtournaments.games:9016)" }
         );
-      await owner.send({ embeds: [welcomeEmbed] });
+      await owner.send(applyGuildEmbedColorToPayload({ embeds: [welcomeEmbed] }, guild.id));
     }
   } catch (err) {
     console.error("Failed to send welcome DM to owner:", err);
