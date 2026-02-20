@@ -64,3 +64,21 @@ export function getLatestCryptoSubmissionByReceipt(receipt) {
   const match = loadPayments().find(entry => String(entry.receipt || "").trim() === normalized);
   return match || null;
 }
+
+export function updateLatestCryptoSubmissionByReceipt(receipt, patch = {}) {
+  if (!receipt) return null;
+
+  const normalized = String(receipt).trim();
+  const payments = loadPayments();
+  const index = payments.findIndex(entry => String(entry.receipt || "").trim() === normalized);
+  if (index === -1) return null;
+
+  payments[index] = {
+    ...payments[index],
+    ...patch,
+    updatedAt: new Date().toISOString()
+  };
+
+  savePayments(payments);
+  return payments[index];
+}
