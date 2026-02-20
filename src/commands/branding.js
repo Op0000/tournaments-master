@@ -1,7 +1,33 @@
 import { SlashCommandBuilder } from "discord.js";
 import { PermissionFlagsBits, EmbedBuilder } from "discord.js";
+import axios from "axios";
 import { hasFeature, getPremiumStatus } from "../premium/premiumUtils.js";
 import branding from "../premium/branding.js";
+
+const DISCORD_API_BASE = "https://discord.com/api/v10";
+
+async function imageUrlToDataUri(url) {
+  const response = await axios.get(url, { responseType: "arraybuffer", timeout: 15000 });
+  const contentType = response.headers["content-type"] || "";
+  if (!/^(image\/(png|jpeg|webp|gif))$/i.test(contentType)) {
+    throw new Error("Image must be png, jpeg, webp, or gif");
+  }
+  const base64 = Buffer.from(response.data).toString("base64");
+  return `data:${contentType};base64,${base64}`;
+}
+
+async function patchBotGuildProfile(guildId, payload) {
+  const token = process.env.DISCORD_TOKEN;
+  if (!token) throw new Error("DISCORD_TOKEN is missing");
+
+  await axios.patch(`${DISCORD_API_BASE}/guilds/${guildId}/members/@me`, payload, {
+    headers: {
+      Authorization: `Bot ${token}`,
+      "Content-Type": "application/json"
+    },
+    timeout: 15000
+  });
+}
 
 export const data = new SlashCommandBuilder()
   .setName("branding")
@@ -64,28 +90,69 @@ export async function execute(interaction) {
       if (!hasFeature(guildId, "customBranding")) return interaction.reply({ content: "This requires a Pro or higher plan.", ephemeral: true });
       const name = interaction.options.getString("name");
       branding.validateAndSetCustomization(guildId, { customName: name });
-      return interaction.reply({ content: "✅ Custom guild name updated.", ephemeral: true });
+
+      let profileNote = "";
+      try {
+        const nick = name.slice(0, 32);
+        if (interaction.guild?.members?.me) {
+          await interaction.guild.members.me.setNickname(nick);
+          profileNote = " Bot nickname updated.";
+        }
+      } catch (e) {
+        profileNote = " Stored for embeds, but bot nickname update failed (check Manage Nicknames permission).";
+      }
+
+      return interaction.reply({ content: `✅ Custom guild name updated.${profileNote}`, ephemeral: true });
     }
 
     if (sub === "set-bio") {
       if (!hasFeature(guildId, "customBranding")) return interaction.reply({ content: "This requires a Pro or higher plan.", ephemeral: true });
       const bio = interaction.options.getString("bio");
       branding.validateAndSetCustomization(guildId, { customBio: bio });
-      return interaction.reply({ content: "✅ Custom guild bio updated.", ephemeral: true });
+
+      let profileNote = "";
+      try {
+        await patchBotGuildProfile(guildId, { bio: bio.slice(0, 190) });
+        profileNote = " Bot guild bio updated.";
+      } catch (e) {
+        profileNote = " Stored for embeds, but bot guild bio update failed (may be unsupported in this guild/API).";
+      }
+
+      return interaction.reply({ content: `✅ Custom guild bio updated.${profileNote}`, ephemeral: true });
     }
 
     if (sub === "set-avatar") {
       if (!hasFeature(guildId, "customBranding")) return interaction.reply({ content: "This requires a Pro or higher plan.", ephemeral: true });
       const url = interaction.options.getString("url");
       branding.validateAndSetCustomization(guildId, { avatarUrl: url });
-      return interaction.reply({ content: "✅ Custom guild avatar updated.", ephemeral: true });
+
+      let profileNote = "";
+      try {
+        const avatarData = await imageUrlToDataUri(url);
+        await patchBotGuildProfile(guildId, { avatar: avatarData });
+        profileNote = " Bot guild avatar updated.";
+      } catch (e) {
+        profileNote = " Stored for embeds, but bot guild avatar update failed (check image URL/size/API support).";
+      }
+
+      return interaction.reply({ content: `✅ Custom guild avatar updated.${profileNote}`, ephemeral: true });
     }
 
     if (sub === "set-banner") {
       if (!hasFeature(guildId, "customBranding")) return interaction.reply({ content: "This requires a Pro or higher plan.", ephemeral: true });
       const url = interaction.options.getString("url");
       branding.validateAndSetCustomization(guildId, { bannerUrl: url });
-      return interaction.reply({ content: "✅ Custom guild banner updated.", ephemeral: true });
+
+      let profileNote = "";
+      try {
+        const bannerData = await imageUrlToDataUri(url);
+        await patchBotGuildProfile(guildId, { banner: bannerData });
+        profileNote = " Bot guild banner updated.";
+      } catch (e) {
+        profileNote = " Stored for embeds, but bot guild banner update failed (check image URL/size/API support).";
+      }
+
+      return interaction.reply({ content: `✅ Custom guild banner updated.${profileNote}`, ephemeral: true });
     }
 
     if (sub === "set-footer") {
@@ -120,7 +187,19 @@ export async function execute(interaction) {
         customBio: null,
         customEmoji: {}
       });
-      return interaction.reply({ content: "✅ Branding reset to defaults", ephemeral: true });
+
+      let profileNote = "";
+      try {
+        if (interaction.guild?.members?.me) {
+          await interaction.guild.members.me.setNickname(null);
+        }
+        await patchBotGuildProfile(guildId, { avatar: null, banner: null, bio: null });
+        profileNote = " Bot guild profile reset attempted.";
+      } catch (e) {
+        profileNote = " Stored branding reset, but bot guild profile reset was partial/failed.";
+      }
+
+      return interaction.reply({ content: `✅ Branding reset to defaults.${profileNote}`, ephemeral: true });
     }
 
     return interaction.reply({ content: "Unknown subcommand", ephemeral: true });
