@@ -1,6 +1,32 @@
 import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
+import { createPaymentIntent } from "../storage/paymentIntents.js";
 
 export const ownerOnly = true;
+
+const PAYMENT_RECIPIENT_NAME = "VG Tournaments";
+const CRYPTO_WALLETS = {
+  LTC: {
+    network: "Litecoin",
+    address: process.env.CRYPTO_LTC_ADDRESS || "ltc1qundwpf3rj6n9adseaymvudkp8fx8xm3nl0m4dc"
+  },
+  SOL: {
+    network: "Solana",
+    address: process.env.CRYPTO_SOL_ADDRESS || "BFve6VwyHbksJmp8g3p66jD3bcR3g6URmWAainKUkoTG"
+  },
+  USDT_SPL: {
+    network: "USDT (SPL)",
+    address: process.env.CRYPTO_USDT_SPL_ADDRESS || "BFve6VwyHbksJmp8g3p66jD3bcR3g6URmWAainKUkoTG"
+  }
+};
+
+const MODE_LABELS = {
+  UPI: "UPI",
+  LTC: "LTC",
+  SOL: "SOL",
+  USDT_SPL: "USDT (SPL)"
+};
+
+const CRYPTO_PAYMENT_EXPIRY_MINUTES = 15;
 
 export const data = new SlashCommandBuilder()
   .setName("payment")
@@ -14,7 +40,12 @@ export const data = new SlashCommandBuilder()
     option.setName("mode")
       .setDescription("Payment mode")
       .setRequired(true)
-      .addChoices({ name: "UPI", value: "UPI" })
+      .addChoices(
+        { name: "UPI", value: "UPI" },
+        { name: "LTC", value: "LTC" },
+        { name: "SOL", value: "SOL" },
+        { name: "USDT (SPL)", value: "USDT_SPL" }
+      )
   )
   .addNumberOption(option =>
     option.setName("amount")
@@ -36,9 +67,11 @@ export async function execute(interaction) {
 
   const amount = interaction.options.getNumber("amount");
   const mode = interaction.options.getString("mode");
+  const modeLabel = MODE_LABELS[mode] || mode;
   const buyer = interaction.options.getString("buyer");
   const receiptId = `TM-${Date.now()}-${interaction.user.id.slice(-4)}`;
   const createdAtIso = new Date().toISOString();
+  const expiresAtIso = new Date(Date.now() + CRYPTO_PAYMENT_EXPIRY_MINUTES * 60 * 1000).toISOString();
   const buyerName = buyer || interaction.user.tag || interaction.user.username;
 
   const defaultBaseUrl = (process.env.VERIFICATION_URL || "http://bot.vgtournaments.games:9016").replace(/\/$/, "");
@@ -56,6 +89,36 @@ export async function execute(interaction) {
     parsed.searchParams.set("receipt", receiptId);
     parsed.searchParams.set("time", createdAtIso);
     parsed.searchParams.set("buyer", buyerName);
+    if (mode !== "UPI") {
+      const wallet = CRYPTO_WALLETS[mode];
+      if (!wallet?.address) {
+        return interaction.reply({
+          content: `❌ Wallet address is missing for mode ${mode}. Please configure it before using this mode.`,
+          ephemeral: true
+        });
+      }
+
+      parsed.searchParams.set("wallet", wallet.address);
+      parsed.searchParams.set("network", wallet.network);
+      parsed.searchParams.set("expires", expiresAtIso);
+
+      try {
+        createPaymentIntent({
+          receipt: receiptId,
+          mode,
+          amountInr: amount.toFixed(2),
+          buyer: buyerName,
+          wallet: wallet.address,
+          network: wallet.network,
+          createdBy: interaction.user.id,
+          createdAt: createdAtIso,
+          expiresAt: expiresAtIso,
+          status: "awaiting_payment"
+        });
+      } catch (intentErr) {
+        console.error("Failed to create payment intent:", intentErr);
+      }
+    }
     paymentUrl = parsed.toString();
   } catch (error) {
     return interaction.reply({
@@ -66,18 +129,34 @@ export async function execute(interaction) {
 
   const embed = new EmbedBuilder()
     .setTitle("💳 Premium Payment")
-    .setDescription(`Click **Pay** to continue on our website and complete payment via **${mode}**.\n\n⚠️ You will be leaving discord to complete your payment.`)
+    .setDescription(`Click **Pay** to continue on our website and complete payment via **${modeLabel}**.\n\n⚠️ You will be leaving discord to complete your payment.`)
     .addFields(
       { name: "Amount", value: `₹${amount.toFixed(2)}`, inline: true },
-      { name: "Mode", value: mode, inline: true },
+      { name: "Mode", value: modeLabel, inline: true },
       { name: "Receipt", value: receiptId, inline: true },
       { name: "Time", value: `<t:${Math.floor(new Date(createdAtIso).getTime() / 1000)}:F>`, inline: false },
       { name: "Who is buying?", value: buyerName, inline: false },
-      { name: "Recipient", value: "Raghav Chaudhary", inline: false }
+      { name: "Recipient", value: PAYMENT_RECIPIENT_NAME, inline: false }
     )
     .setColor(0x00ff00)
     .setFooter({ text: "After payment, share your confirmation with the support team." })
     .setTimestamp();
+
+  if (mode !== "UPI") {
+    const wallet = CRYPTO_WALLETS[mode];
+    if (wallet) {
+      embed.addFields(
+        { name: "Network", value: wallet.network, inline: true },
+        { name: "Wallet", value: wallet.address, inline: false },
+        {
+          name: "Payment Expiry",
+          value: `Expires in 15 minutes (<t:${Math.floor(new Date(expiresAtIso).getTime() / 1000)}:R>)`,
+          inline: false
+        }
+      );
+      embed.setFooter({ text: "Crypto payment expires in 15 minutes. Submit transaction hash before expiry." });
+    }
+  }
 
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder()

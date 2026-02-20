@@ -132,6 +132,60 @@
       color: #94a3b8;
       word-break: break-word;
     }
+
+    .tx-section {
+      margin-top: 14px;
+      display: none;
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .tx-section h3 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+    }
+
+    .tx-section p {
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+    }
+
+    .tx-input {
+      width: 100%;
+      box-sizing: border-box;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #020617;
+      color: #e2e8f0;
+      padding: 10px;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }
+
+    .tx-status {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      color: #93c5fd;
+      min-height: 18px;
+    }
+
+    .track-section {
+      margin-top: 14px;
+      display: none;
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .track-status {
+      margin-top: 8px;
+      font-size: 0.88rem;
+      color: #cbd5e1;
+      min-height: 18px;
+    }
   </style>
 </head>
 <body>
@@ -143,9 +197,12 @@
       <div class="details-row"><span class="label">Receipt</span><span class="value" id="receiptVal">-</span></div>
       <div class="details-row"><span class="label">Amount</span><span class="value" id="amountVal">₹0.00</span></div>
       <div class="details-row"><span class="label">Mode</span><span class="value" id="modeVal">UPI</span></div>
+      <div class="details-row"><span class="label">Network</span><span class="value" id="networkVal">UPI</span></div>
       <div class="details-row"><span class="label">Time</span><span class="value" id="timeVal">-</span></div>
+      <div class="details-row"><span class="label">Payment Expiry</span><span class="value" id="expiryVal">-</span></div>
       <div class="details-row"><span class="label">Who is buying?</span><span class="value" id="buyerVal">-</span></div>
-      <div class="details-row"><span class="label">Recipient</span><span class="value">Raghav Chaudhary</span></div>
+      <div class="details-row"><span class="label">Recipient</span><span class="value" id="recipientVal">VG Tournaments</span></div>
+      <div class="details-row"><span class="label">Wallet / UPI</span><span class="value" id="walletVal">-</span></div>
     </section>
     <div class="actions">
       <button class="button" id="showQrBtn" type="button">View QR</button>
@@ -157,49 +214,145 @@
       <img id="qrImage" alt="Payment QR Code" />
       <div class="small" id="upiText"></div>
     </section>
+
+    <section class="tx-section" id="txSection">
+      <h3>Submit Transaction Hash</h3>
+      <p>After completing crypto payment, submit your transaction hash for verification.</p>
+      <input class="tx-input" id="txHashInput" type="text" placeholder="Paste transaction hash here" />
+      <button class="button" id="submitTxBtn" type="button">Submit Tx Hash</button>
+      <div class="tx-status" id="txStatus"></div>
+    </section>
+
+    <section class="track-section" id="trackSection">
+      <h3>Track Payment</h3>
+      <p>Use your receipt to check current verification status.</p>
+      <button class="button secondary" id="trackStatusBtn" type="button">Check Payment Status</button>
+      <div class="track-status" id="trackStatus"></div>
+    </section>
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script>
     const params = new URLSearchParams(window.location.search);
     const amountRaw = params.get('amount');
-    const modeRaw = params.get('mode') || 'UPI';
+    const modeRaw = (params.get('mode') || 'UPI').toUpperCase();
     const receiptRaw = params.get('receipt');
     const timeRaw = params.get('time');
+    const expiresRaw = params.get('expires');
     const buyerRaw = params.get('buyer');
+    const walletRaw = params.get('wallet');
+    const networkRaw = params.get('network');
+
+    const modeLabels = {
+      UPI: 'UPI',
+      LTC: 'LTC',
+      SOL: 'SOL',
+      USDT_SPL: 'USDT (SPL)'
+    };
+
+    const networkDefaults = {
+      UPI: 'UPI',
+      LTC: 'Litecoin',
+      SOL: 'Solana',
+      USDT_SPL: 'USDT (SPL)'
+    };
+
+    const walletDefaults = {
+      LTC: 'ltc1qundwpf3rj6n9adseaymvudkp8fx8xm3nl0m4dc',
+      SOL: 'BFve6VwyHbksJmp8g3p66jD3bcR3g6URmWAainKUkoTG',
+      USDT_SPL: 'BFve6VwyHbksJmp8g3p66jD3bcR3g6URmWAainKUkoTG'
+    };
+
+    const mode = modeLabels[modeRaw] ? modeRaw : 'UPI';
+    const isCryptoMode = mode !== 'UPI';
+    const displayMode = modeLabels[mode];
+    const network = networkRaw || networkDefaults[mode];
 
     const amountNum = Number(amountRaw);
     const amount = Number.isFinite(amountNum) && amountNum > 0 ? amountNum : 99;
-    const mode = modeRaw.toUpperCase() === 'UPI' ? 'UPI' : 'UPI';
     const receipt = receiptRaw || `TM-${Date.now()}`;
     const parsedTime = timeRaw ? new Date(timeRaw) : new Date();
     const displayTime = Number.isNaN(parsedTime.getTime()) ? new Date().toLocaleString() : parsedTime.toLocaleString();
+    const timeIso = Number.isNaN(parsedTime.getTime()) ? new Date().toISOString() : parsedTime.toISOString();
+    const parsedExpiry = expiresRaw ? new Date(expiresRaw) : new Date(parsedTime.getTime() + 15 * 60 * 1000);
+    const expiryIso = Number.isNaN(parsedExpiry.getTime()) ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : parsedExpiry.toISOString();
+    const expiryDate = new Date(expiryIso);
+    const displayExpiry = expiryDate.toLocaleString();
     const buyerDisplay = buyerRaw || 'Unknown Buyer';
+    const recipientDisplay = mode === 'UPI' ? 'Raghav Chaudhary' : 'VG Tournaments';
+    const wallet = mode === 'UPI'
+      ? 'ch-raghav@fam'
+      : (walletRaw || walletDefaults[mode] || 'Unavailable');
 
     const upiUrl = `upi://pay?pa=ch-raghav@fam&pn=RaghavChaudhary&am=${amount.toFixed(2)}`;
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(upiUrl)}`;
+    const qrPayload = mode === 'UPI' ? upiUrl : wallet;
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(qrPayload)}`;
 
-    document.getElementById('meta').textContent = 'Review the payment receipt details below before opening QR.';
+    document.getElementById('meta').textContent = mode === 'UPI'
+      ? 'Review the payment receipt details below before opening QR.'
+      : 'Review details, send payment to the wallet, then submit your transaction hash within 15 minutes.';
     document.getElementById('receiptVal').textContent = receipt;
     document.getElementById('amountVal').textContent = `₹${amount.toFixed(2)}`;
-    document.getElementById('modeVal').textContent = mode;
+    document.getElementById('modeVal').textContent = displayMode;
+    document.getElementById('networkVal').textContent = network;
     document.getElementById('timeVal').textContent = displayTime;
+    document.getElementById('expiryVal').textContent = mode === 'UPI' ? 'Not Applicable' : `${displayExpiry} (15 min window)`;
     document.getElementById('buyerVal').textContent = buyerDisplay;
-    document.getElementById('upiText').textContent = upiUrl;
+    document.getElementById('recipientVal').textContent = recipientDisplay;
+    document.getElementById('walletVal').textContent = wallet;
+    document.getElementById('upiText').textContent = mode === 'UPI' ? upiUrl : `Send to wallet: ${wallet}`;
 
     const btn = document.getElementById('showQrBtn');
     const copyBtn = document.getElementById('copyReceiptBtn');
     const downloadBtn = document.getElementById('downloadReceiptBtn');
     const wrap = document.getElementById('qrWrap');
     const img = document.getElementById('qrImage');
+    const txSection = document.getElementById('txSection');
+    const txHashInput = document.getElementById('txHashInput');
+    const submitTxBtn = document.getElementById('submitTxBtn');
+    const txStatus = document.getElementById('txStatus');
+    const trackSection = document.getElementById('trackSection');
+    const trackStatusBtn = document.getElementById('trackStatusBtn');
+    const trackStatus = document.getElementById('trackStatus');
+
+    function isExpired() {
+      return Date.now() > expiryDate.getTime();
+    }
+
+    function updateExpiryState() {
+      if (mode === 'UPI') {
+        document.getElementById('expiryVal').textContent = 'Not Applicable';
+        return;
+      }
+
+      const minutesLeft = Math.max(0, Math.ceil((expiryDate.getTime() - Date.now()) / 60000));
+      if (minutesLeft > 0) {
+        document.getElementById('expiryVal').textContent = `${displayExpiry} (${minutesLeft} min left)`;
+      } else {
+        document.getElementById('expiryVal').textContent = `${displayExpiry} (Expired)`;
+        submitTxBtn.disabled = true;
+        txHashInput.disabled = true;
+        txStatus.textContent = 'Payment link expired. Please generate a new payment link.';
+      }
+    }
+
+    if (isCryptoMode) {
+      txSection.style.display = 'block';
+      trackSection.style.display = 'block';
+      updateExpiryState();
+      setInterval(updateExpiryState, 15000);
+    }
 
     const receiptSummary = [
       `Receipt: ${receipt}`,
       `Amount: ₹${amount.toFixed(2)}`,
-      `Mode: ${mode}`,
+      `Mode: ${displayMode}`,
+      `Network: ${network}`,
       `Time: ${displayTime}`,
+      `Payment Expiry: ${displayExpiry}`,
       `Who is buying?: ${buyerDisplay}`,
-      'Recipient: Raghav Chaudhary'
+      `Recipient: ${recipientDisplay}`,
+      `Wallet / UPI: ${wallet}`
     ].join('\n');
 
     async function copyReceiptToClipboard() {
@@ -262,10 +415,10 @@
       doc.setFontSize(10.5);
       doc.text(`Receipt ID: ${receipt}`, left + 14, 158);
       doc.text(`Generated At: ${displayTime}`, left + 14, 176);
-      doc.text(`Mode: ${mode}`, left + 14, 194);
+      doc.text(`Mode: ${displayMode}`, left + 14, 194);
       doc.text(`Amount: INR ${amount.toFixed(2)}`, left + 270, 158);
-      doc.text('Recipient: Raghav Chaudhary', left + 270, 176);
-      doc.text('Source: Discord Payment Link', left + 270, 194);
+      doc.text(`Network: ${network}`, left + 270, 176);
+      doc.text(`Expiry: ${displayExpiry}`, left + 270, 194);
 
       function drawCopyCard(title, yStart) {
         doc.setDrawColor(203, 213, 225);
@@ -281,10 +434,13 @@
         const rows = [
           ['Who is buying?', buyerDisplay],
           ['Amount', `INR ${amount.toFixed(2)}`],
-          ['Mode', mode],
+          ['Mode', displayMode],
+          ['Network', network],
           ['Receipt', receipt],
           ['Time', displayTime],
-          ['Recipient', 'Raghav Chaudhary']
+          ['Payment Expiry', displayExpiry],
+          ['Recipient', recipientDisplay],
+          ['Wallet / UPI', wallet]
         ];
 
         let rowY = yStart + 48;
@@ -354,8 +510,84 @@
       doc.save(filename);
     }
 
+    async function submitTxHash() {
+      if (isExpired()) {
+        txStatus.textContent = 'Payment link expired. Please generate a new payment link.';
+        return;
+      }
+
+      const txHash = txHashInput.value.trim();
+      if (!txHash) {
+        txStatus.textContent = 'Please enter transaction hash first.';
+        return;
+      }
+
+      submitTxBtn.disabled = true;
+      txStatus.textContent = 'Submitting transaction hash...';
+
+      try {
+        const response = await fetch('/api/payments/crypto/submit', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            receipt,
+            txHash,
+            mode,
+            amount: amount.toFixed(2),
+            buyer: buyerDisplay,
+            time: timeIso,
+            expiresAt: expiryIso,
+            wallet,
+            network
+          })
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) {
+          txStatus.textContent = data.error || 'Failed to submit transaction hash.';
+          submitTxBtn.disabled = false;
+          return;
+        }
+
+        txStatus.textContent = 'Transaction hash submitted successfully. Verification is pending.';
+        submitTxBtn.textContent = 'Submitted';
+        txHashInput.disabled = true;
+      } catch {
+        txStatus.textContent = 'Unable to submit right now. Please try again in a moment.';
+        submitTxBtn.disabled = false;
+      }
+    }
+
+    async function checkPaymentStatus() {
+      trackStatusBtn.disabled = true;
+      trackStatus.textContent = 'Checking payment status...';
+
+      try {
+        const response = await fetch(`/api/payments/crypto/status?receipt=${encodeURIComponent(receipt)}`);
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data.ok) {
+          trackStatus.textContent = data.error || 'Unable to fetch payment status.';
+          trackStatusBtn.disabled = false;
+          return;
+        }
+
+        const status = String(data.status || 'unknown').replace(/_/g, ' ');
+        const submittedText = data.submittedAt ? ` | Submitted: ${new Date(data.submittedAt).toLocaleString()}` : '';
+        trackStatus.textContent = `Status: ${status}${submittedText}`;
+      } catch {
+        trackStatus.textContent = 'Unable to fetch payment status right now.';
+      }
+
+      trackStatusBtn.disabled = false;
+    }
+
     copyBtn.addEventListener('click', copyReceiptToClipboard);
     downloadBtn.addEventListener('click', () => buildReceiptPdf({ autoDownload: false }));
+    submitTxBtn.addEventListener('click', submitTxHash);
+    trackStatusBtn.addEventListener('click', checkPaymentStatus);
 
     btn.addEventListener('click', () => {
       img.src = qrUrl;

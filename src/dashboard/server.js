@@ -39,6 +39,8 @@ import {
   loadGuild,
   saveGuild
 } from '../storage/guildStore.js';
+import { createCryptoPaymentSubmission, getLatestCryptoSubmissionByReceipt, hasCryptoTxHash } from '../storage/cryptoPayments.js';
+import { getPaymentIntentByReceipt, updatePaymentIntentByReceipt } from '../storage/paymentIntents.js';
 
 import { getTokenData, validateAndConsumeToken } from '../storage/verificationTokens.js';
 import fs from 'fs';
@@ -248,6 +250,156 @@ app.get('/api/status', (_, res) => {
     ping: client?.ws.ping || 0,
     memory: Math.round(process.memoryUsage().rss / 1024 / 1024)
   });
+});
+
+app.post('/api/payments/crypto/submit', async (req, res) => {
+  try {
+    const {
+      receipt,
+      txHash,
+      mode,
+      amount,
+      buyer,
+      time,
+      wallet,
+      network
+    } = req.body || {};
+
+    const normalized = {
+      receipt: String(receipt || '').trim(),
+      txHash: String(txHash || '').trim(),
+      mode: String(mode || '').trim().toUpperCase(),
+      amount: String(amount || '').trim(),
+      buyer: String(buyer || '').trim(),
+      time: String(time || '').trim(),
+      wallet: String(wallet || '').trim(),
+      network: String(network || '').trim()
+    };
+
+    if (!normalized.receipt || !normalized.txHash || !normalized.mode || !normalized.amount || !normalized.buyer || !normalized.wallet) {
+      return res.status(400).json({ ok: false, error: 'Missing required payment fields.' });
+    }
+
+    const supportedModes = new Set(['LTC', 'SOL', 'USDT_SPL']);
+    if (!supportedModes.has(normalized.mode)) {
+      return res.status(400).json({ ok: false, error: 'Unsupported payment mode for crypto submission.' });
+    }
+
+    const txHashValidators = {
+      LTC: /^[a-fA-F0-9]{64}$/,
+      SOL: /^[1-9A-HJ-NP-Za-km-z]{64,128}$/,
+      USDT_SPL: /^[1-9A-HJ-NP-Za-km-z]{64,128}$/
+    };
+
+    if (!txHashValidators[normalized.mode].test(normalized.txHash)) {
+      return res.status(400).json({ ok: false, error: 'Transaction hash format looks invalid for selected mode.' });
+    }
+
+    if (hasCryptoTxHash(normalized.txHash)) {
+      return res.status(409).json({ ok: false, error: 'This transaction hash is already submitted.' });
+    }
+
+    const intent = getPaymentIntentByReceipt(normalized.receipt);
+    if (!intent) {
+      return res.status(404).json({ ok: false, error: 'Payment receipt not found or not initialized.' });
+    }
+
+    const expiresAtMs = Date.parse(intent.expiresAt || '');
+    if (Number.isFinite(expiresAtMs) && Date.now() > expiresAtMs) {
+      updatePaymentIntentByReceipt(normalized.receipt, { status: 'expired' });
+      return res.status(410).json({ ok: false, error: 'Payment has expired. Please generate a new payment link.' });
+    }
+
+    if (intent.mode && intent.mode !== normalized.mode) {
+      return res.status(400).json({ ok: false, error: 'Payment mode does not match this receipt.' });
+    }
+
+    const submission = createCryptoPaymentSubmission({
+      receipt: normalized.receipt,
+      txHash: normalized.txHash,
+      mode: normalized.mode,
+      amount: normalized.amount,
+      buyer: normalized.buyer,
+      time: normalized.time || new Date().toISOString(),
+      wallet: normalized.wallet,
+      network: normalized.network || normalized.mode
+    });
+
+    updatePaymentIntentByReceipt(normalized.receipt, {
+      status: 'pending_review',
+      txHash: normalized.txHash,
+      submittedAt: new Date().toISOString()
+    });
+
+    const client = app.get('discordClient');
+    const paymentLogChannelId = process.env.PAYMENT_LOG_CHANNEL_ID || '1474275186344726629';
+
+    if (client && paymentLogChannelId) {
+      try {
+        const channel = client.channels.cache.get(paymentLogChannelId) || await client.channels.fetch(paymentLogChannelId);
+        if (channel?.isTextBased()) {
+          await channel.send({
+            content: [
+              '📥 **New Crypto Payment Submission**',
+              `Receipt: ${submission.receipt}`,
+              `Mode: ${submission.mode}`,
+              `Amount (INR): ${submission.amount}`,
+              `Who is buying?: ${submission.buyer}`,
+              `Network: ${submission.network}`,
+              `Wallet: ${submission.wallet}`,
+              `Time: ${submission.time}`,
+              `Tx Hash: ${submission.txHash}`,
+              `Status: ${submission.status}`
+            ].join('\n')
+          });
+        }
+      } catch (notifyErr) {
+        console.error('Failed to send crypto payment log to Discord:', notifyErr);
+      }
+    }
+
+    return res.json({ ok: true, status: submission.status, id: submission.id });
+  } catch (err) {
+    console.error('Crypto payment submission error:', err);
+    return res.status(500).json({ ok: false, error: 'Failed to submit transaction hash.' });
+  }
+});
+
+app.get('/api/payments/crypto/status', (req, res) => {
+  try {
+    const receipt = String(req.query.receipt || '').trim();
+    if (!receipt) {
+      return res.status(400).json({ ok: false, error: 'Receipt is required.' });
+    }
+
+    const intent = getPaymentIntentByReceipt(receipt);
+    if (!intent) {
+      return res.status(404).json({ ok: false, error: 'Payment receipt not found.' });
+    }
+
+    const now = Date.now();
+    const expiresAtMs = Date.parse(intent.expiresAt || '');
+    let status = intent.status || 'awaiting_payment';
+
+    if (status === 'awaiting_payment' && Number.isFinite(expiresAtMs) && now > expiresAtMs) {
+      status = 'expired';
+      updatePaymentIntentByReceipt(receipt, { status: 'expired' });
+    }
+
+    const submission = getLatestCryptoSubmissionByReceipt(receipt);
+
+    return res.json({
+      ok: true,
+      receipt,
+      status,
+      expiresAt: intent.expiresAt || null,
+      submittedAt: submission?.createdAt || intent.submittedAt || null,
+      txHash: submission?.txHash || intent.txHash || null
+    });
+  } catch (err) {
+    console.error('Crypto payment status error:', err);
+    return res.status(500).json({ ok: false, error: 'Failed to fetch payment status.' });
+  }
 });
 
 app.get('/privacy-policy', (_, res) => {
