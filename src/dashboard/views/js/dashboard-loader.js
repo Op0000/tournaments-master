@@ -1,18 +1,14 @@
 /**
  * Dashboard Loader - Handles dynamic section loading and navigation
- * This script loads individual section HTML files into the main dashboard
- * and manages section navigation, routing, and state management
  */
 
-const API_BASE = '';
-let currentGuildId = '';
-let guilds = [];
-let currentTournament = null;
-let currentPremiumStatus = null;
-let currentPlan = null;
-let currentWebhookId = null;
+if (typeof window.currentGuildId === "undefined") window.currentGuildId = "";
+if (typeof window.guilds === "undefined") window.guilds = [];
+if (typeof window.currentTournament === "undefined") window.currentTournament = null;
+if (typeof window.currentPremiumStatus === "undefined") window.currentPremiumStatus = null;
+if (typeof window.currentPlan === "undefined") window.currentPlan = null;
+if (typeof window.currentWebhookId === "undefined") window.currentWebhookId = null;
 
-// Section registry - map of sections to their file paths
 const SECTIONS = {
   tournaments: '/dashboard/sections/tournaments.html',
   automations: '/dashboard/sections/automations.html',
@@ -23,575 +19,128 @@ const SECTIONS = {
   webhooks: '/dashboard/sections/webhooks.html'
 };
 
-/**
- * Initialize dashboard on page load
- */
 window.addEventListener('DOMContentLoaded', async () => {
-  console.log('🚀 Dashboard initializing...');
+  setupEventListeners();
+  await checkAuth();
+  await loadInitialSection();
   
-  try {
-    setupEventListeners();
-    console.log('✓ Event listeners setup');
-    
-    await checkAuth();
-    console.log('✓ Authentication checked');
-    
-    await loadGuilds();
-    console.log('✓ Guilds loaded');
-    
-    await loadInitialSection();
-    console.log('✓ Initial section loaded');
-    
-    // Periodically update overview if active
-    setInterval(() => {
-      const activeSection = document.querySelector('.sidebar-item.active')?.dataset.section;
-      if (activeSection === 'overview' || activeSection === 'analytics') {
-        const initFn = window[`init${toPascalCase(activeSection)}`];
-        if (typeof initFn === 'function') initFn();
-      }
-    }, 30000);
-    
-    console.log('✅ Dashboard initialized successfully');
-  } catch (err) {
-    console.error('❌ Dashboard initialization failed:', err);
-    showAlert('Failed to initialize dashboard: ' + err.message, 'error');
-  }
+  setInterval(() => {
+    const pathParts = window.location.pathname.split('/');
+    const activeSection = pathParts[pathParts.length - 1] || 'overview';
+    if (activeSection === 'overview' || activeSection === 'analytics') {
+      const initFn = window[`init${toPascalCase(activeSection)}`];
+      if (typeof initFn === 'function') initFn();
+    }
+  }, 30000);
 });
 
-/**
- * Setup global event listeners
- */
 function setupEventListeners() {
-  document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar);
-  document.getElementById('sidebarBackdrop').addEventListener('click', closeSidebar);
-  
-  // Keyboard shortcuts
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeSidebar();
+  const toggleBtn = document.getElementById('sidebarToggle');
+  const backdrop = document.getElementById('sidebarBackdrop');
+  if (toggleBtn) toggleBtn.addEventListener('click', () => {
+    document.getElementById('sidebar')?.classList.toggle('open');
+    document.getElementById('sidebarBackdrop')?.classList.toggle('active');
+  });
+  if (backdrop) backdrop.addEventListener('click', () => {
+    document.getElementById('sidebar')?.classList.remove('open');
+    document.getElementById('sidebarBackdrop')?.classList.remove('active');
   });
 }
 
-/**
- * Check authentication status and load user data
- */
 async function checkAuth() {
   try {
-    console.log('Checking authentication...');
-    
-    // Update header to show we're checking
-    const header = document.getElementById('guildNameHeader');
-    if (header) header.textContent = 'Connecting to server...';
-    
-    // Add timeout to prevent infinite loading
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
-    
-    // Force no-cache to prevent mobile browser caching issues
-    const res = await fetch('/api/auth/me', { 
-      signal: controller.signal,
-      cache: 'no-store',
-      headers: { 'Cache-Control': 'no-cache' }
-    });
-    clearTimeout(timeoutId);
-    
-    console.log('✅ /api/auth/me responded with status:', res.status);
-    
-    if (!res.ok) {
-      console.error('❌ Auth check failed, status:', res.status);
-      const errorData = await res.json().catch(() => ({ error: 'Unknown error' }));
-      console.error('Error data:', errorData);
-      
-      // Check session diagnostic before redirecting
-      if (header) header.textContent = 'Checking session...';
-      try {
-        const debugRes = await fetch('/api/debug/session', { cache: 'no-store' });
-        if (debugRes.ok) {
-          const debugData = await debugRes.json();
-          console.log('🔍 Session debug:', debugData);
-          
-          if (debugData.hasUser && debugData.guildsCount > 0) {
-            // Session exists but /api/auth/me failed - show helpful error
-            if (header) {
-              header.textContent = `⚠️ ${debugData.guildsCount} servers found but can't load`;
-            }
-            showAlert(`Session found (${debugData.guildsCount} servers, user: ${debugData.username}) but auth endpoint returned ${res.status}. Error: ${errorData.error}`, 'warning');
-            
-            // Add visible debug info to page
-            const debugInfo = document.createElement('div');
-            debugInfo.style.cssText = 'position:fixed;bottom:10px;left:10px;background:#1f2937;color:#f87171;padding:12px;border-radius:8px;font-size:12px;max-width:90%;z-index:9999;';
-            debugInfo.innerHTML = `<strong>Debug Info:</strong><br>Status: ${res.status}<br>Session: ${debugData.sessionID}<br>Guilds: ${debugData.guildsCount}<br>Error: ${errorData.error}`;
-            document.body.appendChild(debugInfo);
-            return;
-          }
-        }
-      } catch (e) {
-        console.error('Failed to get debug info:', e);
-      }
-      
-      if (header) header.textContent = 'Redirecting to login...';
-      try {
-        const loginRes = await fetch('/api/auth/login');
-        if (loginRes.ok) {
-          const body = await loginRes.json();
-          if (body.url) {
-            window.location.href = body.url;
-            return;
-          }
-        }
-      } catch (e) {
-        console.error('Failed to get login URL:', e);
-      }
-
-      // Fallback: go to root where user can click login
-      window.location.href = '/';
-      return;
-    }
-    
-    if (header) header.textContent = 'Loading server data...';
+    const res = await fetch('/api/auth/me', { cache: 'no-store' });
+    if (!res.ok) { window.location.href = '/'; return; }
     const data = await res.json();
-    console.log('✅ Auth response received:', { 
-      hasUser: !!data.user, 
-      userId: data.user?.id,
-      username: data.user?.username,
-      hasGuilds: !!data.guilds,
-      guildCount: data.guilds?.length || 0
-    });
-    
-    // Display user profile
-    displayUserProfile(data.user);
-    
-    // Load guilds from the same response
-    if (data.guilds && Array.isArray(data.guilds) && data.guilds.length > 0) {
-      guilds = data.guilds;
-      console.log('✅ Setting guilds:', guilds.length, 'servers');
-      populateGuildSelect();
-      
-      // Try to get guild from URL or session storage first
-      const urlParams = new URLSearchParams(window.location.search);
-      const urlGuildId = urlParams.get('guild');
-      const storedGuildId = sessionStorage.getItem('currentGuildId');
-      
-      if (urlGuildId && guilds.some(g => g.id === urlGuildId)) {
-        currentGuildId = urlGuildId;
-      } else if (storedGuildId && guilds.some(g => g.id === storedGuildId)) {
-        currentGuildId = storedGuildId;
-      } else {
-        currentGuildId = guilds[0].id;
-      }
-      
+    if (data.user) {
+      document.getElementById('userAvatar').src = data.user.avatar || '';
+      document.getElementById('userName').textContent = data.user.username || 'User';
+      document.getElementById('userProfile').style.display = 'flex';
+    }
+    if (data.guilds) {
+      window.guilds = data.guilds;
       const select = document.getElementById('guildSelect');
-      if (select) {
-        select.value = currentGuildId;
-      }
-      sessionStorage.setItem('currentGuildId', currentGuildId);
+      select.innerHTML = window.guilds.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+      
+      const urlParams = new URLSearchParams(window.location.search);
+      window.currentGuildId = urlParams.get('guild') || sessionStorage.getItem('currentGuildId') || (window.guilds[0]?.id || "");
+      select.value = window.currentGuildId;
+      sessionStorage.setItem('currentGuildId', window.currentGuildId);
       updateGuildHeader();
-      console.log(`✅ Loaded ${guilds.length} guilds, selected: ${currentGuildId}`);
-    } else {
-      console.warn('⚠️ No guilds found in auth response. Data:', data);
-      
-      // Check if user actually has no permissions or if data is missing
-      if (data.user && (!data.guilds || data.guilds.length === 0)) {
-        if (header) header.textContent = 'No servers with manage permissions';
-        showAlert('No servers found where you have Administrator or Manage Server permissions. Please check your Discord permissions.', 'info');
-      } else {
-        showAlert('No manageable servers found. Please invite the bot to your server first.', 'error');
-        if (header) header.textContent = 'No servers available';
-      }
     }
-  } catch (err) {
-    console.error('❌ Auth check failed:', err);
-    
-    // Better error message for timeouts
-    if (err.name === 'AbortError') {
-      const header = document.getElementById('guildNameHeader');
-      if (header) header.textContent = 'Connection timed out';
-      showAlert('Connection timed out. Please check your internet connection and try again.', 'error');
-      
-      // Add retry button
-      setTimeout(() => {
-        if (confirm('Connection timed out. Would you like to retry?')) {
-          window.location.reload();
-        }
-      }, 2000);
-      return;
-    }
-    
-    showAlert('Failed to authenticate: ' + err.message, 'error');
-    setTimeout(() => {
-      window.location.href = '/';
-    }, 3000);
-  }
+  } catch (err) { console.error('Auth check failed:', err); }
 }
 
-/**
- * Display user profile in sidebar
- */
-function displayUserProfile(user) {
-  const profile = document.getElementById('userProfile');
-  if (!user) return;
-  
-  document.getElementById('userAvatar').src = user.avatar || '';
-  document.getElementById('userName').textContent = user.username || 'User';
-  profile.style.display = 'flex';
-}
-
-/**
- * Load user's Discord guilds (handled in checkAuth now)
- */
-async function loadGuilds() {
-  // Guilds are now loaded from /api/auth/me in checkAuth
-  // This function is kept for compatibility but is no longer needed
-  return Promise.resolve();
-}
-
-/**
- * Populate guild selector dropdown
- */
-function populateGuildSelect() {
-  const select = document.getElementById('guildSelect');
-  select.innerHTML = '';
-  
-  if (guilds.length === 0) {
-    select.innerHTML = '<option value="">No servers available</option>';
-    return;
-  }
-  
-  guilds.forEach(guild => {
-    const option = document.createElement('option');
-    option.value = guild.id;
-    option.textContent = guild.name;
-    select.appendChild(option);
-  });
-}
-
-/**
- * Switch to a different guild
- */
-window.switchGuild = async function switchGuild() {
-  const select = document.getElementById('guildSelect');
-  const guildId = select?.value;
-  
-  if (!guildId || guildId === '') {
-    showAlert('Please select a valid server', 'error');
-    return;
-  }
-  
-  console.log('[SwitchGuild] Switching to:', guildId);
-  currentGuildId = guildId;
-  sessionStorage.setItem('currentGuildId', guildId);
-  updateGuildHeader();
-  
-  const pathParts = window.location.pathname.split('/');
-  const activeSection = pathParts[pathParts.length - 1] || 'overview';
-  
+window.switchGuild = () => {
+  window.currentGuildId = document.getElementById('guildSelect').value;
+  sessionStorage.setItem('currentGuildId', window.currentGuildId);
   const url = new URL(window.location.href);
-  url.searchParams.set('guild', guildId);
+  url.searchParams.set('guild', window.currentGuildId);
   window.location.href = url.toString();
-}
+};
 
-/**
- * Update guild name in header
- */
 function updateGuildHeader() {
-  const guild = guilds.find(g => g.id === currentGuildId);
-  const header = document.getElementById('guildNameHeader');
-  header.textContent = guild ? `Managing: ${guild.name}` : 'Loading server data...';
+  const guild = window.guilds.find(g => g.id === window.currentGuildId);
+  document.getElementById('guildNameHeader').textContent = guild ? `Managing: ${guild.name}` : 'Select a server';
 }
 
-/**
- * Load initial section on page load
- */
 async function loadInitialSection() {
-  const pathParts = window.location.pathname.split("/");
-  const section = pathParts[pathParts.length - 1] || "overview";
-  const urlParams = new URLSearchParams(window.location.search);
-  const guildId = urlParams.get("guild");
-  
-  if (guildId && guilds.some(g => g.id === guildId)) {
-    currentGuildId = guildId;
-    const select = document.getElementById("guildSelect");
-    if (select) select.value = guildId;
-    updateGuildHeader();
-  }
+  const pathParts = window.location.pathname.split('/');
+  const section = pathParts[pathParts.length - 1] || 'overview';
   
   document.querySelectorAll(".sidebar-item").forEach(item => {
-    item.classList.toggle("active", item.dataset.section === section);
+    item.classList.toggle("active", item.getAttribute("data-section") === section);
   });
 
-  if (section !== "overview") {
-    await loadSectionHTML(section);
-  }
+  if (section !== "overview") await loadSectionHTML(section);
 
   const sectionElement = document.getElementById(section);
   if (sectionElement) {
     sectionElement.classList.add("active");
     const header = document.querySelector("header h1");
-    if (header) {
-      const sectionTitle = section.charAt(0).toUpperCase() + section.slice(1).replace("-", " ");
-      header.textContent = section === "overview" ? "Control Center" : sectionTitle;
-    }
-    const initFunction = window[`init${toPascalCase(section)}`];
-    if (typeof initFunction === "function") {
-      await initFunction();
-    }
-    if (section === "tournaments" && urlParams.get("openCreate") === "true") {
-      setTimeout(() => openCreateModal(), 500);
-    }
-  }
-}
-  
-  // Instead of navigating, just initialize the current section
-  // Update sidebar active state
-  document.querySelectorAll('.sidebar-item').forEach(item => {
-    item.classList.toggle('active', item.dataset.section === section);
-  });
-
-  // Load section HTML if not already in DOM (overview is usually in dashboard.html)
-  if (section !== 'overview') {
-    await loadSectionHTML(section);
-  }
-
-  const sectionElement = document.getElementById(section);
-  if (sectionElement) {
-    sectionElement.classList.add('active');
-    const header = document.querySelector('header h1');
-    if (header) {
-      const sectionTitle = section.charAt(0).toUpperCase() + section.slice(1).replace('-', ' ');
-      header.textContent = section === 'overview' ? 'Control Center' : sectionTitle;
-    }
-    const initFunction = window[`init${toPascalCase(section)}`];
-    if (typeof initFunction === 'function') {
-      await initFunction();
-    }
+    if (header) header.textContent = section === "overview" ? "Control Center" : (section.charAt(0).toUpperCase() + section.slice(1).replace("-", " "));
+    const initFn = window[`init${toPascalCase(section)}`];
+    if (typeof initFn === "function") await initFn();
   }
 }
 
-/**
- * Navigate to a specific section
- * @param {string} sectionName - The name of the section to load
- */
-window.navigateToSection = async function navigateToSection(sectionName) {
-  const guildId = currentGuildId || new URLSearchParams(window.location.search).get('guild');
-  let url = `/dashboard/${sectionName}`;
-  if (guildId) url += `?guild=${guildId}`;
-  window.location.href = url;
-}
-
-/**
- * Load section HTML from file
- * @param {string} sectionName - The name of the section
- */
 async function loadSectionHTML(sectionName) {
+  if (document.getElementById(sectionName)) return;
   const filePath = SECTIONS[sectionName];
-  if (!filePath) {
-    console.error(`Section ${sectionName} not found in SECTIONS registry`);
-    return;
-  }
-  
+  if (!filePath) return;
   try {
-    console.log(`Loading section HTML: ${sectionName} from ${filePath}`);
     const res = await fetch(filePath);
-    
-    if (!res.ok) {
-      console.error(`Failed to load ${sectionName}, status: ${res.status}`);
-      throw new Error(`Failed to load ${sectionName}`);
-    }
-    
     const html = await res.text();
-    const container = document.getElementById('sectionsContainer');
-    
-    // Create a temporary div to parse HTML
     const tempDiv = document.createElement('div');
     tempDiv.innerHTML = html;
-    
-    // Extract the section element
     const sectionElement = tempDiv.querySelector('section');
-    if (sectionElement) {
-      container.appendChild(sectionElement);
-      console.log(`✓ Loaded section: ${sectionName}`);
-    } else {
-      console.warn(`No <section> element found in ${sectionName}`);
-    }
-  } catch (err) {
-    console.error(`Error loading section ${sectionName}:`, err);
-    throw err;
-  }
+    if (sectionElement) document.getElementById('sectionsContainer').appendChild(sectionElement);
+  } catch (err) { console.error(err); }
 }
 
-/**
- * Toggle sidebar visibility
- */
-function toggleSidebar() {
-  const sidebar = document.getElementById('sidebar');
-  const backdrop = document.getElementById('sidebarBackdrop');
-  
-  if (!sidebar) return;
-  
-  sidebar.classList.toggle('open');
-  backdrop.classList.toggle('active');
-}
+window.navigateToSection = (s) => window.location.href = `/dashboard/${s}?guild=${window.currentGuildId}`;
+window.switchSection = window.navigateToSection;
 
-/**
- * Close sidebar
- */
-function closeSidebar() {
-  const sidebar = document.getElementById('sidebar');
-  const backdrop = document.getElementById('sidebarBackdrop');
-  
-  if (sidebar) sidebar.classList.remove('open');
-  if (backdrop) backdrop.classList.remove('active');
-}
-
-/**
- * Show alert notification
- * @param {string} message - The alert message
- * @param {string} type - 'success' or 'error'
- */
-window.showAlert = function showAlert(message, type = 'success') {
-  const container = document.getElementById('alertContainer');
-  if (!container) {
-    console.error('Alert container not found');
-    return;
-  }
-  
+window.showAlert = (message, type = 'success') => {
   const alert = document.createElement('div');
   alert.className = `alert ${type}`;
-  alert.innerHTML = `
-    <div>${type === 'success' ? '✅' : '❌'}</div>
-    <div>${message}</div>
-    <button onclick="this.parentElement.remove()" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 1.25rem;">✕</button>
-  `;
-  
-  container.appendChild(alert);
-  
-  // Auto-remove after 5 seconds
+  alert.innerHTML = `<div>${type === 'success' ? '✅' : '❌'}</div><div>${message}</div><button onclick="this.parentElement.remove()">✕</button>`;
+  document.getElementById('alertContainer').appendChild(alert);
   setTimeout(() => alert.remove(), 5000);
-}
+};
 
-/**
- * Logout user
- */
-window.logout = async function logout() {
-  try {
-    await fetch('/api/auth/logout');
-    window.location.href = '/';
-  } catch (err) {
-    console.error('Logout failed:', err);
-  }
-}
-
-/**
- * Convert kebab-case to PascalCase
- * @param {string} str - Input string
- * @returns {string} PascalCase string
- */
-function toPascalCase(str) {
-  return str
-    .split('-')
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-    .join('');
-}
-
-/**
- * Switch between tabs in modals
- * @param {string} tabName - The tab name
- */
-window.switchTab = function switchTab(tabName) {
-  document.querySelectorAll('.tab-content').forEach(tab => {
-    tab.classList.remove('active');
-  });
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.classList.remove('active');
-  });
-  
-  const tab = document.getElementById(tabName);
-  if (tab) {
-    tab.classList.add('active');
-    event.target.classList.add('active');
-  }
-}
-
-/**
- * Open/close modals
- */
-window.openModal = function openModal(modalId) {
-  const modal = document.getElementById(modalId);
-  if (modal) modal.classList.add('active');
-}
-
-window.closeModal = function closeModal(modalId) {
-  const modal = document.getElementById(modalId);
-  if (modal) modal.classList.remove('active');
-}
-
-/**
- * Navigate to section using switchSection (for compatibility)
- */
-window.switchSection = function switchSection(sectionName) {
-  navigateToSection(sectionName);
-}
+window.logout = async () => { await fetch('/api/auth/logout'); window.location.href = '/'; };
+function toPascalCase(str) { return str.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(''); }
 
 async function initOverview() {
-  console.log('Initializing Overview section...');
-  if (!currentGuildId) return;
-  
+  if (!window.currentGuildId) return;
   try {
-    const res = await fetch(`/api/dashboard/overview?guild=${currentGuildId}`);
-    if (!res.ok) throw new Error('Failed to load overview');
+    const res = await fetch(`/api/dashboard/overview?guild=${window.currentGuildId}`);
     const data = await res.json();
-    
-    // Update plan badge
-    const planName = document.getElementById('planName');
-    const planBadge = document.getElementById('planBadge');
-    if (planName && planBadge && data.premium) {
-      planName.textContent = data.premium.plan.charAt(0).toUpperCase() + data.premium.plan.slice(1) + ' Plan';
-      planBadge.style.display = 'block';
-      
-      // Update color based on plan
-      if (data.premium.plan === 'elite') planName.style.color = '#f59e0b';
-      else if (data.premium.plan === 'pro') planName.style.color = '#6366f1';
-      else planName.style.color = 'var(--primary)';
-    }
-
-    // Update stats
     if (data.metrics) {
       document.getElementById('stat-total-tournaments').textContent = data.metrics.tournamentsCreated || 0;
       document.getElementById('stat-active-tournaments').textContent = data.metrics.tournamentsActive || 0;
       document.getElementById('stat-total-players').textContent = data.metrics.totalPlayers || 0;
     }
-    
-    // Fetch verifications separately
-    const vRes = await fetch(`/api/verification/stats?guild=${currentGuildId}`);
-    if (vRes.ok) {
-      const vData = await vRes.json();
-      document.getElementById('stat-verified-users').textContent = vData.count || 0;
-    }
-
-    // Fetch activity log
-    const aRes = await fetch(`/api/activity/log?guild=${currentGuildId}&limit=5`);
-    if (aRes.ok) {
-      const activities = await aRes.json();
-      const container = document.getElementById('recent-activity-container');
-      if (activities.length > 0) {
-        container.innerHTML = activities.map(a => `
-          <div class="activity-item">
-            <div>
-              <div style="font-weight: 600;">${escapeHtml(a.message || a.type)}</div>
-              <div class="activity-time">${new Date(a.timestamp).toLocaleString()}</div>
-            </div>
-          </div>
-        `).join('');
-      }
-    }
-  } catch (err) {
-    console.error('Overview init failed:', err);
-  }
+  } catch (e) {}
 }
-
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
-
-console.log('Dashboard loader script loaded');

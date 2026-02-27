@@ -563,7 +563,7 @@
     </div>
     
     <div class="sidebar-nav">
-      <button class="sidebar-item active" data-section="overview" onclick="window.location.href='/dashboard/overview?guild=' + currentGuildId">
+      <button class="sidebar-item" data-section="overview" active onclick="window.location.href='/dashboard/overview?guild=' + currentGuildId">
         <span>🏠</span> Overview
       </button>
       <button class="sidebar-item" data-section="tournaments" onclick="window.location.href='/dashboard/tournaments?guild=' + currentGuildId">
@@ -575,7 +575,7 @@
       <button class="sidebar-item" data-section="leaderboard" onclick="window.location.href='/dashboard/leaderboard?guild=' + currentGuildId">
         <span>🏅</span> Leaderboard
       </button>
-      <button class="sidebar-item" data-section="analytics" onclick="window.location.href='/dashboard/analytics?guild=' + currentGuildId">
+      <button class="sidebar-item active" data-section="analytics" onclick="window.location.href='/dashboard/analytics?guild=' + currentGuildId">
         <span>📊</span> Analytics
       </button>
       <button class="sidebar-item" data-section="activity" onclick="window.location.href='/dashboard/activity?guild=' + currentGuildId">
@@ -695,9 +695,9 @@
         <div class="card">
           <h3 style="margin-bottom: 1.5rem; font-weight: 700;">Quick Actions</h3>
           <div style="display: flex; flex-wrap: wrap; gap: 1rem;">
-            <button class="btn btn-primary" onclick="switchSection('tournaments'); setTimeout(() => openCreateModal(), 300);">⚔️ Create Tournament</button>
-            <button class="btn btn-secondary" onclick="switchSection('analytics')">📊 View Analytics</button>
-            <button class="btn btn-secondary" onclick="switchSection('premium')">💎 Upgrade Plan</button>
+            <button class="btn btn-primary" onclick="window.location.href = '/dashboard/tournaments?guild=' + currentGuildId + '&openCreate=true';">⚔️ Create Tournament</button>
+            <button class="btn btn-secondary" onclick="window.location.href='/dashboard/analytics?guild=' + currentGuildId">📊 View Analytics</button>
+            <button class="btn btn-secondary" onclick="window.location.href='/dashboard/premium?guild=' + currentGuildId">💎 Upgrade Plan</button>
           </div>
         </div>
       </section>

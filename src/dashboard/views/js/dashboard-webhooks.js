@@ -3,7 +3,7 @@
  * Manages webhook creation, updates, testing, and logs
  */
 
-let currentWebhookId = null;
+if (typeof window.window.currentWebhookId === "undefined") window.window.currentWebhookId = null;
 
 // ===== WEBHOOKS SECTION =====
 async function initWebhooks() {
@@ -12,9 +12,9 @@ async function initWebhooks() {
 }
 
 async function loadWebhooks() {
-  if (!currentGuildId) return;
+  if (!window.window.currentGuildId) return;
   try {
-    const res = await fetch(`/api/webhooks?guild=${currentGuildId}`);
+    const res = await fetch(`/api/webhooks?guild=${window.window.currentGuildId}`);
     if (!res.ok) throw new Error('Failed to load webhooks');
     
     const { webhooks, stats, hasFeature } = await res.json();
@@ -30,7 +30,7 @@ async function loadWebhooks() {
       statsEl.style.display = 'none';
       if (list) list.style.display = 'none';
       container.style.display = 'block';
-      container.innerHTML = '<div class="card" style="text-align: center; padding: 3rem;"><div style="font-size: 3rem; margin-bottom: 1rem;">🔒</div><div style="color: var(--text-secondary); margin-bottom: 1rem;">Webhooks require a Pro or Elite plan</div><button class="btn btn-primary" onclick="navigateToSection(\'premium\')">Upgrade Now</button></div>';
+      container.innerHTML = `<div class="card" style="text-align: center; padding: 3rem;"><div style="font-size: 3rem; margin-bottom: 1rem;">🔒</div><div style="color: var(--text-secondary); margin-bottom: 1rem;">Webhooks require a Pro or Elite plan</div><button class="btn btn-primary" onclick="window.location.href='/dashboard/premium?guild=${window.window.currentGuildId}'">Upgrade Now</button></div>`;
       if (createBtn) createBtn.style.display = 'none';
       return;
     }
@@ -142,7 +142,7 @@ function createWebhookModalHTML() {
 
 async function saveWebhook(event) {
   event.preventDefault();
-  if (!currentGuildId) return;
+  if (!window.window.currentGuildId) return;
 
   const url = document.getElementById('webhookUrl').value;
   const allEventsCheckbox = document.getElementById('eventAllEvents');
@@ -160,7 +160,7 @@ async function saveWebhook(event) {
   }
 
   try {
-    const res = await fetch(`/api/webhooks?guild=${currentGuildId}`, {
+    const res = await fetch(`/api/webhooks?guild=${window.window.currentGuildId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, events })
@@ -180,11 +180,11 @@ async function saveWebhook(event) {
 }
 
 async function openWebhookDetails(webhookId) {
-  currentWebhookId = webhookId;
-  if (!currentGuildId) return;
+  window.window.currentWebhookId = webhookId;
+  if (!window.window.currentGuildId) return;
 
   try {
-    const res = await fetch(`/api/webhooks/${webhookId}?guild=${currentGuildId}`);
+    const res = await fetch(`/api/webhooks/${webhookId}?guild=${window.window.currentGuildId}`);
     if (!res.ok) throw new Error('Webhook not found');
     const webhook = await res.json();
 
@@ -283,9 +283,9 @@ function createWebhookDetailsModalHTML() {
 }
 
 async function loadWebhookLogs(webhookId) {
-  if (!currentGuildId) return;
+  if (!window.window.currentGuildId) return;
   try {
-    const res = await fetch(`/api/webhooks/${webhookId}/logs?guild=${currentGuildId}&limit=30`);
+    const res = await fetch(`/api/webhooks/${webhookId}/logs?guild=${window.window.currentGuildId}&limit=30`);
     const { logs } = await res.json();
 
     const container = document.getElementById('webhookLogsList');
@@ -309,7 +309,7 @@ async function loadWebhookLogs(webhookId) {
 }
 
 async function testWebhookSingle(evt) {
-  if (!currentWebhookId || !currentGuildId) return;
+  if (!window.window.currentWebhookId || !window.window.currentGuildId) return;
   try {
     const btn = evt?.target || window.event?.target || document.activeElement;
     if (btn) {
@@ -317,7 +317,7 @@ async function testWebhookSingle(evt) {
       btn.disabled = true;
     }
 
-    const res = await fetch(`/api/webhooks/${currentWebhookId}/test?guild=${currentGuildId}`, { method: 'POST' });
+    const res = await fetch(`/api/webhooks/${window.window.currentWebhookId}/test?guild=${window.window.currentGuildId}`, { method: 'POST' });
     const result = await res.json();
 
     if (result.success) {
@@ -327,7 +327,7 @@ async function testWebhookSingle(evt) {
     }
 
     setTimeout(() => {
-      loadWebhookLogs(currentWebhookId);
+      loadWebhookLogs(window.window.currentWebhookId);
       if (btn) {
         btn.textContent = '🧪 Test Webhook';
         btn.disabled = false;
@@ -339,11 +339,11 @@ async function testWebhookSingle(evt) {
 }
 
 async function deleteWebhookSingle() {
-  if (!currentWebhookId || !currentGuildId) return;
+  if (!window.window.currentWebhookId || !window.window.currentGuildId) return;
   if (!confirm('Are you sure you want to delete this webhook?')) return;
 
   try {
-    const res = await fetch(`/api/webhooks/${currentWebhookId}?guild=${currentGuildId}`, { method: 'DELETE' });
+    const res = await fetch(`/api/webhooks/${window.window.currentWebhookId}?guild=${window.window.currentGuildId}`, { method: 'DELETE' });
     if (!res.ok) throw new Error('Failed to delete');
 
     closeModal('webhookDetailsModal');
@@ -355,15 +355,15 @@ async function deleteWebhookSingle() {
 }
 
 async function clearWebhookLogs() {
-  if (!currentWebhookId || !currentGuildId) return;
+  if (!window.window.currentWebhookId || !window.window.currentGuildId) return;
   if (!confirm('Clear all logs for this webhook?')) return;
 
   try {
-    const res = await fetch(`/api/webhooks/${currentWebhookId}/logs/clear?guild=${currentGuildId}`, { method: 'POST' });
+    const res = await fetch(`/api/webhooks/${window.window.currentWebhookId}/logs/clear?guild=${window.window.currentGuildId}`, { method: 'POST' });
     const { cleared } = await res.json();
 
     showAlert(`Cleared ${cleared} log(s)`, 'success');
-    await loadWebhookLogs(currentWebhookId);
+    await loadWebhookLogs(window.window.currentWebhookId);
   } catch (err) {
     showAlert('Error: ' + err.message, 'error');
   }

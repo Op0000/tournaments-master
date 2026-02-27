@@ -231,8 +231,8 @@ app.get('/', (_, res) => {
   res.sendFile(path.join(__dirname, 'views', 'index.html'));
 });
 
-app.get('/dashboard', (_, res) => {
-  res.redirect('/dashboard/overview');
+app.get('/dashboard', (req, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'overview', 'index.html'));
 });
 
 app.get('/dashboard/:section', (req, res) => {
@@ -242,12 +242,12 @@ app.get('/dashboard/:section', (req, res) => {
     res.set('Cache-Control', 'no-store');
     res.sendFile(path.join(__dirname, 'views', section, 'index.html'));
   } else {
-    res.redirect('/dashboard/overview');
+    res.sendFile(path.join(__dirname, 'views', 'overview', 'index.html'));
   }
 });
 
 app.get('/dashboard.html', (_, res) => {
-  res.redirect('/dashboard/overview');
+  res.sendFile(path.join(__dirname, 'views', 'overview', 'index.html'));
 });
 
 app.get('/api/status', (_, res) => {
