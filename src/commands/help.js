@@ -235,6 +235,10 @@ export const COMMAND_CATEGORIES = {
         name: "/utility translate",
         desc: "Encode text with ROT13",
       },
+      {
+        name: "/bugreport",
+        desc: "Report a bug to developers",
+      },
     ],
   },
   branding: {
