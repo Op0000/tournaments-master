@@ -1639,10 +1639,25 @@ app.get('/api/public/listings', auditFeatureAccess('publicListings'), (req, res)
 
 app.delete('/api/tournaments/:id/players/:userId', requireAuth, requireGuildAccess, (req, res) => {
   const { guild: guildId } = req.query;
-  const { id } = req.params;
-  const { userId } = req.params;
+  const { id, userId } = req.params;
+  
+  const tournament = getTournament(guildId, id);
+  if (!tournament) {
+    return res.status(404).json({ error: "Tournament not found" });
+  }
+  
   const success = removePlayerFromTournament(guildId, id, userId);
   if (!success) return res.status(400).json({ error: "Failed to remove player" });
+  
+  // Log player leave activity
+  logActivity(guildId, 'player_removed', {
+    tournamentId: id,
+    tournamentName: tournament.name,
+    userId,
+    removedBy: req.session.user.id,
+    source: 'dashboard'
+  });
+  
   res.json(getTournament(guildId, id));
 });
 
