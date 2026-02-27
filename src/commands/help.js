@@ -236,8 +236,8 @@ export const COMMAND_CATEGORIES = {
         desc: "Encode text with ROT13",
       },
       {
-        name: "/bugreport",
-        desc: "Report a bug to developers",
+        name: "/report",
+        desc: "Submit bug/suggestion/server/user reports",
       },
     ],
   },
