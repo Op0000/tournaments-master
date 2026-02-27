@@ -281,26 +281,12 @@ window.switchGuild = async function switchGuild() {
   sessionStorage.setItem('currentGuildId', guildId);
   updateGuildHeader();
   
-  // Reload current section with new guild
-  const activeSection = document.querySelector('.sidebar-item.active')?.dataset.section || 'overview';
+  const pathParts = window.location.pathname.split('/');
+  const activeSection = pathParts[pathParts.length - 1] || 'overview';
   
-  // Update URL to include guild ID
   const url = new URL(window.location.href);
   url.searchParams.set('guild', guildId);
-  window.history.replaceState({}, '', url.toString());
-  
-  // Re-fetch guild info to ensure it's loaded in memory if it was a new sync
-  try {
-    const res = await fetch(`/api/guild?guild=${guildId}`);
-    if (!res.ok) throw new Error('Failed to load guild info');
-    const data = await res.json();
-    console.log('[SwitchGuild] Guild info verified:', data.guildName);
-  } catch (err) {
-    console.error('[SwitchGuild] Sync warning:', err);
-    // Don't block navigation, but log it
-  }
-  
-  await navigateToSection(activeSection);
+  window.location.href = url.toString();
 }
 
 /**
@@ -316,19 +302,68 @@ function updateGuildHeader() {
  * Load initial section on page load
  */
 async function loadInitialSection() {
-  // Try to get section from URL or default to tournaments
+  const pathParts = window.location.pathname.split("/");
+  const section = pathParts[pathParts.length - 1] || "overview";
   const urlParams = new URLSearchParams(window.location.search);
-  const section = urlParams.get('section') || 'tournaments';
-  const guildId = urlParams.get('guild');
+  const guildId = urlParams.get("guild");
   
   if (guildId && guilds.some(g => g.id === guildId)) {
     currentGuildId = guildId;
-    const select = document.getElementById('guildSelect');
+    const select = document.getElementById("guildSelect");
     if (select) select.value = guildId;
     updateGuildHeader();
   }
   
-  await navigateToSection(section);
+  document.querySelectorAll(".sidebar-item").forEach(item => {
+    item.classList.toggle("active", item.dataset.section === section);
+  });
+
+  if (section !== "overview") {
+    await loadSectionHTML(section);
+  }
+
+  const sectionElement = document.getElementById(section);
+  if (sectionElement) {
+    sectionElement.classList.add("active");
+    const header = document.querySelector("header h1");
+    if (header) {
+      const sectionTitle = section.charAt(0).toUpperCase() + section.slice(1).replace("-", " ");
+      header.textContent = section === "overview" ? "Control Center" : sectionTitle;
+    }
+    const initFunction = window[`init${toPascalCase(section)}`];
+    if (typeof initFunction === "function") {
+      await initFunction();
+    }
+    if (section === "tournaments" && urlParams.get("openCreate") === "true") {
+      setTimeout(() => openCreateModal(), 500);
+    }
+  }
+}
+  
+  // Instead of navigating, just initialize the current section
+  // Update sidebar active state
+  document.querySelectorAll('.sidebar-item').forEach(item => {
+    item.classList.toggle('active', item.dataset.section === section);
+  });
+
+  // Load section HTML if not already in DOM (overview is usually in dashboard.html)
+  if (section !== 'overview') {
+    await loadSectionHTML(section);
+  }
+
+  const sectionElement = document.getElementById(section);
+  if (sectionElement) {
+    sectionElement.classList.add('active');
+    const header = document.querySelector('header h1');
+    if (header) {
+      const sectionTitle = section.charAt(0).toUpperCase() + section.slice(1).replace('-', ' ');
+      header.textContent = section === 'overview' ? 'Control Center' : sectionTitle;
+    }
+    const initFunction = window[`init${toPascalCase(section)}`];
+    if (typeof initFunction === 'function') {
+      await initFunction();
+    }
+  }
 }
 
 /**
@@ -336,62 +371,10 @@ async function loadInitialSection() {
  * @param {string} sectionName - The name of the section to load
  */
 window.navigateToSection = async function navigateToSection(sectionName) {
-  // Validate section exists
-  if (!SECTIONS[sectionName]) {
-    console.warn(`Section not found: ${sectionName}`);
-    return;
-  }
-  
-  try {
-    // Update sidebar active state
-    document.querySelectorAll('.sidebar-item').forEach(item => {
-      item.classList.toggle('active', item.dataset.section === sectionName);
-    });
-    
-    // Hide all sections
-    document.querySelectorAll('.section').forEach(section => {
-      section.classList.remove('active');
-    });
-    
-    // Check if section already exists in DOM
-    let sectionElement = document.getElementById(sectionName);
-    
-    if (!sectionElement) {
-      // Load section HTML if not already loaded
-      await loadSectionHTML(sectionName);
-      sectionElement = document.getElementById(sectionName);
-    }
-    
-    // Show the section
-    if (sectionElement) {
-      sectionElement.classList.add('active');
-      
-      // Update heading if necessary
-      const header = document.querySelector('header h1');
-      if (header) {
-        const sectionTitle = sectionName.charAt(0).toUpperCase() + sectionName.slice(1).replace('-', ' ');
-        header.textContent = sectionName === 'overview' ? 'Control Center' : sectionTitle;
-      }
-      
-      // Call section-specific init function if it exists
-      const initFunction = window[`init${toPascalCase(sectionName)}`];
-      if (typeof initFunction === 'function') {
-        await initFunction();
-      }
-    }
-    
-    // Update URL
-    const url = new URL(window.location.href);
-    url.searchParams.set('section', sectionName);
-    if (currentGuildId) url.searchParams.set('guild', currentGuildId);
-    window.history.replaceState({}, '', url.toString());
-    
-    // Close sidebar on mobile
-    closeSidebar();
-  } catch (err) {
-    console.error(`Failed to navigate to section: ${sectionName}`, err);
-    showAlert(`Failed to load ${sectionName}`, 'error');
-  }
+  const guildId = currentGuildId || new URLSearchParams(window.location.search).get('guild');
+  let url = `/dashboard/${sectionName}`;
+  if (guildId) url += `?guild=${guildId}`;
+  window.location.href = url;
 }
 
 /**

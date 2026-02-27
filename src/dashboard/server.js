@@ -232,13 +232,22 @@ app.get('/', (_, res) => {
 });
 
 app.get('/dashboard', (_, res) => {
-  res.set('Cache-Control', 'no-store');
-  res.sendFile(path.join(__dirname, 'views', 'dashboard.html'));
+  res.redirect('/dashboard/overview');
+});
+
+app.get('/dashboard/:section', (req, res) => {
+  const section = req.params.section;
+  const validSections = ['overview', 'tournaments', 'automations', 'leaderboard', 'analytics', 'activity', 'bot-status', 'premium', 'webhooks'];
+  if (validSections.includes(section)) {
+    res.set('Cache-Control', 'no-store');
+    res.sendFile(path.join(__dirname, 'views', section, 'index.html'));
+  } else {
+    res.redirect('/dashboard/overview');
+  }
 });
 
 app.get('/dashboard.html', (_, res) => {
-  res.set('Cache-Control', 'no-store');
-  res.sendFile(path.join(__dirname, 'views', 'dashboard.html'));
+  res.redirect('/dashboard/overview');
 });
 
 app.get('/api/status', (_, res) => {
