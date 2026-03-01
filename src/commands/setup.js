@@ -1,6 +1,9 @@
 import {
   SlashCommandBuilder,
   EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
 } from "discord.js";
 
 export const data = new SlashCommandBuilder()
@@ -39,5 +42,19 @@ export async function execute(interaction) {
     )
     .setFooter({ text: "Tip: Most settings can be managed via the Dashboard!" });
 
-  await interaction.reply({ embeds: [mainEmbed, embeds["1"], embeds["2"], embeds["3"]] });
+  const actionRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("getting_started_open_guide")
+      .setLabel("Guide")
+      .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId("getting_started_open_help")
+      .setLabel("Help")
+      .setStyle(ButtonStyle.Secondary)
+  );
+
+  await interaction.reply({
+    embeds: [mainEmbed, embeds["1"], embeds["2"], embeds["3"]],
+    components: [actionRow],
+  });
 }

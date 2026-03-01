@@ -41,6 +41,10 @@ export const COMMAND_CATEGORIES = {
         desc: "Admin: Manage tournament (players, slots, groups, start/end)",
       },
       {
+        name: "/tournament start",
+        desc: "Admin: Quickly start a tournament with optional room details",
+      },
+      {
         name: "/tournament announce",
         desc: "Admin: Announce tournament to a channel",
       },
@@ -190,6 +194,10 @@ export const COMMAND_CATEGORIES = {
       {
         name: "/help",
         desc: "Show command categories and usage",
+      },
+      {
+        name: "/guide",
+        desc: "Open the full interactive command guide",
       },
       {
         name: "/getting-started",
@@ -592,6 +600,10 @@ export async function execute(interaction) {
     new ButtonBuilder()
       .setCustomId("help_admin")
       .setLabel("Admin")
+      .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId("help_open_guide")
+      .setLabel("Guide")
       .setStyle(ButtonStyle.Secondary)
   );
 

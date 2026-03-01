@@ -23,6 +23,10 @@ import {
   getPremiumBadge,
   formatCommandsForHelp,
 } from "../commands/help.js";
+import {
+  buildGuideMainView,
+  buildGuideCategoryView,
+} from "../commands/guide.js";
 
 function buildMainHelpView(allowOwnerView) {
   const visibleCategoryKeys = getVisibleCategoryKeys(allowOwnerView);
@@ -72,6 +76,10 @@ function buildMainHelpView(allowOwnerView) {
     new ButtonBuilder()
       .setCustomId("help_admin")
       .setLabel("Admin")
+      .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId("help_open_guide")
+      .setLabel("Guide")
       .setStyle(ButtonStyle.Secondary)
   );
 
@@ -216,6 +224,24 @@ export async function handleButtons(interaction) {
     await interaction.update(buildMainHelpView(allowOwnerView));
   }
 
+  if (customId === "help_open_guide") {
+    const allowOwnerView = canViewOwnerCommands(interaction);
+    await interaction.update(buildGuideMainView(allowOwnerView));
+    return;
+  }
+
+  if (customId === "getting_started_open_guide") {
+    const allowOwnerView = canViewOwnerCommands(interaction);
+    await interaction.update(buildGuideMainView(allowOwnerView));
+    return;
+  }
+
+  if (customId === "getting_started_open_help") {
+    const allowOwnerView = canViewOwnerCommands(interaction);
+    await interaction.update(buildMainHelpView(allowOwnerView));
+    return;
+  }
+
   // Quick help buttons
   const helpButtonCategories = {
     help_tournament: "tournament",
@@ -255,6 +281,54 @@ export async function handleButtons(interaction) {
       embeds: [embed],
       components: [backButton],
     });
+    return;
+  }
+
+  const guideButtonCategories = {
+    guide_tournament: "tournament",
+    guide_premium: "premium",
+    guide_admin: "admin",
+    guide_verification: "verification",
+  };
+
+  if (customId === "guide_category_select") {
+    const category = interaction.values?.[0];
+    const allowOwnerView = canViewOwnerCommands(interaction);
+    const view = buildGuideCategoryView(category, allowOwnerView);
+
+    if (!view) {
+      if (!interaction.replied && !interaction.deferred) {
+        await interaction.reply({ content: "❌ Category not found.", flags: 1 << 6 });
+      }
+      return;
+    }
+
+    await interaction.update(view);
+    return;
+  }
+
+  if (customId === "guide_back") {
+    const allowOwnerView = canViewOwnerCommands(interaction);
+    await interaction.update(buildGuideMainView(allowOwnerView));
+    return;
+  }
+
+  if (customId === "guide_open_help") {
+    const allowOwnerView = canViewOwnerCommands(interaction);
+    await interaction.update(buildMainHelpView(allowOwnerView));
+    return;
+  }
+
+  if (guideButtonCategories[customId]) {
+    const category = guideButtonCategories[customId];
+    const allowOwnerView = canViewOwnerCommands(interaction);
+    const view = buildGuideCategoryView(category, allowOwnerView);
+    if (!view) {
+      await interaction.reply({ content: "❌ Category not found.", flags: 1 << 6 });
+      return;
+    }
+    await interaction.update(view);
+    return;
   }
 
   /* ===== LEADERBOARD PAGINATION ===== */

@@ -103,7 +103,7 @@ client.on("guildCreate", async (guild) => {
         .setColor(getEmbedColor(guild.id) || 0x5865f2)
         .setDescription(`Thanks for adding me to **${guild.name}**! I'm here to help you run amazing tournaments.`)
         .addFields(
-          { name: "🏁 Quick Start", value: "Run `/setup` in your server to see the guided onboarding." },
+          { name: "🏁 Getting Started", value: "Run `/setup` in your server to see the guided onboarding." },
           { name: "🖥️ Dashboard", value: "Manage everything visually at [our Dashboard](http://bot.vgtournaments.games:9016)" }
         );
       await owner.send(applyGuildEmbedColorToPayload({ embeds: [welcomeEmbed] }, guild.id));
