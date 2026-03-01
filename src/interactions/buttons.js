@@ -30,6 +30,7 @@ import {
 
 function buildMainHelpView(allowOwnerView) {
   const visibleCategoryKeys = getVisibleCategoryKeys(allowOwnerView);
+  const webGuideUrl = `${process.env.DASHBOARD_URL || "http://bot.vgtournaments.games:9016"}/guide`;
 
   const mainEmbed = new EmbedBuilder()
     .setAuthor({ name: "📖 Help" })
@@ -83,11 +84,19 @@ function buildMainHelpView(allowOwnerView) {
       .setStyle(ButtonStyle.Secondary)
   );
 
-  return { embeds: [mainEmbed], components: [selectRow, buttonRow] };
+  const linkRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setLabel("🌐 Open Web Guide")
+      .setStyle(ButtonStyle.Link)
+      .setURL(webGuideUrl)
+  );
+
+  return { embeds: [mainEmbed], components: [selectRow, buttonRow, linkRow] };
 }
 
 export async function handleButtons(interaction) {
   const { customId } = interaction;
+  const webGuideUrl = `${process.env.DASHBOARD_URL || "http://bot.vgtournaments.games:9016"}/guide`;
 
   /* ===== CONTROL COMMANDS ===== */
   if (customId === "ctrl_restart") {
@@ -210,7 +219,11 @@ export async function handleButtons(interaction) {
       new ButtonBuilder()
         .setCustomId("help_back")
         .setLabel("← Back to Categories")
-        .setStyle(ButtonStyle.Secondary)
+        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setLabel("🌐 Web Guide")
+        .setStyle(ButtonStyle.Link)
+        .setURL(webGuideUrl)
     );
 
     await interaction.update({
@@ -274,7 +287,11 @@ export async function handleButtons(interaction) {
       new ButtonBuilder()
         .setCustomId("help_back")
         .setLabel("← Back to Categories")
-        .setStyle(ButtonStyle.Secondary)
+        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setLabel("🌐 Web Guide")
+        .setStyle(ButtonStyle.Link)
+        .setURL(webGuideUrl)
     );
 
     await interaction.update({

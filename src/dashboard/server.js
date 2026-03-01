@@ -108,6 +108,7 @@ import {
   validateExportRequest,
   getExportStats
 } from '../utils/tournamentExport.js';
+import { COMMAND_CATEGORIES } from '../commands/help.js';
 
 const app = express();
 
@@ -248,6 +249,18 @@ app.get('/dashboard/:section', (req, res) => {
 
 app.get('/dashboard.html', (_, res) => {
   res.sendFile(path.join(__dirname, 'views', 'overview', 'index.html'));
+});
+
+app.get('/guide', (_, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'guide', 'index.html'));
+});
+
+app.get('/api/guide/commands', (_, res) => {
+  res.json({
+    ok: true,
+    categories: COMMAND_CATEGORIES,
+    generatedAt: new Date().toISOString()
+  });
 });
 
 app.get('/api/status', (_, res) => {

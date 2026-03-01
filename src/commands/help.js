@@ -524,6 +524,7 @@ export async function execute(interaction) {
   const selectedCategory = interaction.options.getString("category");
   const allowOwnerView = canViewOwnerCommands(interaction);
   const premiumBadge = getPremiumBadge();
+  const webGuideUrl = `${process.env.DASHBOARD_URL || "http://bot.vgtournaments.games:9016"}/guide`;
 
   // If category is specified, show that category
   if (selectedCategory) {
@@ -547,7 +548,17 @@ export async function execute(interaction) {
       .setFooter({ text: "Use /help with no category to see all categories" })
       .setTimestamp();
 
-    return interaction.reply({ embeds: [categoryEmbed] });
+    return interaction.reply({
+      embeds: [categoryEmbed],
+      components: [
+        new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setLabel("🌐 Open Web Guide")
+            .setStyle(ButtonStyle.Link)
+            .setURL(webGuideUrl)
+        )
+      ]
+    });
   }
 
   // Show main help menu with category selection
@@ -609,6 +620,15 @@ export async function execute(interaction) {
 
   await interaction.reply({
     embeds: [mainEmbed],
-    components: [selectRow, buttonRow],
+    components: [
+      selectRow,
+      buttonRow,
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setLabel("🌐 Open Web Guide")
+          .setStyle(ButtonStyle.Link)
+          .setURL(webGuideUrl)
+      )
+    ],
   });
 }
