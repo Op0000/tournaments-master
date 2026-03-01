@@ -631,53 +631,98 @@ export async function execute(interaction) {
 
     /* ---------- JOIN ---------- */
     if (sub === "join") {
-  const id = interaction.options.getString("id").trim();
-  const ingameId = interaction.options.getString("ingame_id").trim();
-  const rank = interaction.options.getString("rank").trim();
-  const mode = interaction.options.getString("mode");
-  const teammatesRaw = interaction.options.getString("teammates");
+      const id = interaction.options.getString("id").trim();
+      const t = guildData.tournaments[id];
 
-  const teammates = teammatesRaw
-    ? teammatesRaw.split(",").map(t => t.trim()).filter(Boolean)
-    : [];
+      if (!t) {
+        return interaction.reply({
+          content: `❌ Tournament **${id}** not found.`,
+          ephemeral: true,
+        });
+      }
 
-  const passProvided = interaction.options.getString("pass")?.trim();
+      if (t.lifecycle !== "open") {
+        return interaction.reply({
+          content: `❌ This tournament is no longer open (Status: ${t.lifecycle}).`,
+          ephemeral: true,
+        });
+      }
 
-  const t = guildData.tournaments[id];
+      // Check if already registered
+      if (t.players && t.players.some(p => (typeof p === 'string' ? p === interaction.user.id : p && p.userId === interaction.user.id))) {
+        return interaction.reply({
+          content: `❌ You are already registered for **${t.name}**.`,
+          ephemeral: true,
+        });
+      }
 
-  // If tournament has a password set, validate it
-  if (t && t.pass) {
-    if (!passProvided || passProvided !== t.pass) {
-      return interaction.reply({ content: "❌ Incorrect or missing tournament password.", ephemeral: true });
+      if (t.maxSlots > 0 && (t.players?.length || 0) >= t.maxSlots) {
+        return interaction.reply({
+          content: `❌ Tournament **${t.name}** is full (${t.players?.length || 0}/${t.maxSlots} players).`,
+          ephemeral: true,
+        });
+      }
+
+      // Deferring to Modal
+      try {
+        const { ModalBuilder, TextInputBuilder, TextInputStyle } = await import('discord.js');
+
+        const modal = new ModalBuilder()
+          .setCustomId(`tournament_join_modal_${id}`)
+          .setTitle(`Join: ${t.name}`);
+
+        const ingameInput = new TextInputBuilder()
+          .setCustomId('ingame_id')
+          .setLabel('In-Game ID')
+          .setStyle(TextInputStyle.Short)
+          .setMaxLength(100)
+          .setRequired(true);
+
+        const rankInput = new TextInputBuilder()
+          .setCustomId('rank')
+          .setLabel('Rank / Level')
+          .setStyle(TextInputStyle.Short)
+          .setMaxLength(50)
+          .setRequired(true);
+
+        const modeInput = new TextInputBuilder()
+          .setCustomId('mode')
+          .setLabel('Mode (Solo/Duo/Squad)')
+          .setStyle(TextInputStyle.Short)
+          .setMaxLength(20)
+          .setRequired(true);
+
+        const teammatesInput = new TextInputBuilder()
+          .setCustomId('teammates')
+          .setLabel('Teammates (comma separated, optional)')
+          .setStyle(TextInputStyle.Short)
+          .setMaxLength(200)
+          .setRequired(false);
+
+        const passInput = new TextInputBuilder()
+          .setCustomId('pass')
+          .setLabel('Tournament Password (if required)')
+          .setStyle(TextInputStyle.Short)
+          .setMaxLength(200)
+          .setRequired(false);
+
+        const row1 = new ActionRowBuilder().addComponents(ingameInput);
+        const row2 = new ActionRowBuilder().addComponents(rankInput);
+        const row3 = new ActionRowBuilder().addComponents(modeInput);
+        const row4 = new ActionRowBuilder().addComponents(teammatesInput);
+
+        if (t.pass) {
+          const row5 = new ActionRowBuilder().addComponents(passInput);
+          await interaction.showModal(modal.addComponents(row1, row2, row3, row4, row5));
+        } else {
+          await interaction.showModal(modal.addComponents(row1, row2, row3, row4));
+        }
+      } catch (err) {
+        console.error('Failed to show join modal:', err);
+        return interaction.reply({ content: '❌ Failed to open join form. Try again later.', ephemeral: true });
+      }
+      return;
     }
-  }
-
-  if (!t) {
-    return interaction.reply({
-      content: `❌ Tournament **${id}** not found.`,
-      ephemeral: true,
-    });
-  }
-
-  if (t.lifecycle !== "open") {
-    return interaction.reply({
-      content: `❌ This tournament is no longer open (Status: ${t.lifecycle}).`,
-      ephemeral: true,
-    });
-  }
-
-  if (!t.players) t.players = [];
-
-  if (t.players.some(p => p.userId === interaction.user.id)) {
-    return interaction.reply({
-      content: `❌ You are already registered for **${t.name}**.`,
-      ephemeral: true,
-    });
-  }
-
-  // 🔐 PREMIUM CHECK: Max players per tournament
-  const playerCount = t.players.length;
-  const maxPlayersCheck = checkLimitGate(interaction.guildId, "maxPlayersPerTournament", playerCount);
   if (!maxPlayersCheck.allowed) {
     const embed = createLimitExceededEmbed("maxPlayersPerTournament",
       maxPlayersCheck.limit,

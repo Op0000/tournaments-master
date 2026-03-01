@@ -135,7 +135,7 @@ export async function execute(interaction) {
           new ButtonBuilder()
             .setLabel("View Premium Features")
             .setStyle(ButtonStyle.Link)
-            .setURL("https://discord.gg/help") // Replace with your help link
+            .setURL("http://bot.vgtournaments.games:9016/plans.html")
         );
 
       await targetUser.send({ 

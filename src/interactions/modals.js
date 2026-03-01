@@ -111,8 +111,10 @@ export async function handleModals(interaction) {
     const embed = new EmbedBuilder()
       .setTitle("✅ Joined Tournament")
       .setColor(0x57f287)
+      .setDescription(`You have successfully joined **${t.name}**!`)
       .addFields(
         { name: "🏆 Tournament", value: t.name, inline: true },
+        { name: "🆔 ID", value: `\`${t.id}\``, inline: true },
         { name: "🎮 In-Game ID", value: ingameId || '—', inline: true },
         { name: "📊 Rank / Level", value: rank || '—', inline: true },
         { name: "👥 Mode", value: (mode || '—').toUpperCase(), inline: true },
