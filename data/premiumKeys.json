@@ -1,0 +1,24 @@
+{
+  "CCC6EEC7F3B3BD1748BABF73A0C89816": {
+    "code": "CCC6EEC7F3B3BD1748BABF73A0C89816",
+    "userId": "1289598688154488835",
+    "plan": "elite",
+    "durationDays": 7,
+    "generatedBy": "897092273911787570",
+    "createdAt": "2026-02-27T17:14:22.022Z",
+    "usedAt": null,
+    "usedInGuild": null,
+    "expiresAt": "2026-03-06T17:14:22.022Z"
+  },
+  "9AB7CD7FDE4E64DEB540E3024AE3B33F": {
+    "code": "9AB7CD7FDE4E64DEB540E3024AE3B33F",
+    "userId": "1289598688154488835",
+    "plan": "elite",
+    "durationDays": 30,
+    "generatedBy": "897092273911787570",
+    "createdAt": "2026-02-27T17:14:37.808Z",
+    "usedAt": null,
+    "usedInGuild": null,
+    "expiresAt": "2026-03-29T17:14:37.808Z"
+  }
+}

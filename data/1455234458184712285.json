@@ -1,7 +1,10 @@
 {
   "guildId": "1455234458184712285",
   "tournaments": {},
-  "points": {},
+  "points": {
+    "897092273911787570": 9,
+    "866057672541732894": 9
+  },
   "createdAt": "2026-01-24T04:24:55.898Z",
   "verifiedRoleId": "1455235164228686034",
   "premium": {
@@ -33,6 +36,28 @@
       "enabled": false,
       "trackingId": null,
       "dataRetention": 7
-    }
+    },
+    "eventLog": [
+      {
+        "type": "points_awarded",
+        "timestamp": "2026-02-27T17:06:52.368Z",
+        "data": {
+          "userId": "897092273911787570",
+          "amount": 9,
+          "reason": "No reason provided",
+          "timestamp": "2026-02-27T17:06:52.368Z"
+        }
+      },
+      {
+        "type": "points_awarded",
+        "timestamp": "2026-02-27T17:07:17.365Z",
+        "data": {
+          "userId": "866057672541732894",
+          "amount": 9,
+          "reason": "No reason provided",
+          "timestamp": "2026-02-27T17:07:17.365Z"
+        }
+      }
+    ]
   }
 }
