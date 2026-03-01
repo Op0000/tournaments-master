@@ -239,6 +239,37 @@ export const data = new SlashCommandBuilder()
       )
   )
 
+  // START (Quick command separate from manage)
+  .addSubcommand(s =>
+    s.setName("start")
+      .setDescription("Start a tournament quickly")
+      .addStringOption(o =>
+        o.setName("id")
+          .setDescription("Tournament ID")
+          .setRequired(true)
+      )
+      .addStringOption(o =>
+        o.setName("room_id")
+          .setDescription("Optional room/room ID to post")
+          .setRequired(false)
+      )
+      .addStringOption(o =>
+        o.setName("pass")
+          .setDescription("Optional room password to post")
+          .setRequired(false)
+      )
+      .addStringOption(o =>
+        o.setName("end_at")
+          .setDescription("ISO end time / timestamp (Pro+)")
+          .setRequired(false)
+      )
+      .addIntegerOption(o =>
+        o.setName("end_after_minutes")
+          .setDescription("Auto-end X minutes after start (Pro+)")
+          .setMinValue(1)
+      )
+  )
+
   // ANNOUNCE
   .addSubcommand(s =>
     s.setName("announce")
@@ -354,6 +385,119 @@ export async function execute(interaction) {
     const createEmbed = () =>
       new EmbedBuilder()
         .setAuthor({ name: "🏆 Tournament System" });
+
+    const handleTournamentStart = async ({ tournament, roomId, roomPass, endAt, endAfterMinutes }) => {
+      if (tournament.lifecycle !== "open") {
+        return interaction.reply({
+          content: `❌ Cannot start tournament with status: **${tournament.lifecycle}**.`,
+          ephemeral: true,
+        });
+      }
+
+      const normalizedEndAt = endAt?.trim() || null;
+      const hasEndAtInput = normalizedEndAt !== null;
+      const hasEndAfterInput = endAfterMinutes !== null && endAfterMinutes !== undefined;
+
+      if (hasEndAtInput || hasEndAfterInput) {
+        if (!hasFeature(interaction.guildId, "autoEndTournaments")) {
+          return interaction.reply({
+            content: "❌ `end_at` and `end_after_minutes` are only available on Pro and Elite plans.",
+            ephemeral: true,
+          });
+        }
+
+        if (hasEndAtInput) {
+          const parsed = new Date(normalizedEndAt);
+          if (isNaN(parsed.getTime())) {
+            return interaction.reply({
+              content: "❌ Invalid `end_at` format. Use an ISO datetime like `2026-01-01T20:00:00Z`.",
+              ephemeral: true,
+            });
+          }
+        }
+      }
+
+      await interaction.deferReply();
+
+      tournament.lifecycle = "started";
+      tournament.startedAt = new Date().toISOString();
+      tournament.lastTriggeredBy = {
+        type: "admin",
+        id: interaction.user.id,
+        reason: "manual_start",
+        at: tournament.startedAt
+      };
+
+      if (hasEndAtInput || hasEndAfterInput) {
+        tournament.automation = tournament.automation || {};
+        tournament.automation.enabled = true;
+        if (hasEndAtInput) tournament.automation.endAt = normalizedEndAt;
+        if (hasEndAfterInput) tournament.automation.endAfterMinutes = endAfterMinutes || null;
+      }
+
+      try {
+        triggerWebhooks(interaction.guildId, "tournament.started", {
+          tournamentId: tournament.id,
+          players: (tournament.players || []).map(p => (typeof p === "string" ? p : p.userId)),
+          startedAt: tournament.startedAt
+        }).catch(e => console.error("Webhook trigger failed (started):", e));
+      } catch (e) {
+        console.error("Failed to dispatch tournament.started webhook:", e);
+      }
+
+      saveGuild(interaction.guildId, guildData);
+
+      // Analytics: tournament started
+      try {
+        analyticsUtil.recordEvent(interaction.guildId, "tournament_started", { tournamentId: tournament.id });
+      } catch (e) {
+        console.error("analytics.recordEvent failed (start command):", e);
+      }
+
+      // Log premium event
+      logPremiumEvent(interaction.guildId, "tournament_started", {
+        id: tournament.id,
+        players: tournament.players.length,
+        by: interaction.user.id
+      });
+
+      // Update channel and send announcement
+      if (tournament.channelId) {
+        if (tournament.infoMessageId) {
+          await updateTournamentInfo(interaction.guild, tournament.channelId, tournament.infoMessageId, tournament);
+        }
+
+        let annMsg = `🎮 **The tournament has officially started!**\n\nGood luck to all ${tournament.players?.length || 0} participants!`;
+        if (roomId) annMsg += `\n\n**Room ID:** \`${roomId}\``;
+        if (roomPass) annMsg += `\n**Password:** \`${roomPass}\``;
+
+        await sendTournamentAnnouncement(
+          interaction.guild,
+          tournament.channelId,
+          annMsg,
+          "success"
+        );
+      }
+
+      const embed = createEmbed()
+        .setColor(0xfee75c)
+        .setTitle(`🏆 ${tournament.name} - Started`)
+        .setDescription("Tournament has been started!")
+        .addFields(
+          { name: "Status", value: "🟡 Started", inline: true },
+          { name: "Players", value: (tournament.players?.length || 0).toString(), inline: true }
+        )
+        .setTimestamp();
+
+      if (roomId) embed.addFields({ name: "Room ID", value: roomId, inline: true });
+      if (roomPass) embed.addFields({ name: "Password", value: `\`${roomPass}\``, inline: true });
+      if (hasEndAtInput) embed.addFields({ name: "End At", value: normalizedEndAt, inline: true });
+      if (hasEndAfterInput && endAfterMinutes) {
+        embed.addFields({ name: "End After (min)", value: `${endAfterMinutes}`, inline: true });
+      }
+
+      return interaction.editReply({ embeds: [embed] });
+    };
 
     /* ---------- CREATE ---------- */
     if (sub === "create") {
@@ -1026,88 +1170,17 @@ export async function execute(interaction) {
 
       /* ---- Start ---- */
       if (action === "start") {
-        if (t.lifecycle !== "open") {
-          return interaction.reply({
-            content: `❌ Cannot start tournament with status: **${t.lifecycle}**.`,
-            ephemeral: true,
-          });
-        }
-
-        // 🔐 PREMIUM CHECK: Auto-start automation (optional enhancement)
-        const canAutoStart = canUseAutomation(interaction.guildId, "autoStartTournaments");
-        const automationNote = canAutoStart ? " (Automation available on premium)" : "";
-
-          // Optional room information supplied by organizer
+        // Optional room information supplied by organizer
         const roomId = interaction.options.getString("room_id");
         const roomPass = interaction.options.getString("room_pass");
 
-        await interaction.deferReply();
-
-        t.lifecycle = "started";
-        t.startedAt = new Date().toISOString();
-        t.lastTriggeredBy = {
-          type: "admin",
-          id: interaction.user.id,
-          reason: "manual_start",
-          at: t.startedAt
-        };
-        try {
-          triggerWebhooks(interaction.guildId, "tournament.started", { tournamentId: t.id, players: t.players.map(p => (typeof p === 'string' ? p : p.userId)), startedAt: t.startedAt }).catch(e => console.error("Webhook trigger failed (started):", e));
-        } catch (e) {
-          console.error("Failed to dispatch tournament.started webhook:", e);
-        }
-
-        // 
-        saveGuild(interaction.guildId, guildData);
-
-        // Analytics: tournament started
-        try {
-          analyticsUtil.recordEvent(interaction.guildId, "tournament_started", { tournamentId: t.id });
-        } catch (e) {
-          console.error("analytics.recordEvent failed (start command):", e);
-        }
-
-        // Log premium event
-        logPremiumEvent(interaction.guildId, "tournament_started", {
-          id: t.id,
-          players: t.players.length,
-          by: interaction.user.id
+        return handleTournamentStart({
+          tournament: t,
+          roomId,
+          roomPass,
+          endAt: null,
+          endAfterMinutes: null
         });
-
-        // Update channel and send announcement
-        if (t.channelId) {
-          if (t.infoMessageId) {
-            await updateTournamentInfo(interaction.guild, t.channelId, t.infoMessageId, t);
-          }
-
-          // Build announcement message including optional room info
-          let annMsg = `🎮 **The tournament has officially started!**\n\nGood luck to all ${t.players?.length || 0} participants!`;
-          if (roomId) annMsg += `\n\n**Room ID:** \`${roomId}\``;
-          if (roomPass) annMsg += `\n**Password:** \`${roomPass}\``;
-
-          await sendTournamentAnnouncement(
-            interaction.guild,
-            t.channelId,
-            annMsg,
-            "success"
-          );
-        }
-
-        embed
-          .setColor(0xfee75c)
-          .setTitle(`🏆 ${t.name} - Started`)
-          .setDescription("Tournament has been started!")
-          .addFields(
-            { name: "Status", value: "🟡 Started", inline: true },
-            { name: "Players", value: (t.players?.length || 0).toString(), inline: true }
-          )
-          .setTimestamp();
-
-        // Add room details to admin feedback embed when provided
-        if (roomId) embed.addFields({ name: "Room ID", value: roomId, inline: true });
-        if (roomPass) embed.addFields({ name: "Password", value: `\`${roomPass}\``, inline: true });
-
-        return interaction.editReply({ embeds: [embed] });
       }
 
       /* ---- End ---- */
@@ -1178,6 +1251,39 @@ export async function execute(interaction) {
 
         return interaction.editReply({ embeds: [embed] });
       }
+    }
+
+    /* ---------- ANNOUNCE ---------- */
+    if (sub === "start") {
+      if (!interaction.member?.permissions.has(PermissionFlagsBits.ManageGuild)) {
+        return interaction.reply({
+          content: "❌ Admin only. You need `Manage Guild` permission.",
+          ephemeral: true,
+        });
+      }
+
+      const id = interaction.options.getString("id").trim();
+      const t = guildData.tournaments[id];
+
+      if (!t) {
+        return interaction.reply({
+          content: `❌ Tournament **${id}** not found.`,
+          ephemeral: true,
+        });
+      }
+
+      const roomId = interaction.options.getString("room_id");
+      const roomPass = interaction.options.getString("pass");
+      const endAt = interaction.options.getString("end_at");
+      const endAfterMinutes = interaction.options.getInteger("end_after_minutes");
+
+      return handleTournamentStart({
+        tournament: t,
+        roomId,
+        roomPass,
+        endAt,
+        endAfterMinutes
+      });
     }
 
     /* ---------- ANNOUNCE ---------- */
