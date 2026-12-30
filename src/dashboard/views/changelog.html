@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Changelog - Tournaments Master</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --dark-bg: #030712;
+            --card-bg: #111827;
+            --border: #1f2937;
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+        }
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background: var(--dark-bg); 
+            color: var(--text-primary); 
+            line-height: 1.6; 
+            max-width: 900px; 
+            margin: 0 auto; 
+            padding: 40px 20px; 
+        }
+        .header { text-align: center; margin-bottom: 4rem; }
+        h1 { font-size: 3rem; font-weight: 800; letter-spacing: -2px; margin-bottom: 1rem; }
+        .release { 
+            background: var(--card-bg); 
+            border: 1px solid var(--border); 
+            border-radius: 1.5rem; 
+            padding: 2.5rem; 
+            margin-bottom: 2rem; 
+            transition: transform 0.3s ease;
+        }
+        .release:hover { transform: translateY(-5px); border-color: var(--primary); }
+        .tag { font-family: monospace; background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 0.5rem 1rem; border-radius: 0.75rem; font-weight: 700; font-size: 0.875rem; }
+        .date { font-size: 0.875rem; color: var(--text-secondary); margin-left: 1rem; font-weight: 600; }
+        .body { margin-top: 2rem; }
+        .body h3 { margin-bottom: 1rem; color: var(--primary); }
+        .body ul { padding-left: 1.5rem; }
+        footer { margin-top: 6rem; padding: 40px 0; border-top: 1px solid var(--border); text-align: center; font-size: 0.875rem; color: var(--text-secondary); }
+        a { color: var(--primary); text-decoration: none; font-weight: 700; }
+        .nav-link { margin-bottom: 2rem; display: block; color: var(--text-secondary); }
+    </style>
+</head>
+<body>
+    <a href="/" class="nav-link">← Back to Home</a>
+    <div class="header">
+        <h1>🚀 Evolution</h1>
+        <p style="color: var(--text-secondary); font-weight: 600;">Track the progress of Tournaments Master</p>
+    </div>
+    
+    <div id="changelogContainer">
+        <div style="text-align: center; padding: 4rem;">Loading updates...</div>
+    </div>
+
+    <footer>
+        <p>© 2026 Tournaments Master • <a href="/terms-conditions">Terms</a> • <a href="/privacy-policy">Privacy</a></p>
+    </footer>
+
+    <script>
+        async function loadChangelog() {
+            try {
+                const response = await fetch('/api/changelog');
+                const releases = await response.json();
+                
+                if (!releases || releases.length === 0) {
+                    document.getElementById('changelogContainer').innerHTML = '<div style="text-align:center;">No updates found yet.</div>';
+                    return;
+                }
+
+                document.getElementById('changelogContainer').innerHTML = releases.map(rel => `
+                    <div class="release">
+                        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+                            <span class="tag">${rel.tag_name}</span>
+                            <span class="date">${new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                        </div>
+                        <h2 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 1rem;">${rel.name || rel.tag_name}</h2>
+                        <div class="body">${marked.parse(rel.body || 'System optimization.')}</div>
+                    </div>
+                `).join('');
+
+                anime({
+                    targets: '.release',
+                    translateY: [20, 0],
+                    opacity: [0, 1],
+                    delay: anime.stagger(150),
+                    easing: 'easeOutExpo'
+                });
+            } catch (err) {
+                document.getElementById('changelogContainer').innerHTML = '<div style="color:#ef4444; text-align:center;">Failed to connect to update server.</div>';
+            }
+        }
+        loadChangelog();
+    </script>
+</body>
+</html>

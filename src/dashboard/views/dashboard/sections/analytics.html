@@ -1,0 +1,78 @@
+<section id="analytics" class="section">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 0.75rem;">
+    <h2 style="font-size: 1.5rem; font-weight: 800;">Analytics Dashboard</h2>
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+      <select id="analyticsPeriod" class="btn btn-secondary" onchange="refreshAnalytics()">
+        <option value="24h">Today (UTC)</option>
+        <option value="7d" selected>Last 7 Days</option>
+        <option value="30d">Last 30 Days</option>
+        <option value="all">All retained history</option>
+      </select>
+      <select id="exportReport" class="btn btn-secondary">
+        <option value="full">Full Report</option>
+        <option value="tournaments">Tournaments Only</option>
+        <option value="players">Players Only</option>
+        <option value="leaderboard">Leaderboard Only</option>
+        <option value="usage">Usage Stats</option>
+      </select>
+      <button class="btn btn-secondary" onclick="exportAnalytics('csv')">📊 Export CSV</button>
+      <button class="btn btn-secondary" onclick="exportAnalytics('excel')">📈 Export Excel</button>
+    </div>
+  </div>
+  
+  <div id="analyticsStats" class="grid" style="margin-bottom: 2rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+    <div class="card">
+      <div class="stat-label">Total Tournaments</div>
+      <div id="stat-tournaments" class="stat-value">0</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Active Tournaments</div>
+      <div id="stat-active-tournaments" class="stat-value">0</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Completed Tournaments</div>
+      <div id="stat-completed-tournaments" class="stat-value">0</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Total Players</div>
+      <div id="stat-players" class="stat-value">0</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Avg Players/Tournament</div>
+      <div id="stat-avg-players" class="stat-value">0</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Verified Users</div>
+      <div id="stat-verifications" class="stat-value">0</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 2rem;">
+    <h3 style="margin-bottom: 1.5rem;">All tracked activity (daily)</h3>
+    <div id="analyticsChart" style="height: 300px; display: flex; align-items: flex-end; gap: 10px; padding-bottom: 20px;">
+      <!-- Dynamic CSS bars for activity -->
+      <div style="color: var(--text-secondary); text-align: center; width: 100%; padding: 4rem;">Loading analytics...</div>
+    </div>
+  </div>
+  
+  <div class="card">
+    <h3 style="margin-bottom: 1.5rem;">Lifecycle Breakdown</h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem;">
+      <div style="text-align: center;">
+        <div style="font-size: 2rem; font-weight: 700; color: #22c55e;">●</div>
+        <div style="color: var(--text-secondary); font-size: 0.9rem;">Open</div>
+        <div id="lifecycle-open" style="font-size: 1.5rem; font-weight: 700;">0</div>
+      </div>
+      <div style="text-align: center;">
+        <div style="font-size: 2rem; font-weight: 700; color: #f59e0b;">●</div>
+        <div style="color: var(--text-secondary); font-size: 0.9rem;">Started</div>
+        <div id="lifecycle-started" style="font-size: 1.5rem; font-weight: 700;">0</div>
+      </div>
+      <div style="text-align: center;">
+        <div style="font-size: 2rem; font-weight: 700; color: #ef4444;">●</div>
+        <div style="color: var(--text-secondary); font-size: 0.9rem;">Ended</div>
+        <div id="lifecycle-ended" style="font-size: 1.5rem; font-weight: 700;">0</div>
+      </div>
+    </div>
+  </div>
+</section>

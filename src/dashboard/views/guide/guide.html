@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tournaments Master • Full Command Guide</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --panel-2: #1b2440;
+      --text: #e8ecff;
+      --muted: #a7b0d6;
+      --primary: #5865f2;
+      --ok: #57f287;
+      --warn: #faa61a;
+      --danger: #ed4245;
+      --border: #2a3562;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at top, #18234a 0%, #0b1020 45%);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #1b2550, #121933);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 16px;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 1.8rem;
+      font-weight: 800;
+    }
+
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .toolbar {
+      margin-top: 14px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      text-decoration: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .btn.primary {
+      background: var(--primary);
+      border-color: #6f7bf9;
+      color: #fff;
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    input, select {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.95rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .stat .label { color: var(--muted); font-size: 0.85rem; }
+    .stat .value { font-size: 1.3rem; font-weight: 800; margin-top: 4px; }
+
+    .category-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      text-decoration: none;
+    }
+
+    .category {
+      margin-bottom: 18px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .category-header {
+      padding: 16px;
+      background: rgba(88, 101, 242, 0.12);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .category-title {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 800;
+    }
+
+    .category-desc {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+
+    .command-list {
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .command {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .command-head {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.93rem;
+      background: rgba(88, 101, 242, 0.2);
+      border: 1px solid #6d78d8;
+      border-radius: 8px;
+      padding: 3px 8px;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    .badge.premium { background: rgba(250,166,26,0.15); color: #ffdca0; border-color: rgba(250,166,26,0.45); }
+    .badge.owner { background: rgba(237,66,69,0.13); color: #ffb4b5; border-color: rgba(237,66,69,0.45); }
+
+    .meta {
+      display: grid;
+      gap: 7px;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .meta b { color: var(--text); }
+
+    .empty {
+      background: var(--panel);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+      display: none;
+    }
+
+    .footer-note {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .filters { grid-template-columns: 1fr; }
+      .container { padding: 14px; }
+      .hero h1 { font-size: 1.4rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="hero">
+      <h1>📘 Tournaments Master Full Command Guide</h1>
+      <p>
+        This page explains every command in plain words: <b>name</b>, <b>how to use</b>, <b>when to use</b>, and <b>what it does</b>.
+        Use it as a training manual for staff and server admins.
+      </p>
+      <div class="toolbar">
+        <a class="btn primary" href="/">← Back to Home</a>
+        <a class="btn" href="/dashboard">Open Dashboard</a>
+        <button id="expandAll" class="btn">Expand All Categories</button>
+      </div>
+    </section>
+
+    <section class="filters">
+      <input id="search" type="text" placeholder="Search command name, usage, or purpose..." />
+      <select id="filterType">
+        <option value="all">All Commands</option>
+        <option value="premium">Premium Only</option>
+        <option value="owner">Owner Only</option>
+        <option value="general">General (non-premium, non-owner)</option>
+      </select>
+    </section>
+
+    <section class="stats" id="stats"></section>
+
+    <nav id="categoryNav" class="category-nav"></nav>
+
+    <div id="content"></div>
+    <div id="empty" class="empty">No commands match your current filter.</div>
+
+    <p class="footer-note">
+      Tip: Command availability can depend on your plan and permissions. Premium/Owner tags indicate access requirements.
+    </p>
+  </div>
+
+  <script>
+    const usageMap = {
+      "/tournament create": "Run /tournament create and provide required id. Add optional name, slots, groups, and settings.",
+      "/tournament list": "Run /tournament list with optional filter (open/started/ended).",
+      "/tournament view": "Run /tournament view and pass the tournament id.",
+      "/tournament join": "Run /tournament join with id, ingame_id, rank, and mode.",
+      "/tournament leave": "Run /tournament leave with the tournament id.",
+      "/tournament manage": "Run /tournament manage, set id, then pick action from the action option.",
+      "/tournament start": "Run /tournament start with id. Optionally add room_id/pass and Pro+ end options.",
+      "/tournament announce": "Run /tournament announce with id and target channel.",
+      "/tournament rules": "Run /tournament rules, choose id and action (view/set/reset).",
+      "/tournament automation": "Run /tournament automation with id, then set automation fields you need.",
+      "/tournament export": "Run /tournament export with id and export format (csv/excel).",
+
+      "/points add": "Run /points add with user and amount.",
+      "/points remove": "Run /points remove with user and amount.",
+      "/points set": "Run /points set with user and exact point value.",
+      "/points view": "Run /points view optionally with a user.",
+      "/points reset": "Run /points reset to clear points data.",
+      "/leaderboard": "Run /leaderboard. Use pagination buttons to browse pages.",
+
+      "/mod warn": "Run /mod warn with member and reason.",
+      "/mod kick": "Run /mod kick with member and reason.",
+      "/mod ban": "Run /mod ban with member and reason.",
+      "/mod unban": "Run /mod unban with user ID.",
+      "/mod mute": "Run /mod mute with member and timeout duration.",
+      "/mod unmute": "Run /mod unmute with member.",
+
+      "/verify setup": "Run /verify setup and provide channel/role settings.",
+      "/verify status": "Run /verify status to review current verification config.",
+      "/verify verified": "Run /verify verified to list verified users.",
+
+      "/admin prefix": "Run /admin prefix and set your preferred prefix.",
+      "/reload": "Run /reload (owner scope) after command updates.",
+      "/admin settings": "Run /admin settings to inspect server configuration.",
+      "/admin backup": "Run /admin backup to create a data backup.",
+      "/admin reset": "Run /admin reset and confirm target dataset.",
+      "/admin stats": "Run /admin stats to see server usage metrics.",
+      "/setup": "Run /setup for step-by-step onboarding.",
+
+      "/help": "Run /help with optional category.",
+      "/guide": "Run /guide with optional category.",
+      "/getting-started": "Run /getting-started to launch onboarding flow.",
+      "/info server": "Run /info server.",
+      "/info user": "Run /info user and choose a member.",
+      "/info bot": "Run /info bot.",
+      "/status": "Run /status.",
+
+      "/utility ping": "Run /utility ping.",
+      "/utility calculator": "Run /utility calculator and enter expression.",
+      "/utility avatar": "Run /utility avatar with optional target user.",
+      "/utility translate": "Run /utility translate and provide text.",
+      "/report": "Run /report and choose report type.",
+
+      "/branding view": "Run /branding view.",
+      "/branding set-color": "Run /branding set-color and choose a valid color value.",
+      "/branding set-name": "Run /branding set-name with custom name text.",
+      "/branding set-bio": "Run /branding set-bio with profile bio text.",
+      "/branding set-avatar": "Run /branding set-avatar with image URL.",
+      "/branding set-banner": "Run /branding set-banner with banner URL.",
+      "/branding set-footer": "Run /branding set-footer with footer text.",
+      "/branding set-emoji": "Run /branding set-emoji and provide emoji mapping.",
+      "/branding reset": "Run /branding reset.",
+
+      "/premium status": "Run /premium status.",
+      "/premium plans": "Run /premium plans.",
+      "/premium features": "Run /premium features.",
+      "/premium limits": "Run /premium limits.",
+      "/premium view": "Run /premium view.",
+      "/premium list": "Run /premium list.",
+      "/genkey": "Run /genkey (owner scope) with key details.",
+      "/activate-key": "Run /activate-key with your purchased key.",
+      "/managekeys list": "Run /managekeys list (owner scope).",
+      "/managekeys userkeys": "Run /managekeys userkeys (owner scope) with user.",
+      "/managekeys delete": "Run /managekeys delete (owner scope) with key ID.",
+      "/webhooks create": "Run /webhooks create with URL and event selection.",
+      "/webhooks list": "Run /webhooks list.",
+      "/webhooks toggle": "Run /webhooks toggle with webhook id.",
+      "/webhooks update": "Run /webhooks update with webhook id and changes.",
+      "/webhooks remove": "Run /webhooks remove with webhook id.",
+      "/webhooks test": "Run /webhooks test with webhook id.",
+      "/webhooks logs": "Run /webhooks logs.",
+      "/webhooks clear_logs": "Run /webhooks clear_logs.",
+
+      "/payment": "Run /payment (owner scope) and select checkout mode.",
+      "/payment-review": "Run /payment-review (owner scope) with receipt details.",
+
+      "/control": "Run /control (owner scope) to open bot control actions."
+    };
+
+    const whenMap = {
+      "/tournament create": "Use when you are starting a new event and need a tournament entry for players.",
+      "/tournament list": "Use when staff wants quick status overview of all tournaments.",
+      "/tournament view": "Use when you need details of one specific tournament.",
+      "/tournament join": "Use when a player is registering in an open tournament.",
+      "/tournament leave": "Use when a player wants to withdraw before event starts.",
+      "/tournament manage": "Use when admins need operational control over one tournament.",
+      "/tournament start": "Use for fast launch right before match lobby opens.",
+      "/tournament announce": "Use to publish events in public channels and boost participation.",
+      "/tournament rules": "Use when tournament rules need reviewing or updating.",
+      "/tournament automation": "Use when you want schedule-based handling and less manual work.",
+      "/tournament export": "Use when you need records for analysis, moderation, or archives.",
+
+      "/points add": "Use after matches to reward winners or active players.",
+      "/points remove": "Use for penalties or score corrections.",
+      "/points set": "Use for migration or exact score correction.",
+      "/points view": "Use whenever someone asks their ranking points.",
+      "/points reset": "Use at season reset or ladder restart.",
+      "/leaderboard": "Use to publicly show current top players.",
+
+      "/mod warn": "Use for first-level moderation actions.",
+      "/mod kick": "Use for removing disruptive members temporarily.",
+      "/mod ban": "Use for severe rule violations.",
+      "/mod unban": "Use when a ban appeal is accepted.",
+      "/mod mute": "Use for temporary chat restrictions.",
+      "/mod unmute": "Use when timeout period ends or punishment is reverted.",
+
+      "/verify setup": "Use during initial server setup.",
+      "/verify status": "Use to audit verification health.",
+      "/verify verified": "Use when moderators need verified member list.",
+
+      "/admin prefix": "Use when your community prefers a custom text prefix.",
+      "/reload": "Use after deploying command code changes.",
+      "/admin settings": "Use before changing configs to confirm current state.",
+      "/admin backup": "Use before risky changes or resets.",
+      "/admin reset": "Use only when you intentionally clear data.",
+      "/admin stats": "Use for reviewing growth and usage snapshots.",
+      "/setup": "Use when onboarding a new server quickly.",
+
+      "/help": "Use for quick category-level command discovery.",
+      "/guide": "Use for full detailed explanations and staff training.",
+      "/getting-started": "Use for first-time setup walkthrough.",
+      "/info server": "Use when you need server metadata.",
+      "/info user": "Use for member profile context.",
+      "/info bot": "Use for bot status/version checks.",
+      "/status": "Use when diagnosing health and uptime.",
+
+      "/utility ping": "Use to check responsiveness.",
+      "/utility calculator": "Use for quick arithmetic in chat.",
+      "/utility avatar": "Use when you need avatar assets.",
+      "/utility translate": "Use for simple ROT13 text conversion.",
+      "/report": "Use to report issues, users, or suggestions.",
+
+      "/branding view": "Use to review current visual setup.",
+      "/branding set-color": "Use when customizing embeds to match your brand.",
+      "/branding set-name": "Use when premium custom name is enabled.",
+      "/branding set-bio": "Use to describe your community profile.",
+      "/branding set-avatar": "Use to update displayed profile avatar.",
+      "/branding set-banner": "Use to set a banner for richer appearance.",
+      "/branding set-footer": "Use to add identity text to embeds.",
+      "/branding set-emoji": "Use when elite custom emoji mapping is needed.",
+      "/branding reset": "Use when reverting to default visuals.",
+
+      "/premium status": "Use to confirm active plan and expiry.",
+      "/premium plans": "Use before purchasing/upgrading.",
+      "/premium features": "Use to verify feature availability quickly.",
+      "/premium limits": "Use to check usage against plan limits.",
+      "/premium view": "Use when needing complete plan details.",
+      "/premium list": "Use to compare all plan options at once.",
+      "/genkey": "Use when issuing premium key manually.",
+      "/activate-key": "Use when applying purchased key to this guild.",
+      "/managekeys list": "Use to audit existing generated keys.",
+      "/managekeys userkeys": "Use to inspect keys for a specific user.",
+      "/managekeys delete": "Use to revoke or clean invalid keys.",
+      "/webhooks create": "Use to integrate bot events with external systems.",
+      "/webhooks list": "Use to inspect current webhook config.",
+      "/webhooks toggle": "Use for temporary pause/resume without deletion.",
+      "/webhooks update": "Use to rotate endpoints or event subscriptions.",
+      "/webhooks remove": "Use to delete obsolete integrations.",
+      "/webhooks test": "Use before production rollout of webhook integrations.",
+      "/webhooks logs": "Use to debug failures and delivery attempts.",
+      "/webhooks clear_logs": "Use to clear old log history.",
+
+      "/payment": "Use when creating owner-side checkout flow.",
+      "/payment-review": "Use when manually validating payment proof.",
+
+      "/control": "Use for owner-level runtime actions and maintenance."
+    };
+
+    function fallbackUsage(name) {
+      return `Run ${name} and fill the options shown by Discord.`;
+    }
+
+    function fallbackWhen(cmd) {
+      if (cmd.ownerOnly) return "Use when the bot owner needs to perform privileged maintenance actions.";
+      if (cmd.premium) return "Use when your guild has access to the required premium plan feature.";
+      return "Use when this action matches your current server workflow.";
+    }
+
+    function normalize(categoryMap) {
+      return Object.entries(categoryMap).map(([key, cat]) => ({ key, ...cat }));
+    }
+
+    function renderStats(categories) {
+      const commands = categories.flatMap(c => c.commands || []);
+      const premiumCount = commands.filter(c => c.premium).length;
+      const ownerCount = commands.filter(c => c.ownerOnly).length;
+      const stats = [
+        ["Categories", categories.length],
+        ["Commands", commands.length],
+        ["Premium", premiumCount],
+        ["Owner-Only", ownerCount]
+      ];
+
+      document.getElementById("stats").innerHTML = stats
+        .map(([label, value]) => `<div class="stat"><div class="label">${label}</div><div class="value">${value}</div></div>`)
+        .join("");
+    }
+
+    function renderCategoryNav(categories) {
+      const nav = document.getElementById("categoryNav");
+      nav.innerHTML = categories
+        .map(cat => `<a class="pill" href="#cat-${cat.key}">${cat.name}</a>`)
+        .join("");
+    }
+
+    function commandMatches(cmd, query, typeFilter) {
+      const text = `${cmd.name} ${cmd.desc || ''} ${usageMap[cmd.name] || ''} ${whenMap[cmd.name] || ''}`.toLowerCase();
+      const matchesQuery = !query || text.includes(query);
+
+      if (!matchesQuery) return false;
+
+      if (typeFilter === "premium") return !!cmd.premium;
+      if (typeFilter === "owner") return !!cmd.ownerOnly;
+      if (typeFilter === "general") return !cmd.premium && !cmd.ownerOnly;
+
+      return true;
+    }
+
+    function renderCategories(categories, query = "", typeFilter = "all") {
+      const root = document.getElementById("content");
+      const empty = document.getElementById("empty");
+
+      let visibleCommands = 0;
+
+      const html = categories.map(cat => {
+        const commands = (cat.commands || []).filter(cmd => commandMatches(cmd, query, typeFilter));
+        visibleCommands += commands.length;
+        if (!commands.length) return "";
+
+        return `
+          <section class="category" id="cat-${cat.key}">
+            <header class="category-header">
+              <h2 class="category-title">${cat.name}</h2>
+              <p class="category-desc">${cat.description || ""}</p>
+            </header>
+            <div class="command-list">
+              ${commands.map(cmd => {
+                const usage = usageMap[cmd.name] || fallbackUsage(cmd.name);
+                const when = whenMap[cmd.name] || fallbackWhen(cmd);
+                const does = cmd.desc || "Performs this command action.";
+
+                return `
+                  <article class="command">
+                    <div class="command-head">
+                      <span class="name">${cmd.name}</span>
+                      ${cmd.premium ? '<span class="badge premium">Premium</span>' : ''}
+                      ${cmd.ownerOnly ? '<span class="badge owner">Owner Only</span>' : ''}
+                    </div>
+                    <div class="meta">
+                      <div><b>How to use:</b> ${usage}</div>
+                      <div><b>When to use:</b> ${when}</div>
+                      <div><b>What it does:</b> ${does}</div>
+                    </div>
+                  </article>
+                `;
+              }).join("")}
+            </div>
+          </section>
+        `;
+      }).join("");
+
+      root.innerHTML = html;
+      empty.style.display = visibleCommands ? "none" : "block";
+    }
+
+    async function boot() {
+      try {
+        const res = await fetch('/api/guide/commands');
+        const data = await res.json();
+        const categories = normalize(data.categories || {});
+
+        renderStats(categories);
+        renderCategoryNav(categories);
+        renderCategories(categories);
+
+        const search = document.getElementById("search");
+        const typeSelect = document.getElementById("filterType");
+
+        const applyFilters = () => {
+          const q = (search.value || "").trim().toLowerCase();
+          const type = typeSelect.value;
+          renderCategories(categories, q, type);
+        };
+
+        search.addEventListener("input", applyFilters);
+        typeSelect.addEventListener("change", applyFilters);
+
+        document.getElementById('expandAll').addEventListener('click', () => {
+          search.value = '';
+          typeSelect.value = 'all';
+          renderCategories(categories, '', 'all');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      } catch (e) {
+        document.getElementById('content').innerHTML = '<div class="empty" style="display:block">Failed to load guide data. Please refresh.</div>';
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>

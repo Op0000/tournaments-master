@@ -1,0 +1,50 @@
+<section id="webhooks" class="section">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 0.75rem;">
+    <div>
+      <h2 style="font-size: 1.5rem; font-weight: 800;">🪝 Webhooks</h2>
+      <p style="color: var(--text-secondary); font-size: 0.95rem; margin-top: 0.5rem;">Send tournament events to external services</p>
+    </div>
+    <button class="btn btn-primary" id="webhookCreateBtn" onclick="openWebhookCreateModal()" style="display: none;">+ Create Webhook</button>
+  </div>
+
+  <div id="webhookFeatureNotice" class="card" style="background: rgba(251, 146, 60, 0.1); border: 1px solid rgba(251, 146, 60, 0.3); margin-bottom: 2rem; display: none;">
+    <div style="display: flex; gap: 1rem; align-items: center;">
+      <div style="font-size: 1.5rem;">🔒</div>
+      <div>
+        <div style="font-weight: 700; margin-bottom: 0.25rem;">Premium Feature</div>
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">Join Support Server to purchase premium plans</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="webhookStats" class="grid" style="margin-bottom: 2rem; display: none;">
+    <div class="card">
+      <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Total Webhooks</div>
+      <div style="font-size: 2rem; font-weight: 800;" id="webhookCount">0</div>
+    </div>
+    <div class="card">
+      <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Active</div>
+      <div style="font-size: 2rem; font-weight: 800; color: var(--success);" id="activeWebhookCount">0</div>
+    </div>
+    <div class="card">
+      <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Total Events Sent</div>
+      <div style="font-size: 2rem; font-weight: 800;" id="webhookEventCount">0</div>
+    </div>
+    <div class="card">
+      <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">Success Rate</div>
+      <div style="font-size: 2rem; font-weight: 800; color: var(--success);" id="webhookSuccessRate">100%</div>
+    </div>
+  </div>
+
+  <div id="webhookListContainer">
+    <div class="card" style="text-align: center; padding: 3rem;">
+      <div style="font-size: 3rem; margin-bottom: 1rem;">📭</div>
+      <div style="color: var(--text-secondary);">No webhooks configured. Create one to get started!</div>
+    </div>
+  </div>
+
+  <!-- Webhook List Items Template -->
+  <div id="webhooksList" style="display: none;">
+    <!-- Filled by JS -->
+  </div>
+</section>

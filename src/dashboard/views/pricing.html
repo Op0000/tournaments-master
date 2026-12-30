@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pricing - Tournaments Master</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary: #6366f1;
+      --primary-dark: #4f46e5;
+      --secondary: #a78bfa;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warning: #eab308;
+      --dark-bg: #030712;
+      --card-bg: #0f172a;
+      --border: rgba(148, 163, 184, 0.2);
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    body {
+      background: linear-gradient(135deg, #030712 0%, #0f172a 100%);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 4rem;
+      animation: fadeInDown 0.8s ease-out;
+    }
+
+    h1 {
+      font-size: 3rem;
+      font-weight: 800;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      font-size: 1.125rem;
+      color: var(--text-secondary);
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Pricing Table */
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 2rem;
+      margin-bottom: 4rem;
+    }
+
+    .pricing-card {
+      background: var(--card-bg);
+      border: 2px solid var(--border);
+      border-radius: 1.5rem;
+      padding: 2.5rem;
+      position: relative;
+      transition: var(--transition);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pricing-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-8px);
+      box-shadow: 0 20px 60px rgba(99, 102, 241, 0.2);
+    }
+
+    .pricing-card.featured {
+      border-color: var(--primary);
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(167, 139, 250, 0.05));
+      transform: scale(1.05);
+    }
+
+    .badge {
+      position: absolute;
+      top: -12px;
+      right: 20px;
+      background: var(--primary);
+      color: white;
+      padding: 0.5rem 1rem;
+      border-radius: 2rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .plan-name {
+      font-size: 1.5rem;
+      font-weight: 800;
+      margin-bottom: 1rem;
+    }
+
+    .plan-price {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 0.5rem;
+    }
+
+    .plan-price small {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .plan-description {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      margin-bottom: 2rem;
+      flex-grow: 1;
+    }
+
+    .plan-button {
+      padding: 1rem;
+      border-radius: 0.75rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: var(--transition);
+      margin-bottom: 2rem;
+    }
+
+    .plan-button.primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .plan-button.primary:hover {
+      background: var(--primary-dark);
+      transform: scale(1.02);
+    }
+
+    .plan-button.secondary {
+      background: rgba(99, 102, 241, 0.1);
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+
+    .plan-button.secondary:hover {
+      background: rgba(99, 102, 241, 0.2);
+    }
+
+    .plan-button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .features-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .features-list li {
+      padding: 0.75rem 0;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .features-list li:last-child {
+      border-bottom: none;
+    }
+
+    .feature-icon {
+      color: var(--success);
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .feature-disabled {
+      opacity: 0.5;
+      color: var(--text-secondary);
+    }
+
+    .feature-disabled .feature-icon {
+      color: var(--danger);
+    }
+
+    /* Feature Matrix */
+    .feature-matrix-section {
+      margin-top: 5rem;
+    }
+
+    .feature-matrix-title {
+      font-size: 2rem;
+      font-weight: 800;
+      margin-bottom: 3rem;
+      text-align: center;
+    }
+
+    .matrix-table-wrapper {
+      overflow-x: auto;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 1.5rem;
+    }
+
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .matrix-table th {
+      background: rgba(99, 102, 241, 0.1);
+      padding: 1.5rem;
+      text-align: left;
+      font-weight: 700;
+      border-bottom: 2px solid var(--border);
+      position: sticky;
+      top: 0;
+    }
+
+    .matrix-table th:first-child {
+      width: 250px;
+      background: rgba(99, 102, 241, 0.05);
+    }
+
+    .matrix-table td {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .matrix-table td:first-child {
+      text-align: left;
+      color: var(--text-secondary);
+      font-weight: 600;
+      background: rgba(99, 102, 241, 0.02);
+    }
+
+    .matrix-check {
+      color: var(--success);
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+
+    .matrix-cross {
+      color: var(--text-secondary);
+      opacity: 0.4;
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+
+    /* Comparison Chart */
+    .comparison-section {
+      margin-top: 4rem;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 1.5rem;
+      padding: 3rem;
+    }
+
+    .comparison-section h3 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      margin-bottom: 2rem;
+      text-align: center;
+    }
+
+    .limits-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 2rem;
+    }
+
+    .limit-card {
+      background: rgba(99, 102, 241, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 1.5rem;
+    }
+
+    .limit-name {
+      font-weight: 700;
+      margin-bottom: 1rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      font-size: 0.85rem;
+      letter-spacing: 1px;
+    }
+
+    .limit-values {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .limit-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+    }
+
+    .limit-row:last-child {
+      border-bottom: none;
+    }
+
+    .limit-row-label {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+    }
+
+    .limit-row-value {
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    /* FAQ */
+    .faq-section {
+      margin-top: 4rem;
+    }
+
+    .faq-title {
+      font-size: 2rem;
+      font-weight: 800;
+      margin-bottom: 3rem;
+      text-align: center;
+    }
+
+    .faq-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 2rem;
+    }
+
+    .faq-item {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 2rem;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .faq-item:hover {
+      border-color: var(--primary);
+      transform: translateY(-4px);
+    }
+
+    .faq-question {
+      font-weight: 700;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .faq-answer {
+      color: var(--text-secondary);
+      line-height: 1.6;
+      font-size: 0.95rem;
+    }
+
+    /* Animations */
+    @keyframes fadeInDown {
+      from {
+        opacity: 0;
+        transform: translateY(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      h1 {
+        font-size: 2rem;
+      }
+
+      .pricing-card.featured {
+        transform: scale(1);
+      }
+
+      .plan-price {
+        font-size: 1.75rem;
+      }
+
+      .matrix-table th:first-child,
+      .matrix-table td:first-child {
+        width: 150px;
+      }
+
+      .comparison-section {
+        padding: 1.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>💎 Premium Plans</h1>
+      <p class="subtitle">Choose the perfect plan for your tournament management needs</p>
+    </header>
+
+    <!-- Pricing Cards -->
+    <div class="pricing-grid" id="pricingGrid">
+      <!-- Dynamically populated -->
+    </div>
+
+    <!-- Feature Matrix -->
+    <section class="feature-matrix-section">
+      <h2 class="feature-matrix-title">📋 Complete Feature Comparison</h2>
+      <div class="matrix-table-wrapper">
+        <table class="matrix-table" id="featureMatrix">
+          <!-- Dynamically populated -->
+        </table>
+      </div>
+    </section>
+
+    <!-- Limits Comparison -->
+    <section class="comparison-section">
+      <h3>📊 Resource Limits by Plan</h3>
+      <div class="limits-grid" id="limitsGrid">
+        <!-- Dynamically populated -->
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="faq-section">
+      <h2 class="faq-title">❓ Frequently Asked Questions</h2>
+      <div class="faq-grid">
+        <div class="faq-item">
+          <div class="faq-question">❓ Can I change my plan anytime?</div>
+          <div class="faq-answer">Join Support Server to purchase premium plans</div>
+        </div>
+        <div class="faq-item">
+          <div class="faq-question">❓ What happens if I downgrade?</div>
+          <div class="faq-answer">Join Support Server to purchase premium plans</div>
+        </div>
+        <div class="faq-item">
+          <div class="faq-question">❓ Is there a free trial?</div>
+          <div class="faq-answer">The Free plan is always available! Test all core features with our Free tier before upgrading to Starter, Pro, or Elite.</div>
+        </div>
+        <div class="faq-item">
+          <div class="faq-question">❓ What payment methods do you accept?</div>
+          <div class="faq-answer">We accept all major credit cards, digital wallets, and UPI through our secure payment processor.</div>
+        </div>
+        <div class="faq-item">
+          <div class="faq-question">❓ How do limits work?</div>
+          <div class="faq-answer">Join Support Server to purchase premium plans</div>
+        </div>
+        <div class="faq-item">
+          <div class="faq-question">❓ Do you offer team accounts?</div>
+          <div class="faq-answer">Yes! Elite plan includes priority support for team-based tournament management and dedicated assistance.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const PLANS = {
+      free: {
+        name: 'Free',
+        price: '₹0',
+        cycle: 'forever',
+        description: 'Perfect for getting started with tournament management',
+        color: '#94a3b8',
+        icon: '🎮',
+        button: 'Current Plan'
+      },
+      starter: {
+        name: 'Starter',
+        price: '₹100',
+        cycle: '/month',
+        description: 'For growing tournament communities',
+        color: '#3b82f6',
+        icon: '⭐',
+        button: 'Upgrade'
+      },
+      pro: {
+        name: 'Pro',
+        price: '₹199',
+        cycle: '/month',
+        description: 'For professional tournament organizers',
+        color: '#6366f1',
+        icon: '🚀',
+        button: 'Upgrade',
+        featured: true
+      },
+      elite: {
+        name: 'Elite',
+        price: '₹299',
+        cycle: '/month',
+        description: 'For large-scale competitive communities',
+        color: '#a78bfa',
+        icon: '👑',
+        button: 'Upgrade'
+      }
+    };
+
+    const FEATURES = {
+      'basicTournaments': { name: 'Basic Tournament Creation', category: 'Core' },
+      'pointsTracking': { name: 'Points & Scoring System', category: 'Core' },
+      'basicLeaderboard': { name: 'Leaderboard System', category: 'Core' },
+      'roleAssignment': { name: 'Automatic Role Assignment', category: 'Core' },
+      'channelCreation': { name: 'Auto Channel Creation', category: 'Core' },
+      'verificationSystem': { name: 'User Verification', category: 'Core' },
+      'automaticVerifiedRoles': { name: 'Auto-Assign Verified Roles', category: 'Automation' },
+      'scheduledTournaments': { name: 'Scheduled Tournaments', category: 'Advanced' },
+      'autoRegistrationClose': { name: 'Auto Close Registration', category: 'Automation' },
+      'autoStartTournaments': { name: 'Auto-Start Tournaments', category: 'Automation' },
+      'autoEndTournaments': { name: 'Auto-End Tournaments', category: 'Automation' },
+      'fullAutomation': { name: 'Full Tournament Automation', category: 'Automation' },
+      'customEmbedColor': { name: 'Custom Embed Colors', category: 'Branding' },
+      'customBranding': { name: 'Full Custom Branding', category: 'Branding' },
+      'customEmojis': { name: 'Custom Emojis & Icons', category: 'Branding' },
+      'premiumDashboardThemes': { name: 'Premium Dashboard Themes', category: 'Dashboard' },
+      'basicAnalytics': { name: 'Basic Analytics', category: 'Analytics' },
+      'detailedAnalytics': { name: 'Detailed Analytics & Reports', category: 'Analytics' },
+      'advancedReports': { name: 'Advanced Report Generation', category: 'Analytics' },
+      'csvExport': { name: 'CSV Data Export', category: 'Analytics' },
+      'jsonExport': { name: 'JSON Data Export', category: 'Analytics' },
+      'dashboardAccess': { name: 'Web Dashboard Access', category: 'Dashboard' },
+      'basicDashboardFilters': { name: 'Dashboard Filters', category: 'Dashboard' },
+      'advancedDashboardFilters': { name: 'Advanced Filters & Search', category: 'Dashboard' },
+      'advancedDashboard': { name: 'Advanced Dashboard Features', category: 'Dashboard' },
+      'publicListings': { name: 'Public Tournament Listings', category: 'Public' },
+      'advancedVerification': { name: 'Advanced Verification Options', category: 'Security' },
+      'webhookIntegrations': { name: 'Webhook Integrations', category: 'Integrations' },
+      'tournamentHistory': { name: 'Tournament History & Archives', category: 'Advanced' },
+      'prioritySupport': { name: 'Priority Support', category: 'Support' },
+      'earlyAccess': { name: 'Early Access to Features', category: 'Support' }
+    };
+
+    const TIER_FEATURES = {
+      free: ['basicTournaments', 'pointsTracking', 'basicLeaderboard', 'roleAssignment', 'channelCreation', 'verificationSystem', 'automaticVerifiedRoles', 'dashboardAccess'],
+      starter: ['basicTournaments', 'pointsTracking', 'basicLeaderboard', 'roleAssignment', 'channelCreation', 'verificationSystem', 'automaticVerifiedRoles', 'customEmbedColor', 'scheduledTournaments', 'autoRegistrationClose', 'basicAnalytics', 'basicDashboardFilters', 'dashboardAccess', 'tournamentHistory', 'prioritySupport'],
+      pro: ['basicTournaments', 'pointsTracking', 'basicLeaderboard', 'roleAssignment', 'channelCreation', 'verificationSystem', 'automaticVerifiedRoles', 'customEmbedColor', 'customBranding', 'scheduledTournaments', 'autoRegistrationClose', 'autoStartTournaments', 'autoEndTournaments', 'fullAutomation', 'advancedVerification', 'basicAnalytics', 'detailedAnalytics', 'advancedReports', 'csvExport', 'dashboardAccess', 'basicDashboardFilters', 'advancedDashboardFilters', 'publicListings', 'webhookIntegrations', 'tournamentHistory', 'prioritySupport'],
+      elite: Object.keys(FEATURES)
+    };
+
+    const LIMITS = {
+      free: { tournaments: 3, players: 50, analyticsRetention: '7 days' },
+      starter: { tournaments: 6, players: 100, analyticsRetention: '30 days' },
+      pro: { tournaments: 15, players: 250, analyticsRetention: '90 days' },
+      elite: { tournaments: 'Unlimited', players: 'Unlimited', analyticsRetention: 'Unlimited' }
+    };
+
+    function renderPricingCards() {
+      const grid = document.getElementById('pricingGrid');
+      grid.innerHTML = Object.entries(PLANS).map(([key, plan]) => `
+        <div class="pricing-card ${plan.featured ? 'featured' : ''}">
+          ${plan.featured ? '<span class="badge">⭐ Most Popular</span>' : ''}
+          <div class="plan-name">${plan.icon} ${plan.name}</div>
+          <div class="plan-price">
+            ${plan.price}
+            ${plan.cycle ? `<small>${plan.cycle}</small>` : ''}
+          </div>
+          <p class="plan-description">${plan.description}</p>
+          <div style="width: 100%; text-align: center; color: var(--text-secondary); margin-bottom: 1rem;">Join Support Server to purchase premium plans</div>
+          <ul class="features-list">
+            ${TIER_FEATURES[key].slice(0, 5).map(feature => `
+              <li>
+                <span class="feature-icon">✓</span>
+                ${FEATURES[feature].name}
+              </li>
+            `).join('')}
+            ${TIER_FEATURES[key].length > 5 ? `<li style="padding: 0.75rem 0; color: var(--primary); font-weight: 600;">+ ${TIER_FEATURES[key].length - 5} more features</li>` : ''}
+          </ul>
+        </div>
+      `).join('');
+    }
+
+    function renderFeatureMatrix() {
+      const matrix = document.getElementById('featureMatrix');
+      const plans = ['free', 'starter', 'pro', 'elite'];
+      
+      let html = '<thead><tr><th>Feature</th>';
+      plans.forEach(plan => {
+        html += `<th>${PLANS[plan].icon} ${PLANS[plan].name}</th>`;
+      });
+      html += '</tr></thead><tbody>';
+
+      const categories = [...new Set(Object.values(FEATURES).map(f => f.category))];
+      categories.forEach(category => {
+        const categoryFeatures = Object.entries(FEATURES).filter(([_, f]) => f.category === category);
+        categoryFeatures.forEach(([key, feature]) => {
+          html += '<tr>';
+          html += `<td><strong>${feature.name}</strong></td>`;
+          plans.forEach(plan => {
+            const hasFeature = TIER_FEATURES[plan].includes(key);
+            html += `<td>${hasFeature ? '<span class="matrix-check">✓</span>' : '<span class="matrix-cross">✗</span>'}</td>`;
+          });
+          html += '</tr>';
+        });
+      });
+
+      html += '</tbody>';
+      matrix.innerHTML = html;
+    }
+
+    function renderLimits() {
+      const grid = document.getElementById('limitsGrid');
+      const plans = ['free', 'starter', 'pro', 'elite'];
+      
+      grid.innerHTML = plans.map(plan => `
+        <div class="limit-card">
+          <div class="limit-name">${PLANS[plan].name}</div>
+          <div class="limit-values">
+            <div class="limit-row">
+              <span class="limit-row-label">Tournaments</span>
+              <span class="limit-row-value">${LIMITS[plan].tournaments}</span>
+            </div>
+            <div class="limit-row">
+              <span class="limit-row-label">Active Players per Tournament</span>
+              <span class="limit-row-value">${LIMITS[plan].players}</span>
+            </div>
+            <div class="limit-row">
+              <span class="limit-row-label">Analytics</span>
+              <span class="limit-row-value">${LIMITS[plan].analyticsRetention}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function upgradePlan(plan) {
+      return;
+    }
+
+    // Initialize on load
+    document.addEventListener('DOMContentLoaded', () => {
+      renderPricingCards();
+      renderFeatureMatrix();
+      renderLimits();
+    });
+  </script>
+</body>
+</html>

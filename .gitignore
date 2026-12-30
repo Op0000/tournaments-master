@@ -1,0 +1,11 @@
+node_modules/
+src/utils/.restart
+*.log
+.env*
+!.env.example
+/data/*
+!/data/.keep
+/attached_assets/
+/tmp/
+/coverage/
+.DS_Store

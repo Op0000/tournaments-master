@@ -1,0 +1,1513 @@
+[
+  {
+    "options": [
+      {
+        "type": 3,
+        "name": "key",
+         "description": "Your premium activation key",
+        "required": true
+      }
+    ],
+    "name": "activate-key",
+    "description": "🔓 Activate your premium key in this server",
+    "default_member_permissions": "32",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 1,
+        "name": "prefix",
+        "description": "Set server prefix",
+        "options": [
+          {
+            "type": 3,
+            "name": "prefix",
+            "description": "New prefix (1-5 characters)",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "settings",
+        "description": "View server settings",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "backup",
+        "description": "Backup server data",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "reset",
+        "description": "Reset server data",
+        "options": [
+          {
+            "type": 3,
+            "choices": [
+              {
+                "name": "Tournaments Only",
+                "value": "tournaments"
+              },
+              {
+                "name": "Points Only",
+                "value": "points"
+              },
+              {
+                "name": "All Data",
+                "value": "all"
+              }
+            ],
+            "name": "category",
+            "description": "What to reset",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "stats",
+        "description": "View server statistics",
+        "options": []
+      }
+    ],
+    "name": "admin",
+    "description": "Admin & server management",
+    "default_member_permissions": "8",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 1,
+        "name": "view",
+        "description": "View current customization",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "set-color",
+        "description": "Set embed color (hex)",
+        "options": [
+          {
+            "type": 3,
+            "name": "color",
+            "description": "Hex color, e.g. #5865F2",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "set-name",
+        "description": "Set custom guild display name for embeds",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Custom guild name (max 80 chars)",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "set-bio",
+        "description": "Set custom guild bio for embeds",
+        "options": [
+          {
+            "type": 3,
+            "name": "bio",
+            "description": "Custom guild bio (max 300 chars)",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "set-avatar",
+        "description": "Set custom guild avatar via URL",
+        "options": [
+          {
+            "type": 3,
+            "name": "url",
+            "description": "Direct image URL",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "set-banner",
+        "description": "Set custom guild banner via URL",
+        "options": [
+          {
+            "type": 3,
+            "name": "url",
+            "description": "Direct image URL",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "set-footer",
+        "description": "Set embed footer text",
+        "options": [
+          {
+            "type": 3,
+            "name": "text",
+            "description": "Footer text (max 200 chars)",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "set-emoji",
+        "description": "Set a named emoji (key and value)",
+        "options": [
+          {
+            "type": 3,
+            "name": "key",
+            "description": "Emoji key (eg: status_open)",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "value",
+            "description": "Emoji value (unicode or <:name:id>)",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "reset",
+        "description": "Reset branding to defaults",
+        "options": []
+      }
+    ],
+    "name": "branding",
+    "description": "Manage server branding and customization",
+    "type": 1
+  },
+  {
+    "options": [],
+    "name": "getting-started",
+    "description": "🚀 Learn how to use the bot",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 3,
+        "choices": [
+          {
+            "name": "🏆 Tournament",
+            "value": "tournament"
+          },
+          {
+            "name": "💳 Premium",
+            "value": "premium"
+          },
+          {
+            "name": "⚙️ Admin",
+            "value": "admin"
+          },
+          {
+            "name": "✅ Verification",
+            "value": "verification"
+          },
+          {
+            "name": "💎 Points & Rewards",
+            "value": "points"
+          },
+          {
+            "name": "⚔️ Moderation",
+            "value": "moderation"
+          },
+          {
+            "name": "ℹ️ Information",
+            "value": "info"
+          },
+          {
+            "name": "🔧 Utility",
+            "value": "utility"
+          },
+          {
+            "name": "🎨 Branding",
+            "value": "branding"
+          },
+          {
+            "name": "💰 Billing",
+            "value": "billing"
+          },
+          {
+            "name": "🛠️ Developer",
+            "value": "developer"
+          }
+        ],
+        "name": "category",
+        "description": "Open a specific category guide (optional)",
+        "required": false
+      }
+    ],
+    "name": "guide",
+    "description": "📘 Full command guide in simple words",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 3,
+        "choices": [
+          {
+            "name": "🏆 Tournament",
+            "value": "tournament"
+          },
+          {
+            "name": "💎 Points & Rewards",
+            "value": "points"
+          },
+          {
+            "name": "⚔️ Moderation",
+            "value": "moderation"
+          },
+          {
+            "name": "✅ Verification",
+            "value": "verification"
+          },
+          {
+            "name": "⚙️ Admin",
+            "value": "admin"
+          },
+          {
+            "name": "ℹ️ Information",
+            "value": "info"
+          },
+          {
+            "name": "🔧 Utility",
+            "value": "utility"
+          },
+          {
+            "name": "🎨 Branding",
+            "value": "branding"
+          },
+          {
+            "name": "💳 Premium",
+            "value": "premium"
+          },
+          {
+            "name": "💰 Billing",
+            "value": "billing"
+          },
+          {
+            "name": "🛠️ Developer",
+            "value": "developer"
+          }
+        ],
+        "name": "category",
+        "description": "Select a category (optional)",
+        "required": false
+      }
+    ],
+    "name": "help",
+    "description": "📖 Get help with commands",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 1,
+        "name": "server",
+        "description": "Server information",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "user",
+        "description": "User information",
+        "options": [
+          {
+            "name": "user",
+            "description": "User to get info about",
+            "required": false,
+            "type": 6
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "bot",
+        "description": "Bot information & status",
+        "options": []
+      }
+    ],
+    "name": "info",
+    "description": "Information & status",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "max_value": 10,
+        "min_value": 1,
+        "type": 4,
+        "name": "page",
+        "description": "Page number (1-10)",
+        "required": false
+      }
+    ],
+    "name": "leaderboard",
+    "description": "🏅 View points leaderboard",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 1,
+        "name": "warn",
+        "description": "Warn a member",
+        "options": [
+          {
+            "name": "user",
+            "description": "Member to warn",
+            "required": true,
+            "type": 6
+          },
+          {
+            "type": 3,
+            "name": "reason",
+            "description": "Reason for warning",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "kick",
+        "description": "Kick a member",
+        "options": [
+          {
+            "name": "user",
+            "description": "Member to kick",
+            "required": true,
+            "type": 6
+          },
+          {
+            "type": 3,
+            "name": "reason",
+            "description": "Reason for kick",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "ban",
+        "description": "Ban a member",
+        "options": [
+          {
+            "name": "user",
+            "description": "Member to ban",
+            "required": true,
+            "type": 6
+          },
+          {
+            "type": 3,
+            "name": "reason",
+            "description": "Reason for ban",
+            "required": false
+          },
+          {
+            "max_value": 7,
+            "min_value": 0,
+            "type": 4,
+            "name": "deletedays",
+            "description": "Delete messages from (0-7 days)",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "unban",
+        "description": "Unban a user",
+        "options": [
+          {
+            "type": 3,
+            "name": "userid",
+            "description": "User ID to unban",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "mute",
+        "description": "Mute a member",
+        "options": [
+          {
+            "name": "user",
+            "description": "Member to mute",
+            "required": true,
+            "type": 6
+          },
+          {
+            "min_value": 1,
+            "type": 4,
+            "name": "duration",
+            "description": "Duration in minutes",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "reason",
+            "description": "Reason for mute",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "unmute",
+        "description": "Unmute a member",
+        "options": [
+          {
+            "name": "user",
+            "description": "Member to unmute",
+            "required": true,
+            "type": 6
+          }
+        ]
+      }
+    ],
+    "name": "mod",
+    "description": "Moderation tools",
+    "default_member_permissions": "32",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 1,
+        "name": "add",
+        "description": "Add points to a user",
+        "options": [
+          {
+            "name": "user",
+            "description": "User to reward",
+            "required": true,
+            "type": 6
+          },
+          {
+            "min_value": 1,
+            "type": 4,
+            "name": "amount",
+            "description": "Points to add",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "reason",
+            "description": "Reason for points",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "remove",
+        "description": "Remove points from a user",
+        "options": [
+          {
+            "name": "user",
+            "description": "User to remove points from",
+            "required": true,
+            "type": 6
+          },
+          {
+            "min_value": 1,
+            "type": 4,
+            "name": "amount",
+            "description": "Points to remove",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "reason",
+            "description": "Reason for removal",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "view",
+        "description": "View user points",
+        "options": [
+          {
+            "name": "user",
+            "description": "User to check (default: yourself)",
+            "required": false,
+            "type": 6
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "set",
+        "description": "Set exact points for a user",
+        "options": [
+          {
+            "name": "user",
+            "description": "User to set points for",
+            "required": true,
+            "type": 6
+          },
+          {
+            "min_value": 0,
+            "type": 4,
+            "name": "amount",
+            "description": "Points to set",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "reset",
+        "description": "Reset all points",
+        "options": []
+      }
+    ],
+    "name": "points",
+    "description": "💎 Points & rewards management",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 1,
+        "name": "status",
+        "description": "Check your server's current premium status",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "plans",
+        "description": "View all available premium plans",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "features",
+        "description": "View premium features available on your plan",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "limits",
+        "description": "Check your server's usage limits and remaining quota",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "view",
+        "description": "View your current plan details and usage",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "list",
+        "description": "View all available premium plans and pricing",
+        "options": []
+      }
+    ],
+    "name": "premium",
+    "description": "Manage your server's premium plan and features",
+    "default_member_permissions": "32",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 1,
+        "name": "bug",
+        "description": "Report a bug",
+        "options": [
+          {
+            "type": 3,
+            "name": "details",
+            "description": "Describe the bug",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "suggestion",
+        "description": "Send a suggestion",
+        "options": [
+          {
+            "type": 3,
+            "name": "details",
+            "description": "Describe your suggestion",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "server",
+        "description": "Report a server misusing the bot or violating TOS",
+        "options": [
+          {
+            "type": 3,
+            "name": "details",
+            "description": "What is the server doing wrong?",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "server",
+            "description": "Server name / ID / invite (optional)",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "user",
+        "description": "Report a user misusing the bot or violating TOS",
+        "options": [
+          {
+            "type": 3,
+            "name": "details",
+            "description": "What is the user doing wrong?",
+            "required": true
+          },
+          {
+            "name": "target",
+            "description": "User to report (optional)",
+            "required": false,
+            "type": 6
+          },
+          {
+            "type": 3,
+            "name": "userid",
+            "description": "User ID if they are not in this server (optional)",
+            "required": false
+          }
+        ]
+      }
+    ],
+    "name": "report",
+    "description": "Submit bug, suggestion, server, or user reports",
+    "dm_permission": true,
+    "type": 1
+  },
+  {
+    "options": [],
+    "name": "setup",
+    "description": "🚀 Guided onboarding for new servers",
+    "type": 1
+  },
+  {
+    "options": [],
+    "name": "status",
+    "description": "Show detailed bot and system status",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 1,
+        "name": "create",
+        "description": "Create a new tournament",
+        "options": [
+          {
+            "type": 3,
+            "name": "id",
+            "description": "Tournament ID (unique identifier)",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Tournament name (optional)",
+            "required": false
+          },
+          {
+            "min_value": 0,
+            "type": 4,
+            "name": "maxslots",
+            "description": "Maximum players (0 = unlimited)",
+            "required": false
+          },
+          {
+            "type": 4,
+            "name": "groups",
+            "description": "Number of groups",
+            "required": false
+          },
+          {
+            "name": "public_listing",
+            "description": "Make this tournament publicly listed (requires premium)",
+            "required": false,
+            "type": 5
+          },
+          {
+            "type": 3,
+            "name": "banner_url",
+            "description": "Optional banner image URL for tournament (Pro+)",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "description",
+            "description": "Tournament description",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "prize",
+            "description": "Prize pool or rewards",
+            "required": false
+          },
+          {
+            "type": 3,
+            "choices": [
+              {
+                "name": "Solo",
+                "value": "solo"
+              },
+              {
+                "name": "Duo",
+                "value": "duo"
+              },
+              {
+                "name": "Squad",
+                "value": "squad"
+              }
+            ],
+            "name": "mode",
+            "description": "Tournament mode",
+            "required": false
+          },
+          {
+            "name": "automation_enabled",
+            "description": "Enable automation for this tournament (requires premium)",
+            "required": false,
+            "type": 5
+          },
+          {
+            "type": 3,
+            "name": "start_at",
+            "description": "ISO start time / timestamp (e.g., 2026-01-01T20:00:00Z)",
+            "required": false
+          },
+          {
+            "name": "start_when_full",
+            "description": "Automatically start when tournament becomes full",
+            "required": false,
+            "type": 5
+          },
+          {
+            "min_value": 0,
+            "type": 4,
+            "name": "start_when_players",
+            "description": "Automatically start when player count reaches this number",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "end_at",
+            "description": "ISO end time / timestamp",
+            "required": false
+          },
+          {
+            "min_value": 0,
+            "type": 4,
+            "name": "end_after_minutes",
+            "description": "Automatically end X minutes after the tournament starts",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "list",
+        "description": "List all tournaments",
+        "options": [
+          {
+            "type": 3,
+            "choices": [
+              {
+                "name": "Open",
+                "value": "open"
+              },
+              {
+                "name": "Started",
+                "value": "started"
+              },
+              {
+                "name": "Ended",
+                "value": "ended"
+              }
+            ],
+            "name": "filter",
+            "description": "Filter by status",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "view",
+        "description": "View tournament details",
+        "options": [
+          {
+            "type": 3,
+            "name": "id",
+            "description": "Tournament ID",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "join",
+        "description": "Join a tournament",
+        "options": [
+          {
+            "type": 3,
+            "name": "id",
+            "description": "Tournament ID",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "ingame_id",
+            "description": "Your in-game ID / username",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "rank",
+            "description": "Your rank or level",
+            "required": true
+          },
+          {
+            "type": 3,
+            "choices": [
+              {
+                "name": "Solo",
+                "value": "solo"
+              },
+              {
+                "name": "Duo",
+                "value": "duo"
+              },
+              {
+                "name": "Squad",
+                "value": "squad"
+              }
+            ],
+            "name": "mode",
+            "description": "Game mode",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "teammates",
+            "description": "Teammates (comma separated, if any)",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "pass",
+            "description": "Tournament password (if required)",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "leave",
+        "description": "Leave a tournament",
+        "options": [
+          {
+            "type": 3,
+            "name": "id",
+            "description": "Tournament ID",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "manage",
+        "description": "Admin tournament management",
+        "options": [
+          {
+            "type": 3,
+            "name": "id",
+            "description": "Tournament ID",
+            "required": true
+          },
+          {
+            "type": 3,
+            "choices": [
+              {
+                "name": "View Players",
+                "value": "players"
+              },
+              {
+                "name": "Kick Player",
+                "value": "kick"
+              },
+              {
+                "name": "Set Max Slots",
+                "value": "slots"
+              },
+              {
+                "name": "Set Groups",
+                "value": "groups"
+              },
+              {
+                "name": "Start Tournament",
+                "value": "start"
+              },
+              {
+                "name": "End Tournament",
+                "value": "end"
+              },
+              {
+                "name": "Show Triggerer",
+                "value": "triggerer"
+              },
+              {
+                "name": "Share Password",
+                "value": "sharepass"
+              }
+            ],
+            "name": "action",
+            "description": "Action to perform",
+            "required": true
+          },
+          {
+            "name": "user",
+            "description": "Player to kick (required for kick action)",
+            "required": false,
+            "type": 6
+          },
+          {
+            "min_value": 0,
+            "type": 4,
+            "name": "number",
+            "description": "Value for slots/groups",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "room_id",
+            "description": "Optional room/room ID to post when starting",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "room_pass",
+            "description": "Optional room password to post when starting",
+            "required": false
+          },
+          {
+            "autocomplete": true,
+            "type": 3,
+            "name": "group",
+            "description": "Group to post room details in (A/1, B/2, etc.)",
+            "required": false
+          },
+          {
+            "name": "remove_players",
+            "description": "When ending: remove all players from channel/threads (organizer stays)",
+            "required": false,
+            "type": 5
+          },
+          {
+            "name": "hide",
+            "description": "When ending: hide from lists/frontend after 2 hours",
+            "required": false,
+            "type": 5
+          },
+          {
+            "min_value": 1,
+            "type": 4,
+            "name": "hide_after_minutes",
+            "description": "When ending: hide from lists after X minutes (Basic+)",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "hide_at",
+            "description": "When ending: hide at specific ISO time (Basic+) e.g. 2026-03-05T18:30:00Z",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "start",
+        "description": "Start a tournament quickly",
+        "options": [
+          {
+            "type": 3,
+            "name": "id",
+            "description": "Tournament ID",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "room_id",
+            "description": "Optional room/room ID to post",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "pass",
+            "description": "Optional room password to post",
+            "required": false
+          },
+          {
+            "autocomplete": true,
+            "type": 3,
+            "name": "group",
+            "description": "Group to post room details in (A/1, B/2, etc.)",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "end_at",
+            "description": "ISO end time / timestamp (Pro+)",
+            "required": false
+          },
+          {
+            "min_value": 1,
+            "type": 4,
+            "name": "end_after_minutes",
+            "description": "Auto-end X minutes after start (Pro+)",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "announce",
+        "description": "Announce tournament to channel",
+        "options": [
+          {
+            "type": 3,
+            "name": "id",
+            "description": "Tournament ID",
+            "required": true
+          },
+          {
+            "name": "channel",
+            "description": "Channel to announce in",
+            "required": true,
+            "type": 7
+          },
+          {
+            "type": 3,
+            "name": "message",
+            "description": "Custom announcement message",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "rules",
+        "description": "View or set tournament rules",
+        "options": [
+          {
+            "type": 3,
+            "name": "id",
+            "description": "Tournament ID",
+            "required": true
+          },
+          {
+            "type": 3,
+            "choices": [
+              {
+                "name": "View Rules",
+                "value": "view"
+              },
+              {
+                "name": "Set Rules",
+                "value": "set"
+              },
+              {
+                "name": "Reset to Default",
+                "value": "reset"
+              }
+            ],
+            "name": "action",
+            "description": "Action to perform",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "automation",
+        "description": "Configure tournament automation (admin only, premium)",
+        "options": [
+          {
+            "type": 3,
+            "name": "id",
+            "description": "Tournament ID",
+            "required": true
+          },
+          {
+            "name": "enabled",
+            "description": "Enable or disable automation for this tournament",
+            "required": false,
+            "type": 5
+          },
+          {
+            "type": 3,
+            "name": "start_at",
+            "description": "ISO start time (e.g., 2026-01-01T20:00:00Z)",
+            "required": false
+          },
+          {
+            "name": "start_when_full",
+            "description": "Start when max slots are filled",
+            "required": false,
+            "type": 5
+          },
+          {
+            "type": 4,
+            "name": "start_when_players",
+            "description": "Start when player count reaches this number",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "end_at",
+            "description": "ISO end time",
+            "required": false
+          },
+          {
+            "type": 4,
+            "name": "end_after_minutes",
+            "description": "Automatically end X minutes after start",
+            "required": false
+          },
+          {
+            "name": "clear",
+            "description": "Clear automation settings for this tournament",
+            "required": false,
+            "type": 5
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "export",
+        "description": "Export tournament registrations (CSV or Excel)",
+        "options": [
+          {
+            "type": 3,
+            "name": "id",
+            "description": "Tournament ID",
+            "required": true
+          },
+          {
+            "type": 3,
+            "choices": [
+              {
+                "name": "CSV (Comma-Separated Values)",
+                "value": "csv"
+              },
+              {
+                "name": "Excel (CSV with UTF-8 BOM)",
+                "value": "excel"
+              }
+            ],
+            "name": "format",
+            "description": "Export format",
+            "required": true
+          }
+        ]
+      }
+    ],
+    "name": "tournament",
+    "description": "🏆 Tournament management system",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 1,
+        "name": "ping",
+        "description": "Check bot latency",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "calculator",
+        "description": "Simple calculator",
+        "options": [
+          {
+            "type": 3,
+            "name": "expression",
+            "description": "Math expression (e.g., 2+2, 100-50)",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "avatar",
+        "description": "Get user avatar",
+        "options": [
+          {
+            "name": "user",
+            "description": "User to get avatar for (default: yourself)",
+            "required": false,
+            "type": 6
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "translate",
+        "description": "Simple text rotation (ROT13)",
+        "options": [
+          {
+            "type": 3,
+            "name": "text",
+            "description": "Text to encode",
+            "required": true
+          }
+        ]
+      }
+    ],
+    "name": "utility",
+    "description": "🔧 Utility commands",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 1,
+        "name": "link",
+        "description": "Get your verification link",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "setup",
+        "description": "Setup verification system for this server",
+        "options": [
+          {
+            "name": "role",
+            "description": "Role to give verified users",
+            "required": true,
+            "type": 8
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "add-role",
+        "description": "Add another verification role (Pro+)",
+        "options": [
+          {
+            "name": "role",
+            "description": "Additional verification role",
+            "required": true,
+            "type": 8
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "remove-role",
+        "description": "Remove a verification role",
+        "options": [
+          {
+            "name": "role",
+            "description": "Verification role to remove",
+            "required": true,
+            "type": 8
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "status",
+        "description": "Check verification system status",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "verified",
+        "description": "List verified users",
+        "options": []
+      }
+    ],
+    "name": "verify",
+    "description": "Verification system commands",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "type": 1,
+        "name": "create",
+        "description": "Create a new webhook",
+        "options": [
+          {
+            "type": 3,
+            "name": "url",
+            "description": "Webhook URL (must be HTTPS)",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "events",
+            "description": "Events to listen for (comma-separated or * for all)",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "list",
+        "description": "List all webhooks",
+        "options": []
+      },
+      {
+        "type": 1,
+        "name": "toggle",
+        "description": "Enable or disable a webhook",
+        "options": [
+          {
+            "autocomplete": true,
+            "type": 3,
+            "name": "webhook_id",
+            "description": "Webhook ID",
+            "required": true
+          },
+          {
+            "name": "enabled",
+            "description": "Enable or disable",
+            "required": true,
+            "type": 5
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "update",
+        "description": "Update a webhook",
+        "options": [
+          {
+            "autocomplete": true,
+            "type": 3,
+            "name": "webhook_id",
+            "description": "Webhook ID",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "url",
+            "description": "New webhook URL",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "events",
+            "description": "New events to listen for",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "remove",
+        "description": "Remove a webhook",
+        "options": [
+          {
+            "autocomplete": true,
+            "type": 3,
+            "name": "webhook_id",
+            "description": "Webhook ID",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "test",
+        "description": "Send a test webhook",
+        "options": [
+          {
+            "autocomplete": true,
+            "type": 3,
+            "name": "webhook_id",
+            "description": "Webhook ID",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "logs",
+        "description": "View webhook logs",
+        "options": [
+          {
+            "autocomplete": true,
+            "type": 3,
+            "name": "webhook_id",
+            "description": "Webhook ID (optional)",
+            "required": false
+          },
+          {
+            "max_value": 50,
+            "min_value": 1,
+            "type": 4,
+            "name": "limit",
+            "description": "Number of logs to show (1-50)",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "clear_logs",
+        "description": "Clear webhook logs",
+        "options": [
+          {
+            "autocomplete": true,
+            "type": 3,
+            "name": "webhook_id",
+            "description": "Webhook ID (optional, clears all if not provided)",
+            "required": false
+          }
+        ]
+      }
+    ],
+    "name": "webhooks",
+    "description": "Manage tournament webhooks (Pro/Elite)",
+    "default_member_permissions": "8",
+    "type": 1
+  }
+]

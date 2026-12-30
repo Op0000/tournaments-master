@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tournaments Master - Scrims</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --bg: #030712;
+      --panel: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      background: radial-gradient(circle at top right, rgba(37,99,235,0.18), transparent 32%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    .sidebar {
+      width: 240px;
+      border-right: 1px solid var(--border);
+      background: rgba(3, 7, 18, 0.75);
+      padding: 1rem;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+
+    .logo {
+      font-weight: 800;
+      margin-bottom: 1rem;
+      letter-spacing: 0.4px;
+    }
+
+    .sidebar a {
+      display: block;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 0.625rem 0.75rem;
+      border-radius: 10px;
+      margin-bottom: 0.35rem;
+      border: 1px solid transparent;
+    }
+
+    .sidebar a.active {
+      color: var(--text);
+      border-color: rgba(37,99,235,0.5);
+      background: rgba(37,99,235,0.2);
+    }
+
+    main {
+      flex: 1;
+      padding: 1.5rem;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .row {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    input, select, textarea {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 0.6rem 0.7rem;
+      width: 100%;
+    }
+
+    button {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 0.6rem 0.9rem;
+      color: #fff;
+      background: var(--primary);
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    button.secondary {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .pill {
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .status-open { color: #34d399; }
+    .status-started { color: #f59e0b; }
+    .status-ended { color: #f87171; }
+
+    #scrimModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 10;
+    }
+
+    #scrimModal.active { display: flex; }
+
+    .modal-content {
+      width: 100%;
+      max-width: 560px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1rem;
+    }
+
+    .muted { color: var(--muted); }
+
+    @media (max-width: 900px) {
+      body { flex-direction: column; }
+      .sidebar { width: 100%; height: auto; position: static; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="logo">TOURNAMENTS MASTER</div>
+    <a href="/dashboard/overview">Overview</a>
+    <a href="/dashboard/tournaments">Tournaments</a>
+    <a class="active" href="/dashboard/scrims">Scrims</a>
+    <a href="/dashboard/automations">Automations</a>
+    <a href="/dashboard/leaderboard">Leaderboard</a>
+    <a href="/dashboard/analytics">Analytics</a>
+    <a href="/dashboard/activity">Activity</a>
+    <a href="/dashboard/premium">Premium</a>
+    <a href="#" onclick="logout()">Logout</a>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div>
+        <h1 style="margin:0;">Scrims</h1>
+        <p class="muted" id="guildHeader">Loading guild...</p>
+      </div>
+      <button onclick="openCreateScrimModal()">+ New Scrim</button>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <select id="guildSelect" style="min-width: 260px;"></select>
+        <button class="secondary" onclick="switchGuild()">Switch Guild</button>
+      </div>
+    </div>
+
+    <div id="alert" class="card" style="display:none;"></div>
+
+    <div id="scrimsContainer" class="card">
+      <p class="muted">Loading scrims...</p>
+    </div>
+  </main>
+
+  <div id="scrimModal">
+    <div class="modal-content">
+      <h2 style="margin-top:0;">Create Scrim</h2>
+      <form id="scrimForm">
+        <div class="row">
+          <div style="flex:1; min-width: 220px;">
+            <label>Scrim ID</label>
+            <input id="scrimId" required />
+          </div>
+          <div style="flex:1; min-width: 220px;">
+            <label>Name</label>
+            <input id="scrimName" required />
+          </div>
+        </div>
+        <div class="row" style="margin-top:0.6rem;">
+          <div style="flex:1; min-width: 160px;">
+            <label>Mode</label>
+            <select id="scrimMode">
+              <option value="solo">Solo</option>
+              <option value="duo">Duo</option>
+              <option value="squad">Squad</option>
+            </select>
+          </div>
+          <div style="flex:1; min-width: 160px;">
+            <label>Fixture Format</label>
+            <select id="scrimFixtureFormat">
+              <option value="round_robin">Round Robin</option>
+              <option value="single_elimination">Single Elimination</option>
+              <option value="manual">Manual</option>
+            </select>
+          </div>
+          <div style="flex:1; min-width: 140px;">
+            <label>Max Teams</label>
+            <input id="scrimMaxTeams" type="number" min="0" value="8" />
+          </div>
+        </div>
+        <div style="margin-top:0.6rem;">
+          <label>Description</label>
+          <textarea id="scrimDescription" rows="3"></textarea>
+        </div>
+        <div class="row" style="margin-top:0.8rem; justify-content: flex-end;">
+          <button type="button" class="secondary" onclick="closeCreateScrimModal()">Cancel</button>
+          <button type="submit">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let currentGuildId = "";
+    let guilds = [];
+
+    function showAlert(message, isError = false) {
+      const el = document.getElementById("alert");
+      el.style.display = "block";
+      el.style.borderColor = isError ? "rgba(239,68,68,0.5)" : "rgba(16,185,129,0.5)";
+      el.innerHTML = message;
+      setTimeout(() => { el.style.display = "none"; }, 4500);
+    }
+
+    function logout() {
+      fetch('/api/auth/logout').finally(() => {
+        window.location.href = '/';
+      });
+    }
+
+    function openCreateScrimModal() {
+      document.getElementById("scrimModal").classList.add("active");
+    }
+
+    function closeCreateScrimModal() {
+      document.getElementById("scrimModal").classList.remove("active");
+      document.getElementById("scrimForm").reset();
+    }
+
+    function statusClass(status) {
+      if (status === "open") return "status-open";
+      if (status === "started") return "status-started";
+      return "status-ended";
+    }
+
+    async function loadScrims() {
+      if (!currentGuildId) return;
+
+      const container = document.getElementById("scrimsContainer");
+      container.innerHTML = '<p class="muted">Loading scrims...</p>';
+
+      try {
+        const res = await fetch(`/api/scrims?guild=${currentGuildId}`);
+        if (!res.ok) throw new Error(`Failed to load scrims (${res.status})`);
+
+        const scrims = await res.json();
+        if (!Array.isArray(scrims) || scrims.length === 0) {
+          container.innerHTML = '<p class="muted">No scrims yet. Create your first scrim.</p>';
+          return;
+        }
+
+        container.innerHTML = scrims.map(scrim => {
+          const teamCount = (scrim.teams || []).length;
+          const matchCount = (scrim.matches || []).length;
+          return `
+            <div class="card" style="margin-bottom: 0.8rem;">
+              <div class="row" style="justify-content: space-between; align-items: flex-start;">
+                <div>
+                  <div style="font-weight: 700;">${scrim.name} <span class="pill">${scrim.id}</span></div>
+                  <div class="muted" style="margin-top: 0.3rem;">${scrim.description || 'No description'}</div>
+                </div>
+                <div style="text-align:right;">
+                  <div class="${statusClass(scrim.lifecycle)}">${String(scrim.lifecycle || '').toUpperCase()}</div>
+                  <div class="muted" style="font-size: 0.85rem;">${String(scrim.mode || '').toUpperCase()} • ${String(scrim.fixtureFormat || '').replace(/_/g, ' ')}</div>
+                </div>
+              </div>
+              <div class="row" style="margin-top: 0.7rem;">
+                <span class="pill">Teams: ${teamCount}${scrim.maxTeams ? '/' + scrim.maxTeams : ''}</span>
+                <span class="pill">Matches: ${matchCount}</span>
+                <button class="secondary" onclick="startScrim('${scrim.id}')">Start</button>
+                <button class="secondary" onclick="endScrim('${scrim.id}')">End</button>
+                <button class="secondary" onclick="exportScrim('${scrim.id}')">Export</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        container.innerHTML = `<p style="color: var(--danger);">${err.message}</p>`;
+      }
+    }
+
+    async function startScrim(id) {
+      const res = await fetch(`/api/scrims/${id}?guild=${currentGuildId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lifecycle: 'started' })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Failed to start scrim' }));
+        showAlert(err.error || 'Failed to start scrim', true);
+        return;
+      }
+      showAlert('Scrim started');
+      loadScrims();
+    }
+
+    async function endScrim(id) {
+      const res = await fetch(`/api/scrims/${id}?guild=${currentGuildId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lifecycle: 'ended' })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Failed to end scrim' }));
+        showAlert(err.error || 'Failed to end scrim', true);
+        return;
+      }
+      showAlert('Scrim ended');
+      loadScrims();
+    }
+
+    async function exportScrim(id) {
+      const link = document.createElement('a');
+      link.href = `/api/scrims/${id}/export?guild=${currentGuildId}`;
+      link.target = '_blank';
+      link.click();
+    }
+
+    async function switchGuild() {
+      const select = document.getElementById('guildSelect');
+      currentGuildId = select.value;
+      localStorage.setItem('last_guild_id', currentGuildId);
+      const guild = guilds.find(g => g.id === currentGuildId);
+      document.getElementById('guildHeader').textContent = guild ? `Managing: ${guild.name}` : 'Managing guild';
+      await loadScrims();
+    }
+
+    async function initialize() {
+      try {
+        const authRes = await fetch('/api/auth/me', { cache: 'no-store' });
+        if (!authRes.ok) {
+          window.location.href = '/';
+          return;
+        }
+
+        const authData = await authRes.json();
+        guilds = (authData.guilds || []).filter(Boolean);
+
+        const guildSelect = document.getElementById('guildSelect');
+        guildSelect.innerHTML = guilds.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+
+        const savedGuildId = localStorage.getItem('last_guild_id');
+        currentGuildId = (savedGuildId && guilds.some(g => g.id === savedGuildId))
+          ? savedGuildId
+          : (guilds[0]?.id || '');
+
+        guildSelect.value = currentGuildId;
+
+        const guild = guilds.find(g => g.id === currentGuildId);
+        document.getElementById('guildHeader').textContent = guild ? `Managing: ${guild.name}` : 'No manageable guild selected';
+
+        await loadScrims();
+      } catch (err) {
+        showAlert(`Initialization failed: ${err.message}`, true);
+      }
+    }
+
+    document.getElementById('scrimForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!currentGuildId) return;
+
+      const payload = {
+        id: document.getElementById('scrimId').value.trim(),
+        name: document.getElementById('scrimName').value.trim(),
+        mode: document.getElementById('scrimMode').value,
+        fixtureFormat: document.getElementById('scrimFixtureFormat').value,
+        maxTeams: Number(document.getElementById('scrimMaxTeams').value || 0),
+        description: document.getElementById('scrimDescription').value.trim()
+      };
+
+      try {
+        const res = await fetch(`/api/scrims?guild=${currentGuildId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: 'Failed to create scrim' }));
+          throw new Error(err.error || 'Failed to create scrim');
+        }
+
+        closeCreateScrimModal();
+        showAlert('Scrim created successfully');
+        await loadScrims();
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    });
+
+    initialize();
+  </script>
+</body>
+</html>

@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tournaments Master - Payment</title>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 14px;
+      padding: 22px;
+      box-sizing: border-box;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.35rem;
+    }
+
+    p {
+      margin: 0 0 10px;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+
+    .meta {
+      margin: 14px 0;
+      padding: 10px;
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+
+    .details {
+      margin: 14px 0;
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .details-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-bottom: 1px solid #1e293b;
+      font-size: 0.92rem;
+    }
+
+    .details-row:last-child {
+      border-bottom: 0;
+    }
+
+    .label {
+      color: #94a3b8;
+    }
+
+    .value {
+      text-align: right;
+      word-break: break-word;
+    }
+
+    .button {
+      appearance: none;
+      border: 0;
+      background: #2563eb;
+      color: #fff;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .button:hover {
+      background: #1d4ed8;
+    }
+
+    .button.secondary {
+      background: #334155;
+    }
+
+    .button.secondary:hover {
+      background: #1e293b;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .qr-wrap {
+      margin-top: 16px;
+      display: none;
+      text-align: center;
+    }
+
+    .qr-wrap img {
+      width: 256px;
+      height: 256px;
+      max-width: 100%;
+      border-radius: 10px;
+      border: 1px solid #1f2937;
+      background: #fff;
+    }
+
+    .small {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: #94a3b8;
+      word-break: break-word;
+    }
+
+    .tx-section {
+      margin-top: 14px;
+      display: none;
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .tx-section h3 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+    }
+
+    .tx-section p {
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+    }
+
+    .tx-input {
+      width: 100%;
+      box-sizing: border-box;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #020617;
+      color: #e2e8f0;
+      padding: 10px;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }
+
+    .tx-status {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      color: #93c5fd;
+      min-height: 18px;
+    }
+
+    .track-section {
+      margin-top: 14px;
+      display: none;
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .track-status {
+      margin-top: 8px;
+      font-size: 0.88rem;
+      color: #cbd5e1;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Complete Payment</h1>
+    <p>Click the button below to view the QR code and finish payment.</p>
+    <div class="meta" id="meta">Receipt generated successfully.</div>
+    <section class="details" aria-label="Payment details">
+      <div class="details-row"><span class="label">Receipt</span><span class="value" id="receiptVal">-</span></div>
+      <div class="details-row"><span class="label">Amount</span><span class="value" id="amountVal">₹0.00</span></div>
+      <div class="details-row"><span class="label">Mode</span><span class="value" id="modeVal">UPI</span></div>
+      <div class="details-row"><span class="label">Network</span><span class="value" id="networkVal">UPI</span></div>
+      <div class="details-row"><span class="label">Time</span><span class="value" id="timeVal">-</span></div>
+      <div class="details-row"><span class="label">Payment Expiry</span><span class="value" id="expiryVal">-</span></div>
+      <div class="details-row"><span class="label">Who is buying?</span><span class="value" id="buyerVal">-</span></div>
+      <div class="details-row"><span class="label">Recipient</span><span class="value" id="recipientVal">VG Tournaments</span></div>
+      <div class="details-row"><span class="label">Wallet / UPI</span><span class="value" id="walletVal">-</span></div>
+    </section>
+    <div class="actions">
+      <button class="button" id="showQrBtn" type="button">View QR</button>
+      <button class="button secondary" id="copyReceiptBtn" type="button">Copy Receipt</button>
+      <button class="button secondary" id="downloadReceiptBtn" type="button">Download Receipt PDF</button>
+    </div>
+
+    <section class="qr-wrap" id="qrWrap">
+      <img id="qrImage" alt="Payment QR Code" />
+      <div class="small" id="upiText"></div>
+    </section>
+
+    <section class="tx-section" id="txSection">
+      <h3>Submit Transaction Hash</h3>
+      <p>After completing crypto payment, submit your transaction hash for verification.</p>
+      <input class="tx-input" id="txHashInput" type="text" placeholder="Paste transaction hash here" />
+      <button class="button" id="submitTxBtn" type="button">Submit Tx Hash</button>
+      <div class="tx-status" id="txStatus"></div>
+    </section>
+
+    <section class="track-section" id="trackSection">
+      <h3>Track Payment</h3>
+      <p>Use your receipt to check current verification status.</p>
+      <button class="button secondary" id="trackStatusBtn" type="button">Check Payment Status</button>
+      <div class="track-status" id="trackStatus"></div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const amountRaw = params.get('amount');
+    const modeRaw = (params.get('mode') || 'UPI').toUpperCase();
+    const receiptRaw = params.get('receipt');
+    const timeRaw = params.get('time');
+    const expiresRaw = params.get('expires');
+    const buyerRaw = params.get('buyer');
+    const walletRaw = params.get('wallet');
+    const networkRaw = params.get('network');
+
+    const modeLabels = {
+      UPI: 'UPI',
+      LTC: 'LTC',
+      SOL: 'SOL',
+      USDT_SPL: 'USDT (SPL)'
+    };
+
+    const networkDefaults = {
+      UPI: 'UPI',
+      LTC: 'Litecoin',
+      SOL: 'Solana',
+      USDT_SPL: 'USDT (SPL)'
+    };
+
+    const walletDefaults = {
+      LTC: 'ltc1qundwpf3rj6n9adseaymvudkp8fx8xm3nl0m4dc',
+      SOL: 'BFve6VwyHbksJmp8g3p66jD3bcR3g6URmWAainKUkoTG',
+      USDT_SPL: 'BFve6VwyHbksJmp8g3p66jD3bcR3g6URmWAainKUkoTG'
+    };
+
+    const mode = modeLabels[modeRaw] ? modeRaw : 'UPI';
+    const isCryptoMode = mode !== 'UPI';
+    const displayMode = modeLabels[mode];
+    const network = networkRaw || networkDefaults[mode];
+
+    const amountNum = Number(amountRaw);
+    const amount = Number.isFinite(amountNum) && amountNum > 0 ? amountNum : 99;
+    const receipt = receiptRaw || `TM-${Date.now()}`;
+    const parsedTime = timeRaw ? new Date(timeRaw) : new Date();
+    const displayTime = Number.isNaN(parsedTime.getTime()) ? new Date().toLocaleString() : parsedTime.toLocaleString();
+    const timeIso = Number.isNaN(parsedTime.getTime()) ? new Date().toISOString() : parsedTime.toISOString();
+    const parsedExpiry = expiresRaw ? new Date(expiresRaw) : new Date(parsedTime.getTime() + 15 * 60 * 1000);
+    const expiryIso = Number.isNaN(parsedExpiry.getTime()) ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : parsedExpiry.toISOString();
+    const expiryDate = new Date(expiryIso);
+    const displayExpiry = expiryDate.toLocaleString();
+    const buyerDisplay = buyerRaw || 'Unknown Buyer';
+    const recipientDisplay = mode === 'UPI' ? 'Raghav Chaudhary' : 'VG Tournaments';
+    const wallet = mode === 'UPI'
+      ? 'ch-raghav@fam'
+      : (walletRaw || walletDefaults[mode] || 'Unavailable');
+
+    const upiUrl = `upi://pay?pa=ch-raghav@fam&pn=RaghavChaudhary&am=${amount.toFixed(2)}`;
+    const qrPayload = mode === 'UPI' ? upiUrl : wallet;
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(qrPayload)}`;
+
+    document.getElementById('meta').textContent = mode === 'UPI'
+      ? 'Review the payment receipt details below before opening QR.'
+      : 'Review details, send payment to the wallet, then submit your transaction hash within 15 minutes.';
+    document.getElementById('receiptVal').textContent = receipt;
+    document.getElementById('amountVal').textContent = `₹${amount.toFixed(2)}`;
+    document.getElementById('modeVal').textContent = displayMode;
+    document.getElementById('networkVal').textContent = network;
+    document.getElementById('timeVal').textContent = displayTime;
+    document.getElementById('expiryVal').textContent = mode === 'UPI' ? 'Not Applicable' : `${displayExpiry} (15 min window)`;
+    document.getElementById('buyerVal').textContent = buyerDisplay;
+    document.getElementById('recipientVal').textContent = recipientDisplay;
+    document.getElementById('walletVal').textContent = wallet;
+    document.getElementById('upiText').textContent = mode === 'UPI' ? upiUrl : `Send to wallet: ${wallet}`;
+
+    const btn = document.getElementById('showQrBtn');
+    const copyBtn = document.getElementById('copyReceiptBtn');
+    const downloadBtn = document.getElementById('downloadReceiptBtn');
+    const wrap = document.getElementById('qrWrap');
+    const img = document.getElementById('qrImage');
+    const txSection = document.getElementById('txSection');
+    const txHashInput = document.getElementById('txHashInput');
+    const submitTxBtn = document.getElementById('submitTxBtn');
+    const txStatus = document.getElementById('txStatus');
+    const trackSection = document.getElementById('trackSection');
+    const trackStatusBtn = document.getElementById('trackStatusBtn');
+    const trackStatus = document.getElementById('trackStatus');
+
+    function isExpired() {
+      return Date.now() > expiryDate.getTime();
+    }
+
+    function updateExpiryState() {
+      if (mode === 'UPI') {
+        document.getElementById('expiryVal').textContent = 'Not Applicable';
+        return;
+      }
+
+      const minutesLeft = Math.max(0, Math.ceil((expiryDate.getTime() - Date.now()) / 60000));
+      if (minutesLeft > 0) {
+        document.getElementById('expiryVal').textContent = `${displayExpiry} (${minutesLeft} min left)`;
+      } else {
+        document.getElementById('expiryVal').textContent = `${displayExpiry} (Expired)`;
+        submitTxBtn.disabled = true;
+        txHashInput.disabled = true;
+        txStatus.textContent = 'Payment link expired. Please generate a new payment link.';
+      }
+    }
+
+    if (isCryptoMode) {
+      txSection.style.display = 'block';
+      trackSection.style.display = 'block';
+      updateExpiryState();
+      setInterval(updateExpiryState, 15000);
+    }
+
+    const receiptSummary = [
+      `Receipt: ${receipt}`,
+      `Amount: ₹${amount.toFixed(2)}`,
+      `Mode: ${displayMode}`,
+      `Network: ${network}`,
+      `Time: ${displayTime}`,
+      `Payment Expiry: ${displayExpiry}`,
+      `Who is buying?: ${buyerDisplay}`,
+      `Recipient: ${recipientDisplay}`,
+      `Wallet / UPI: ${wallet}`
+    ].join('\n');
+
+    async function copyReceiptToClipboard() {
+      try {
+        await navigator.clipboard.writeText(receiptSummary);
+        copyBtn.textContent = 'Receipt Copied';
+        setTimeout(() => {
+          copyBtn.textContent = 'Copy Receipt';
+        }, 1800);
+      } catch {
+        copyBtn.textContent = 'Copy Failed';
+        setTimeout(() => {
+          copyBtn.textContent = 'Copy Receipt';
+        }, 1800);
+      }
+    }
+
+    function buildReceiptPdf({ autoDownload = false } = {}) {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        if (!autoDownload) {
+          alert('PDF generator unavailable in this browser right now.');
+        }
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+
+      const left = 40;
+      const width = 515;
+
+      function drawLogoMark(x, y) {
+        doc.setFillColor(59, 130, 246);
+        doc.circle(x + 16, y + 16, 16, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('VG', x + 9, y + 20);
+      }
+
+      doc.setFillColor(30, 58, 138);
+      doc.rect(left, 32, width, 72, 'F');
+      drawLogoMark(left + 14, 44);
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(18);
+      doc.text('Tournaments Master', left + 56, 60);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.text('Official Payment Receipt', left + 56, 80);
+
+      doc.setTextColor(17, 24, 39);
+      doc.setDrawColor(203, 213, 225);
+      doc.setFillColor(248, 250, 252);
+      doc.roundedRect(left, 116, width, 94, 8, 8, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.text('Transaction Summary', left + 14, 138);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10.5);
+      doc.text(`Receipt ID: ${receipt}`, left + 14, 158);
+      doc.text(`Generated At: ${displayTime}`, left + 14, 176);
+      doc.text(`Mode: ${displayMode}`, left + 14, 194);
+      doc.text(`Amount: INR ${amount.toFixed(2)}`, left + 270, 158);
+      doc.text(`Network: ${network}`, left + 270, 176);
+      doc.text(`Expiry: ${displayExpiry}`, left + 270, 194);
+
+      function drawCopyCard(title, yStart) {
+        doc.setDrawColor(203, 213, 225);
+        doc.setFillColor(255, 255, 255);
+        doc.roundedRect(left, yStart, width, 168, 8, 8, 'FD');
+
+        doc.setFillColor(241, 245, 249);
+        doc.roundedRect(left + 1, yStart + 1, width - 2, 30, 8, 8, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.text(title, left + 14, yStart + 21);
+
+        const rows = [
+          ['Who is buying?', buyerDisplay],
+          ['Amount', `INR ${amount.toFixed(2)}`],
+          ['Mode', displayMode],
+          ['Network', network],
+          ['Receipt', receipt],
+          ['Time', displayTime],
+          ['Payment Expiry', displayExpiry],
+          ['Recipient', recipientDisplay],
+          ['Wallet / UPI', wallet]
+        ];
+
+        let rowY = yStart + 48;
+        for (const [label, value] of rows) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10);
+          doc.text(label, left + 14, rowY);
+
+          doc.setFont('helvetica', 'normal');
+          const valueLines = doc.splitTextToSize(String(value), 290);
+          doc.text(valueLines, left + 190, rowY);
+
+          const valueHeight = Math.max(16, valueLines.length * 11);
+          rowY += valueHeight;
+          doc.setDrawColor(241, 245, 249);
+          doc.line(left + 12, rowY - 6, left + width - 12, rowY - 6);
+        }
+      }
+
+      drawCopyCard('Buyer Copy', 228);
+      drawCopyCard('Merchant Copy', 412);
+
+      doc.setDrawColor(203, 213, 225);
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(left, 596, width, 138, 8, 8, 'FD');
+      doc.setFillColor(241, 245, 249);
+      doc.roundedRect(left + 1, 597, width - 2, 30, 8, 8, 'F');
+      doc.setTextColor(17, 24, 39);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.text('Signature & Stamps', left + 14, 618);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.text('Authorized Signature', left + 14, 650);
+      doc.setDrawColor(148, 163, 184);
+      doc.line(left + 14, 666, left + 210, 666);
+      doc.setTextColor(100, 116, 139);
+      doc.setFontSize(9);
+      doc.text('For VG Tournaments', left + 14, 681);
+
+      doc.setDrawColor(239, 68, 68);
+      doc.setFillColor(254, 242, 242);
+      doc.roundedRect(left + 250, 634, 130, 42, 10, 10, 'FD');
+      doc.setTextColor(185, 28, 28);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.text('PAID', left + 297, 651);
+      doc.setFontSize(9.5);
+      doc.text('VG Tournaments', left + 277, 666);
+
+      doc.setDrawColor(79, 70, 229);
+      doc.setFillColor(238, 242, 255);
+      doc.roundedRect(left + 390, 634, 130, 42, 10, 10, 'FD');
+      doc.setTextColor(55, 48, 163);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.8);
+      doc.text('Tournaments Master', left + 405, 651);
+      doc.text('Official', left + 430, 665);
+
+      doc.setTextColor(100, 116, 139);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.text('This is a system-generated receipt. Keep this file for payment verification and support.', left, 760);
+
+      const filename = `receipt-${receipt}.pdf`;
+      doc.save(filename);
+    }
+
+    async function submitTxHash() {
+      if (isExpired()) {
+        txStatus.textContent = 'Payment link expired. Please generate a new payment link.';
+        return;
+      }
+
+      const txHash = txHashInput.value.trim();
+      if (!txHash) {
+        txStatus.textContent = 'Please enter transaction hash first.';
+        return;
+      }
+
+      submitTxBtn.disabled = true;
+      txStatus.textContent = 'Submitting transaction hash...';
+
+      try {
+        const response = await fetch('/api/payments/crypto/submit', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            receipt,
+            txHash,
+            mode,
+            amount: amount.toFixed(2),
+            buyer: buyerDisplay,
+            time: timeIso,
+            expiresAt: expiryIso,
+            wallet,
+            network
+          })
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) {
+          txStatus.textContent = data.error || 'Failed to submit transaction hash.';
+          submitTxBtn.disabled = false;
+          return;
+        }
+
+        const verificationMessage = data.reason ? ` (${data.reason})` : '';
+        txStatus.textContent = `Transaction hash submitted. Status: ${String(data.status || 'pending_review').replace(/_/g, ' ')}${verificationMessage}`;
+        submitTxBtn.textContent = 'Submitted';
+        txHashInput.disabled = true;
+      } catch {
+        txStatus.textContent = 'Unable to submit right now. Please try again in a moment.';
+        submitTxBtn.disabled = false;
+      }
+    }
+
+    async function checkPaymentStatus() {
+      trackStatusBtn.disabled = true;
+      trackStatus.textContent = 'Checking payment status...';
+
+      try {
+        const response = await fetch(`/api/payments/crypto/status?receipt=${encodeURIComponent(receipt)}`);
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data.ok) {
+          trackStatus.textContent = data.error || 'Unable to fetch payment status.';
+          trackStatusBtn.disabled = false;
+          return;
+        }
+
+        const status = String(data.status || 'unknown').replace(/_/g, ' ');
+        const submittedText = data.submittedAt ? ` | Submitted: ${new Date(data.submittedAt).toLocaleString()}` : '';
+        const reasonText = data.reason ? ` | Reason: ${data.reason}` : '';
+        trackStatus.textContent = `Status: ${status}${submittedText}${reasonText}`;
+      } catch {
+        trackStatus.textContent = 'Unable to fetch payment status right now.';
+      }
+
+      trackStatusBtn.disabled = false;
+    }
+
+    copyBtn.addEventListener('click', copyReceiptToClipboard);
+    downloadBtn.addEventListener('click', () => buildReceiptPdf({ autoDownload: false }));
+    submitTxBtn.addEventListener('click', submitTxHash);
+    trackStatusBtn.addEventListener('click', checkPaymentStatus);
+
+    btn.addEventListener('click', () => {
+      img.src = qrUrl;
+      wrap.style.display = 'block';
+      btn.disabled = true;
+      btn.textContent = 'QR Displayed';
+      buildReceiptPdf({ autoDownload: true });
+    });
+  </script>
+</body>
+</html>

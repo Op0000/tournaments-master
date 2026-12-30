@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Latest Tournaments - Tournaments Master</title>
+  <meta name="description" content="Browse latest publicly listed tournaments from Tournaments Master communities." />
+  <style>
+    :root {
+      --bg-primary: #0a0e1a;
+      --bg-secondary: #0f1419;
+      --card-bg: rgba(21, 28, 44, 0.7);
+      --card-hover: rgba(30, 58, 138, 0.2);
+      --border-subtle: rgba(59, 130, 246, 0.2);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --primary-blue: #3b82f6;
+      --primary-purple: #8b5cf6;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      background: rgba(10, 14, 26, 0.85);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .nav-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .logo {
+      text-decoration: none;
+      color: var(--text-primary);
+      font-weight: 800;
+      display: inline-flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .logo-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--primary-blue), var(--primary-purple));
+      color: #fff;
+      font-size: 0.85rem;
+    }
+
+    .nav-link {
+      color: var(--text-secondary);
+      text-decoration: none;
+      border: 1px solid var(--border-subtle);
+      padding: 0.55rem 0.9rem;
+      border-radius: 10px;
+      transition: 0.2s ease;
+    }
+
+    .nav-link:hover {
+      color: var(--text-primary);
+      border-color: rgba(59, 130, 246, 0.45);
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1rem 3rem;
+    }
+
+    .hero {
+      margin-bottom: 1.25rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      border-radius: 999px;
+      font-size: 0.78rem;
+      padding: 0.35rem 0.7rem;
+      margin-bottom: 0.9rem;
+    }
+
+    h1 {
+      font-size: clamp(1.7rem, 4vw, 2.6rem);
+      margin-bottom: 0.4rem;
+    }
+
+    .subtitle {
+      color: var(--text-secondary);
+      max-width: 720px;
+    }
+
+    .summary {
+      margin: 1.25rem 0;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .state {
+      border: 1px solid var(--border-subtle);
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 1rem;
+      color: var(--text-secondary);
+      margin-bottom: 1rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 0.9rem;
+    }
+
+    .card {
+      border: 1px solid var(--border-subtle);
+      background: var(--card-bg);
+      border-radius: 14px;
+      padding: 0;
+      transition: 0.2s ease;
+      overflow: hidden;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      background: var(--card-hover);
+      border-color: rgba(59, 130, 246, 0.45);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.7rem;
+      margin-bottom: 0.55rem;
+      padding: 1rem 1rem 0;
+    }
+
+    .banner-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 6;
+      background: rgba(15, 20, 30, 0.8);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .banner {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .status {
+      font-size: 0.75rem;
+      font-weight: 700;
+      border-radius: 999px;
+      padding: 0.24rem 0.55rem;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .status-open { background: rgba(16, 185, 129, 0.14); color: var(--success); }
+    .status-started { background: rgba(245, 158, 11, 0.14); color: var(--warning); }
+    .status-ended { background: rgba(239, 68, 68, 0.14); color: var(--danger); }
+
+    .meta {
+      display: grid;
+      gap: 0.4rem;
+      margin-top: 0.7rem;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      padding: 0 1rem;
+    }
+
+    .meta strong { color: var(--text-primary); }
+
+    .desc {
+      margin-top: 0.65rem;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-height: 3.9em;
+      padding: 0 1rem;
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.6rem;
+      padding: 1rem;
+      margin-top: 0.2rem;
+    }
+
+    .action-link {
+      flex: 1;
+      text-align: center;
+      text-decoration: none;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      border-radius: 10px;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.88rem;
+      transition: 0.2s ease;
+    }
+
+    .action-link:hover {
+      color: var(--text-primary);
+      border-color: rgba(59, 130, 246, 0.45);
+      background: rgba(59, 130, 246, 0.12);
+    }
+
+    .action-link.disabled {
+      pointer-events: none;
+      opacity: 0.55;
+    }
+
+    @media (max-width: 640px) {
+      .container { padding-top: 1.3rem; }
+      .summary { margin: 0.9rem 0; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-inner">
+      <a href="/" class="logo">
+        <span class="logo-badge">TM</span>
+        <span>Tournaments Master</span>
+      </a>
+      <a href="/" class="nav-link">Back to Home</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="hero">
+      <div class="badge">🌐 Public Listings</div>
+      <h1>Latest Tournaments</h1>
+      <p class="subtitle">Discover tournaments that community admins have marked for public listing.</p>
+      <div id="summary" class="summary">Loading latest tournaments...</div>
+    </section>
+
+    <div id="state" class="state">Fetching listings...</div>
+    <section id="listingsGrid" class="grid" aria-live="polite"></section>
+  </main>
+
+  <script>
+    function formatDate(value) {
+      if (!value) return 'N/A';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return 'N/A';
+      return date.toLocaleString();
+    }
+
+    function statusClass(status) {
+      const normalized = String(status || '').toLowerCase();
+      if (normalized === 'started') return 'status-started';
+      if (normalized === 'ended') return 'status-ended';
+      return 'status-open';
+    }
+
+    function statusText(status) {
+      const normalized = String(status || '').toLowerCase();
+      if (normalized === 'started') return 'Started';
+      if (normalized === 'ended') return 'Ended';
+      return 'Open';
+    }
+
+    function escapeHtml(value) {
+      return String(value || '').replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[char]));
+    }
+
+    function safeHttpUrl(value) {
+      try {
+        const parsed = new URL(String(value || '').trim());
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+        return parsed.toString();
+      } catch {
+        return null;
+      }
+    }
+
+    function escapeAttr(value) {
+      return escapeHtml(value).replace(/"/g, '&quot;');
+    }
+
+    async function loadListings() {
+      const state = document.getElementById('state');
+      const summary = document.getElementById('summary');
+      const grid = document.getElementById('listingsGrid');
+
+      try {
+        const response = await fetch('/api/public/listings/latest');
+        const payload = await response.json();
+
+        if (!response.ok || !payload?.ok) {
+          throw new Error(payload?.error || 'Failed to load listings');
+        }
+
+        const listings = Array.isArray(payload.listings) ? payload.listings : [];
+        if (listings.length === 0) {
+          state.textContent = 'No public tournaments are listed right now.';
+          summary.textContent = '0 listings found.';
+          grid.innerHTML = '';
+          return;
+        }
+
+        state.style.display = 'none';
+        summary.textContent = `${listings.length} listing${listings.length === 1 ? '' : 's'} found.`;
+
+        grid.innerHTML = listings.map((item) => `
+          <article class="card">
+            ${safeHttpUrl(item.bannerUrl) ? `<div class="banner-wrap"><img class="banner" src="${escapeAttr(safeHttpUrl(item.bannerUrl))}" alt="${escapeAttr(item.name || 'Tournament Banner')}" loading="lazy"></div>` : ''}
+            <div class="card-top">
+              <h2 class="title">${escapeHtml(item.name || 'Unnamed Tournament')}</h2>
+              <span class="status ${statusClass(item.lifecycle)}">${statusText(item.lifecycle)}</span>
+            </div>
+            <div class="meta">
+              <div><strong>Server:</strong> ${escapeHtml(item.guildName || 'Unknown')}</div>
+              <div><strong>Players:</strong> ${Number(item.playersCount || 0)} / ${Number(item.maxSlots || 0)}</div>
+              <div><strong>Prize:</strong> ${escapeHtml(item.prize || 'Not specified')}</div>
+              <div><strong>Created:</strong> ${escapeHtml(formatDate(item.createdAt))}</div>
+            </div>
+            <p class="desc">${escapeHtml(item.description || 'No description provided.')}</p>
+            <div class="actions">
+              ${safeHttpUrl(item.inviteUrl)
+                ? `<a class="action-link" href="${escapeAttr(safeHttpUrl(item.inviteUrl))}" target="_blank" rel="noopener noreferrer">Join Server</a>`
+                : '<span class="action-link disabled">Invite Unavailable</span>'}
+            </div>
+          </article>
+        `).join('');
+      } catch (error) {
+        console.error(error);
+        state.textContent = 'Unable to load public listings right now. Please try again later.';
+        summary.textContent = 'Listings unavailable.';
+        grid.innerHTML = '';
+      }
+    }
+
+    loadListings();
+  </script>
+</body>
+</html>
