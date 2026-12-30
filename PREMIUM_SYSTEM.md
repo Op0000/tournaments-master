@@ -32,4 +32,4 @@ Exact feature gates can differ by operation; `/premium features` shows the curre
 
 Use `checkFeatureGate` or `checkLimitGate` from `src/premium/featureGates.js` before restricted actions. Keep downgrade behavior non-destructive: denying a feature must not delete existing guild configuration. Add tests for changed plan behavior.
 
-For the current operator and user workflow, see [README_PREMIUM.md](README_PREMIUM.md) and [PREMIUM_KEY_SYSTEM.md](PREMIUM_KEY_SYSTEM.md).
+For the operator and user workflow notes, see [README_PREMIUM.md](md-spam/README_PREMIUM.md) and [PREMIUM_KEY_SYSTEM.md](PREMIUM_KEY_SYSTEM.md).
