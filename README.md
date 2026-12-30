@@ -95,14 +95,9 @@ The test command runs the focused Node.js test suite in `test/`. It does not sta
 
 ## Documentation
 
+- [Quick start](QUICK_START.md)
+- [Start here](00_START_HERE.md)
 - [Documentation index](INDEX.md)
-- [Getting started](00_START_HERE.md)
-- [Dashboard guide](DASHBOARD_GUIDE.md)
-- [Deployment checklist](DEPLOYMENT_CHECKLIST.md)
-- [Premium system](PREMIUM_SYSTEM.md)
-- [Premium key administration](PREMIUM_KEY_SYSTEM.md)
-- [Tournament and scrim exports](TOURNAMENT_EXPORT_GUIDE.md)
-- [Verification and OAuth](VERIFICATION_OAUTH_GUIDE.md)
 - [Webhook payloads](src/premium/WEBHOOKS.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 

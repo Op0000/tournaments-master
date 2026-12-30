@@ -10,4 +10,4 @@ Tournaments Master is an ESM Node.js 20+ Discord bot with an Express dashboard. 
 - Keep `data/` on persistent storage. It contains runtime guild, verification, premium-key, analytics, and upload data and must not be committed or shared.
 - Add `OWNER_ID` and `OWNER_GUILD_ID` only when owner commands are needed.
 
-Run `npm ci`, then `npm start`. `npm test` runs the focused local test suite without connecting to Discord or payment providers. See [README.md](README.md) and [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) for the maintained setup instructions.
+Run `npm ci`, then `npm start`. `npm test` runs the focused local test suite without connecting to Discord or payment providers. See [QUICK_START.md](QUICK_START.md) and [README.md](README.md) for the maintained setup instructions.
