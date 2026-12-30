@@ -1,5 +1,7 @@
 # Dashboard Data Rendering Fixes
 
+> **Historical snapshot — not current product documentation.** This file records implementation or validation notes from an earlier version. For current setup and behavior, use [README.md](README.md), [INDEX.md](INDEX.md), and the current source. Verify commands, limits, environment variables, and deployment steps before relying on details below.
+
 ## Problem Summary
 The dashboard UI was loading correctly, but all sections (analytics, tournaments, activity log, usage, etc.) were rendering empty or partially visible. Only headers or isolated components appeared. No visible JS errors were present, but data was not rendering.
 

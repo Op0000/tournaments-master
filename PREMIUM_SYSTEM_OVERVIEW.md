@@ -1,5 +1,7 @@
 # 🎮 Tournaments Master Premium System - Complete Implementation
 
+> **Historical snapshot — not current product documentation.** This file records implementation or validation notes from an earlier version. For current setup and behavior, use [README.md](README.md), [INDEX.md](INDEX.md), and the current source. Verify commands, limits, environment variables, and deployment steps before relying on details below.
+
 ## 📊 Overview
 
 A professional, production-ready **tiered premium system** with 4 plans, 2,500+ lines of code, comprehensive documentation, and zero breaking changes to existing features.

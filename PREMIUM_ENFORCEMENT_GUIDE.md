@@ -1,5 +1,7 @@
 # Premium Feature Enforcement System
 
+> **Historical snapshot — not current product documentation.** This file records implementation or validation notes from an earlier version. For current setup and behavior, use [README.md](README.md), [INDEX.md](INDEX.md), and the current source. Verify commands, limits, environment variables, and deployment steps before relying on details below.
+
 ## Overview
 
 This document describes the **three-layer premium enforcement system** implemented across the Tournaments Master dashboard. The system ensures that users can only access features available in their subscription plan.

@@ -1,5 +1,7 @@
 # Dashboard Refactoring - Complete Summary
 
+> **Historical snapshot — not current product documentation.** This file records implementation or validation notes from an earlier version. For current setup and behavior, use [README.md](README.md), [INDEX.md](INDEX.md), and the current source. Verify commands, limits, environment variables, and deployment steps before relying on details below.
+
 ## Project Completion Status: ✅ COMPLETE
 
 The Tournaments Master dashboard has been successfully refactored from a monolithic 2119-line HTML file into a modular, scalable architecture with clean separation of concerns.

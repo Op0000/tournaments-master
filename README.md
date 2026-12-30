@@ -1,11 +1,20 @@
 # Tournaments Master
 
-Tournaments Master is an open-source Discord bot and web dashboard for managing tournaments, player registrations, leaderboards, verification, and community tools.
+Tournaments Master is a Discord bot and web dashboard for running tournaments and scrims, managing player registrations and points, and configuring community verification. It is a self-hosted Node.js application; each deployment uses its own Discord application, OAuth credentials, payment settings, and runtime data.
+
+## Features
+
+- **Tournaments:** interactive creation and management, team registration, groups, rules, results, announcements, automation, and CSV-compatible exports.
+- **Scrims:** team registration, fixture generation, match-result reporting and review, lifecycle management, and CSV export.
+- **Community tools:** points and leaderboards, moderation, global user verification with per-guild roles, reporting, and onboarding.
+- **Dashboard:** Discord OAuth sign-in, guild access checks, tournament and scrim management, analytics, activity, automations, leaderboards, premium status, webhooks, and public listings.
+- **Plans:** Free, Starter, Pro, and Elite tiers. Feature access and limits are enforced centrally; `/premium plans` and `/premium limits` show the values configured by the running version.
 
 ## Requirements
 
 - Node.js 20 or newer
-- A Discord application and bot, with the permissions and intents required by the features you enable
+- A Discord application and bot
+- OAuth2 credentials for dashboard sign-in (the current app requires `CLIENT_ID` and `CLIENT_SECRET` to start)
 
 ## Quick start
 
@@ -16,64 +25,89 @@ npm ci
 cp .env.example .env
 ```
 
-Set at least `DISCORD_TOKEN` and `CLIENT_ID` in `.env`, then start the bot:
+Set `DISCORD_TOKEN`, `CLIENT_ID`, and `CLIENT_SECRET` in `.env`, then run:
 
 ```bash
 npm start
 ```
 
-The application registers global slash commands when it starts. To register owner-only commands, set `OWNER_GUILD_ID` and run `npm run register`. By default, the dashboard listens on port `9016`; open <http://localhost:9016>. Set `PUBLIC_BASE_URL` to the externally reachable HTTPS origin before enabling Discord OAuth or deploying publicly. Configure the matching OAuth redirect URI in the Discord Developer Portal.
+Global slash commands are registered at startup. The dashboard listens on port `9016` by default; open <http://localhost:9016>. To register owner-only commands, set `OWNER_GUILD_ID` and run `npm run register`. Use `npm run dev` for local development.
 
-Keep `.env`, Discord credentials, encryption/session keys, and the contents of `data/` private. Runtime guild data and generated keys are intentionally excluded from version control.
+For OAuth outside local development, set `PUBLIC_BASE_URL` to the public HTTPS origin and add these exact redirect URIs in the Discord Developer Portal:
+
+```text
+https://your-host.example/api/auth/callback
+https://your-host.example/verify/callback
+```
 
 ## Configuration
 
-Copy `.env.example` to `.env`. Important settings:
+`.env.example` contains every environment variable currently read by the application, with optional settings left blank where appropriate. Copy it to `.env`; do not commit `.env`.
 
-| Variable | Purpose |
-| --- | --- |
-| `DISCORD_TOKEN` | Bot token |
-| `CLIENT_ID` | Discord application ID |
-| `CLIENT_SECRET` | Discord OAuth client secret for dashboard sign-in |
-| `OWNER_ID` | Optional bot owner user ID |
-| `OWNER_GUILD_ID` | Guild for owner-only slash commands |
-| `PAYMENT_LOG_CHANNEL_ID` | Optional payment review log channel |
-| `REPORT_BUG_CHANNEL_ID` | Optional destination for `/report bug` |
-| `REPORT_SUGGESTION_CHANNEL_ID` | Optional destination for `/report suggestion` |
-| `REPORT_OTHER_CHANNEL_ID` | Optional destination for server and user reports |
-| `SESSION_SECRET` | Secret used to sign dashboard sessions |
-| `DATA_ENCRYPTION_KEY` | Optional key for encrypted stored data |
-| `PUBLIC_BASE_URL` | Public dashboard origin; use HTTPS in production |
-| `PORT` | Dashboard listen port (defaults to `9016`) |
-| `STATUS_CHANNEL_ID` | Optional channel for bot status messages |
+| Variable | Required? | Purpose |
+| --- | --- | --- |
+| `DISCORD_TOKEN` | Yes | Discord bot token |
+| `CLIENT_ID` | Yes | Discord application ID, also used to build the bot invite |
+| `CLIENT_SECRET` | Yes | Discord OAuth2 client secret |
+| `SESSION_SECRET` | Recommended | Stable secret for signing dashboard sessions. If blank, a random process-local secret is generated and sessions will not survive restarts. |
+| `PUBLIC_BASE_URL` | Production | Public dashboard origin. OAuth callback URLs are derived from this value; use HTTPS in production. |
+| `PORT` | No | Dashboard port; takes precedence over `DASHBOARD_PORT` (default `9016`) |
+| `DASHBOARD_PORT` | No | Legacy/fallback dashboard port |
+| `OWNER_ID` | For owner tools | Discord user ID authorized for owner-only commands |
+| `OWNER_GUILD_ID` | For owner commands | Guild where owner-only slash commands are registered |
+| `STATUS_CHANNEL_ID`, `STATUS_GUILD_ID` | No | Optional status-message destination and guild override |
+| `REPORT_BUG_CHANNEL_ID`, `REPORT_SUGGESTION_CHANNEL_ID`, `REPORT_OTHER_CHANNEL_ID` | For `/report` delivery | Channels for bug, suggestion, and server/user reports |
+| `PAYMENT_LOG_CHANNEL_ID` | No | Optional payment review log channel |
+| `PAYMENT_RECIPIENT_NAME` | No | Name displayed by `/payment` (defaults to Tournaments Master) |
+| `PAYMENT_REDIRECT_URL` | No | Payment page URL; defaults to `${PUBLIC_BASE_URL}/pay` |
+| `CRYPTO_LTC_ADDRESS`, `CRYPTO_SOL_ADDRESS`, `CRYPTO_USDT_SPL_ADDRESS` | Per crypto mode | Wallet destinations for the respective payment modes. No wallet is configured by default. |
+| `SOLANA_RPC_URL` | No | Solana RPC endpoint used for payment verification; defaults to Solana mainnet RPC |
+| `TOPGG_WEBHOOK_AUTH` | If using Top.gg webhook | Shared authorization value expected by the vote webhook |
+| `GITHUB_TOKEN` | No | Optional GitHub API token for changelog requests |
+| `DATA_ENCRYPTION_KEY` | No | Optional key used by encrypted-storage utilities |
+| `API_RAM_CACHE_MS` | No | Dashboard API cache duration in milliseconds (default `5000`) |
+| `NODE_ENV` | No | Runtime mode; use `production` behind HTTPS |
+| `DASHBOARD_URL`, `VERIFICATION_URL` | No | Legacy public-URL aliases; `PUBLIC_BASE_URL` takes precedence |
+| `EMOJI_ONLINE`, `EMOJI_RESTART`, `EMOJI_OFFLINE` | No | Optional status-message emoji overrides |
+| `PREMIUM_BADGE_EMOJI` | No | Premium badge override; `PREMIUM_BADGE` and `EMOJI_PREMIUM` remain supported aliases |
 
-Review the source and configure only the integrations you plan to use. Never paste real credentials into issues, pull requests, or documentation.
+Use your own Discord application and crypto wallet addresses. Never use another deployment's credentials or payment destinations. Keep the entire `data/` directory private; the application creates guild, verification, key, analytics, and upload data there at runtime.
 
-## Development
+## Useful commands
+
+- `/tournament` — create, list, view, join, manage, start, announce, configure automation, enter results, and export tournaments.
+- `/scrim` — manage teams, fixtures, reported results, reviews, and CSV exports.
+- `/verify` — get a user verification link or configure/list verification roles for a guild.
+- `/premium` — inspect plan, features, and limits.
+- `/webhooks` — manage event webhooks when enabled by the guild's plan.
+- `/managekeys`, `/genkey`, and `/payment-review` — owner-only premium administration tools.
+
+Available subcommands and plan gates can change; the bot's slash-command descriptions and `src/commands/` are authoritative.
+
+## Development and tests
 
 ```bash
 npm ci
 npm test
 ```
 
-Tests use Node's built-in test runner. Please add or update focused tests when changing behavior.
+The test command runs the focused Node.js test suite in `test/`. It does not start the bot or call Discord, GitHub, Top.gg, or payment services.
 
 ## Documentation
 
+- [Documentation index](INDEX.md)
 - [Getting started](00_START_HERE.md)
 - [Dashboard guide](DASHBOARD_GUIDE.md)
 - [Deployment checklist](DEPLOYMENT_CHECKLIST.md)
-- [Discord OAuth verification guide](VERIFICATION_OAUTH_GUIDE.md)
-- [Tournament exports](TOURNAMENT_EXPORT_GUIDE.md)
-- [Premium features](README_PREMIUM.md)
-- [Webhook integrations](src/premium/WEBHOOKS.md)
+- [Premium system](PREMIUM_SYSTEM.md)
+- [Premium key administration](PREMIUM_KEY_SYSTEM.md)
+- [Tournament and scrim exports](TOURNAMENT_EXPORT_GUIDE.md)
+- [Verification and OAuth](VERIFICATION_OAUTH_GUIDE.md)
+- [Webhook payloads](src/premium/WEBHOOKS.md)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
-Self-hosters should review and customize the privacy policy, terms, OAuth callback settings, and operational security for their deployment.
-
-## Contributing and support
-
-Bug reports, feature requests, and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing, and use the repository's issue templates when reporting problems. Please report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+The privacy policy and terms served by the dashboard describe the project's hosted service. Self-hosters must replace them with policies that accurately describe their own deployment and legal obligations.
 
 ## License
 
-This project is licensed under the [Apache License 2.0](LICENSE). Contributions are submitted under the same license unless stated otherwise.
+Apache-2.0. See [LICENSE](LICENSE).

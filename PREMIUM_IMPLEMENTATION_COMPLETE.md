@@ -1,5 +1,7 @@
 # ✅ Premium System Implementation Complete
 
+> **Historical snapshot — not current product documentation.** This file records implementation or validation notes from an earlier version. For current setup and behavior, use [README.md](README.md), [INDEX.md](INDEX.md), and the current source. Verify commands, limits, environment variables, and deployment steps before relying on details below.
+
 ## Overview
 The tiered premium system with INR pricing has been **fully implemented** across all bot commands. All premium features are now active with proper feature gating, soft limits, and analytics logging.
 

@@ -1,5 +1,7 @@
 # Dashboard UX Upgrade – Implementation Complete
 
+> **Historical snapshot — not current product documentation.** This file records implementation or validation notes from an earlier version. For current setup and behavior, use [README.md](README.md), [INDEX.md](INDEX.md), and the current source. Verify commands, limits, environment variables, and deployment steps before relying on details below.
+
 ## Overview
 
 The Tournaments Master dashboard has been successfully refactored and upgraded with first-priority UX and control improvements. All new features are production-safe, backward compatible, and designed to improve admin confidence and clarity.

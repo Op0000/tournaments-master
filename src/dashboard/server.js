@@ -291,10 +291,15 @@ console.log('[Dashboard] OAuth redirect URIs:', {
 /* -------------------- */
 app.set('trust proxy', 1);
 
+const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+if (!process.env.SESSION_SECRET) {
+  console.warn('[Dashboard] SESSION_SECRET is unset; generated a temporary process-local secret.');
+}
+
 app.use(
   session({
     name: "tm_session",
-    secret: process.env.SESSION_SECRET || "tournaments-master-secret",
+    secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
     cookie: {

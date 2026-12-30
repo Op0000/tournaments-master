@@ -4,19 +4,19 @@ import { getPublicBaseUrl } from "../utils/publicUrl.js";
 
 export const ownerOnly = true;
 
-const PAYMENT_RECIPIENT_NAME = "VG Tournaments";
+const PAYMENT_RECIPIENT_NAME = process.env.PAYMENT_RECIPIENT_NAME || "Tournaments Master";
 const CRYPTO_WALLETS = {
   LTC: {
     network: "Litecoin",
-    address: process.env.CRYPTO_LTC_ADDRESS || "ltc1qundwpf3rj6n9adseaymvudkp8fx8xm3nl0m4dc"
+    address: process.env.CRYPTO_LTC_ADDRESS
   },
   SOL: {
     network: "Solana",
-    address: process.env.CRYPTO_SOL_ADDRESS || "BFve6VwyHbksJmp8g3p66jD3bcR3g6URmWAainKUkoTG"
+    address: process.env.CRYPTO_SOL_ADDRESS
   },
   USDT_SPL: {
     network: "USDT (SPL)",
-    address: process.env.CRYPTO_USDT_SPL_ADDRESS || "BFve6VwyHbksJmp8g3p66jD3bcR3g6URmWAainKUkoTG"
+    address: process.env.CRYPTO_USDT_SPL_ADDRESS
   }
 };
 

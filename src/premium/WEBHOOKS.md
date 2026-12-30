@@ -1,58 +1,47 @@
-# Webhook Integrations (Tournaments Master)
+# Webhook integrations
 
-This document describes the webhook payloads, delivery guarantees, security headers, rate limiting, and events emitted by the bot.
+Custom webhooks are a Pro/Elite feature. Manage them with `/webhooks` or the authenticated dashboard. Webhook definitions, delivery counters, and the most recent 1,000 log entries per guild are stored in that guild's private `data/` record.
 
----
+## Events currently emitted
 
-## Versioning
-- All webhook payloads are versioned in their body as `version` (current: `1.0`).
-- Consumers should parse `version` and support forward/backward compatibility.
+- `tournament.created` — tournament data at creation
+- `tournament.updated` — changes such as slots, groups, rules, or automation settings
+- `tournament.started` — tournament ID, player IDs, and start time
+- `tournament.ended` — tournament ID, final player IDs, and end time
+- `verification.verified` — verified user ID and username
 
-## Headers
-- `Content-Type: application/json`
-- `X-TM-Signature: sha256=<hex>` — HMAC-SHA256 of `<timestamp>.<body>` using the per-webhook `secret`. Use the whole header value for verification.
-- `X-TM-Timestamp` — ISO8601 timestamp used in signing to mitigate replay attacks.
-- `X-TM-Payload-Version` — mirrors `version` in the JSON payload.
-- `User-Agent: TournamentsMasterWebhook/1.0`
+The exact `data` fields vary by event. Generic webhook bodies have this shape:
 
-## Payload structure (1.0)
-All payloads follow this top-level shape:
-
+```json
 {
   "version": "1.0",
-  "event": "<event.name>",
+  "event": "tournament.started",
   "eventId": "evt_<timestamp>_<random>",
-  "guildId": "<guild id>",
-  "timestamp": "ISO8601",
-  "data": { /* event-specific details */ }
+  "guildId": "<guild-id>",
+  "timestamp": "<ISO-8601 timestamp>",
+  "data": {}
 }
+```
 
-### Events emitted
-- `tournament.created` — data: `{ tournament }` (full tournament object at time of creation)
-- `tournament.updated` — data: `{ tournamentId, change, ...details }` (change is a string such as `slots`, `groups`, `rules`, `automation_toggled`)
-- `tournament.player_joined` — data: `{ tournamentId, player: { userId, ingameId, rank, mode, teammates }, totalPlayers }`
-- `tournament.started` — data: `{ tournamentId, players: [userId], startedAt }`
-- `tournament.ended` — data: `{ tournamentId, finalPlayers: [userId], endedAt }`
-- `verification.verified` — data: `{ userId, username }`
+Discord webhook URLs receive a Discord embed body instead of the generic JSON envelope.
 
-Note: Sensitive fields (passwords, private room pass) are not included by default.
+## Headers and signature verification
 
-## Security
-- Each webhook has a per-webhook `secret` (created automatically) used to HMAC-sign payloads.
-- Verify signature using HMAC-SHA256 over `<timestamp>.<body>`.
-- Timestamps in `X-TM-Timestamp` should be checked (e.g., reject if older than a reasonable threshold) to mitigate replay attacks.
+Requests include `Content-Type`, `X-TM-Signature`, `X-TM-Timestamp`, `X-TM-Payload-Version`, and `User-Agent`. Each configured webhook has its own generated `secret`.
 
-## Rate limiting & retries
-- Each webhook has a configurable `rateLimit` `{ max, windowMs }` (default: 60 requests / 60s).
-- When the per-webhook rate limit is exceeded, events will be dropped (logged) — this is deliberate to avoid blocking core bot flows.
-- Delivery uses best-effort retries with an exponential backoff (configured via `retryCount` and `retryDelay` per webhook). If all retries fail, the event is marked failed and logged.
+The signature is `sha256=` followed by the lowercase hex HMAC-SHA256 of:
 
-## Fault tolerance
-- Failures in webhook delivery are non-blocking and will not affect normal bot flows.
-- Webhook delivery attempts and failures are logged per-guild and can be inspected via the dashboard or premium stats APIs.
+```text
+<X-TM-Timestamp>.<exact request body bytes>
+```
 
----
+Verify the signature using the webhook's secret and the exact received body, then reject timestamps outside a short replay window. Do not log or publish webhook secrets.
 
-For dashboard integration and management use the server-side `webhooks` manager in `src/premium/webhooks.js`.
+## Delivery behavior
 
-If you need customizations (additional headers, different rate limits or secrets) these can be configured per-webhook.
+- Default rate limit: 60 delivery attempts per 60 seconds per webhook (in-memory state; resets on process restart).
+- Default retry count: 3 total attempts, with exponential delay based on a 5-second default retry delay.
+- Failed or rate-limited deliveries are logged and do not change tournament state.
+- `/webhooks test` sends a `test` event.
+
+Consumers should tolerate retries and avoid treating delivery as exactly-once. Monitor webhook logs from `/webhooks logs`; delivery is best-effort, not a durable queue.

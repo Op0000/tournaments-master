@@ -1,5 +1,7 @@
 # ✅ Premium Features - COMPLETE IMPLEMENTATION SUMMARY
 
+> **Historical snapshot — not current product documentation.** This file records implementation or validation notes from an earlier version. For current setup and behavior, use [README.md](README.md), [INDEX.md](INDEX.md), and the current source. Verify commands, limits, environment variables, and deployment steps before relying on details below.
+
 ## What Was Implemented
 
 You asked for a **tiered premium system with INR pricing** and **I've fully implemented it** across all bot commands. Here's what's live:
